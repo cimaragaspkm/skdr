@@ -1,0 +1,1010 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  AlertTriangle,
+  BarChart3,
+  CalendarRange,
+  FileText,
+  LogOut,
+  Menu,
+  Settings,
+  ShieldAlert,
+  SlidersHorizontal,
+  Upload,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertRulesView } from './components/AlertRulesView';
+import {
+  AlertVerificationView,
+  type AlertDraft,
+  type DetectedAlertItem,
+} from './components/AlertVerificationView';
+import { DashboardView } from './components/DashboardView';
+import { EbsView } from './components/EbsView';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { SettingsView } from './components/SettingsView';
+import { UploadCasesView } from './components/UploadCasesView';
+import { W2ReportView, type W2DraftState } from './components/W2ReportView';
+import { auth, googleProvider, testConnection } from './firebase';
+import {
+  deleteAlertRule,
+  deleteAlertVerification,
+  deleteEbsReport,
+  deleteSkdrCase,
+  deleteSkdrCasesBatch,
+  deleteW2Report,
+  loadAlertRules,
+  loadAlertVerifications,
+  loadEbsReports,
+  loadSkdrCases,
+  loadUserProfile,
+  loadW2Reports,
+  makeDefaultProfile,
+  saveAlertRule,
+  saveAlertVerification,
+  saveEbsReport,
+  saveUserProfile,
+  saveW2Report,
+  syncW2TotalKunjunganFromErm,
+  updateCaseEbsStatus,
+  updateEbsSkdrStatus,
+  upsertSkdrCasesBatch,
+} from './services/firestoreService';
+import type {
+  ActiveTab,
+  AlertRuleDoc,
+  AlertVerificationDoc,
+  EbsFormPayload,
+  EbsReportDoc,
+  SkdrCaseRecord,
+  SkdrSyncStatus,
+  UnitProfile,
+  W2ReportDoc,
+} from './types';
+import {
+  generateAlertVerificationPayload,
+  generateEbsPayloadFromCases,
+} from './utils/surveillanceCopy';
+import type { ErmWeekVisitSummary } from './utils/w2Report';
+
+interface EbsDraftState {
+  id?: string;
+  nomorEbsResmi: string;
+  tahun: number;
+  minggu: number;
+  skdrStatus: SkdrSyncStatus;
+  skdrInputTanggal: string;
+  catatanPetugas: string;
+  payload: EbsFormPayload;
+  linkedCaseIds: string[];
+}
+
+const NAV_ITEMS: Array<{ id: ActiveTab; label: string; icon: React.ElementType }> = [
+  { id: 'ringkasan', label: 'Ringkasan', icon: BarChart3 },
+  { id: 'upload', label: 'Upload & Kasus', icon: Upload },
+  { id: 'ebs', label: 'Formulir EBS', icon: FileText },
+  { id: 'alert', label: 'Verifikasi Alert', icon: ShieldAlert },
+  { id: 'w2', label: 'Laporan W2', icon: CalendarRange },
+  { id: 'atur-alert', label: 'Atur Alert', icon: SlidersHorizontal },
+  { id: 'pengaturan', label: 'Pengaturan', icon: Settings },
+];
+
+const TAB_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
+  ringkasan: {
+    title: 'Ringkasan Surveilans',
+    subtitle: 'Pantau grafik mingguan, penyakit berstatus alert, dan laporan yang belum diinput ke SKDR.',
+  },
+  upload: {
+    title: 'Upload & Pencocokan Kasus',
+    subtitle: 'Unggah file SKDR dan Laporan Harian eRM untuk melengkapi data otomatis.',
+  },
+  ebs: {
+    title: 'Formulir Surveilans Berbasis Kejadian (EBS)',
+    subtitle: 'Sunting, salin per kolom ke web SKDR resmi, beri penanda input, dan cetak hitam-putih.',
+  },
+  alert: {
+    title: 'Verifikasi Alert (Peringatan Dini)',
+    subtitle: 'Tindak lanjut alert mingguan berdasarkan kriteria penyakit yang Anda tentukan sendiri.',
+  },
+  w2: {
+    title: 'Laporan Mingguan (W2) SKDR',
+    subtitle: 'Kelompokkan Minggu s.d. Sabtu, hitung total kunjungan (X), filter per faskes atau seluruhnya, simpan & cetak PDF.',
+  },
+  'atur-alert': {
+    title: 'Pengaturan Penyakit Alert',
+    subtitle: 'Tentukan penyakit mana yang memunculkan alert, ambang batas mingguan, atau tandai manual.',
+  },
+  pengaturan: {
+    title: 'Identitas Puskesmas & Petugas',
+    subtitle: 'Atur kop surat kedinasan, nama pelapor, dan tanda tangan cetak.',
+  },
+};
+
+function AppShell() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>('ringkasan');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [loadingData, setLoadingData] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null);
+
+  const [profile, setProfile] = useState<UnitProfile>(() => makeDefaultProfile('local'));
+  const [cases, setCases] = useState<SkdrCaseRecord[]>([]);
+  const [alertRules, setAlertRules] = useState<AlertRuleDoc[]>([]);
+  const [ebsReports, setEbsReports] = useState<EbsReportDoc[]>([]);
+  const [alertVerifications, setAlertVerifications] = useState<AlertVerificationDoc[]>([]);
+  const [w2Reports, setW2Reports] = useState<W2ReportDoc[]>([]);
+
+  const [ebsDraft, setEbsDraft] = useState<EbsDraftState | null>(null);
+  const [alertDraft, setAlertDraft] = useState<AlertDraft | null>(null);
+
+  const flash = useCallback((text: string, kind: 'ok' | 'err' | 'info' = 'ok') => {
+    setNotice({ kind, text });
+    if (kind === 'ok') {
+      window.setTimeout(() => {
+        setNotice((prev) => (prev?.text === text ? null : prev));
+      }, 3200);
+    }
+  }, []);
+
+  function formatFriendlyError(err: unknown, fallback: string): string {
+    const raw = err instanceof Error ? err.message : String(err || fallback);
+    if (raw.startsWith('{') && raw.includes('"error"')) {
+      try {
+        const parsed = JSON.parse(raw) as { error?: string; path?: string; operationType?: string };
+        const loc = parsed.path ? ` (${parsed.operationType || 'akses'} ${parsed.path})` : '';
+        return `${fallback}${loc}: ${parsed.error || raw}`;
+      } catch {
+        return raw;
+      }
+    }
+    return raw || fallback;
+  }
+
+  useEffect(() => {
+    testConnection();
+    const unsub = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setAuthReady(true);
+    });
+    return unsub;
+  }, []);
+
+  const refreshAllData = useCallback(async (uid: string) => {
+    setLoadingData(true);
+    try {
+      const [prof, caseList, ruleList, ebsList, alertList, w2List] = await Promise.all([
+        loadUserProfile(uid),
+        loadSkdrCases(uid),
+        loadAlertRules(uid),
+        loadEbsReports(uid),
+        loadAlertVerifications(uid),
+        loadW2Reports(uid),
+      ]);
+      setProfile(prof);
+      setCases(caseList);
+      setAlertRules(ruleList);
+      setEbsReports(ebsList);
+      setAlertVerifications(alertList);
+      setW2Reports(w2List);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Gagal memuat data dari database.', 'err');
+    } finally {
+      setLoadingData(false);
+    }
+  }, [flash]);
+
+  useEffect(() => {
+    if (!authReady || !user) return;
+    refreshAllData(user.uid);
+  }, [authReady, user, refreshAllData]);
+
+  async function handleSignIn() {
+    setAuthError('');
+    setSigningIn(true);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setAuthError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal masuk dengan Google. Coba ulangi beberapa saat lagi.',
+      );
+    } finally {
+      setSigningIn(false);
+    }
+  }
+
+  async function handleSignOut() {
+    await signOut(auth);
+    setCases([]);
+    setEbsReports([]);
+    setAlertVerifications([]);
+    setAlertRules([]);
+    setEbsDraft(null);
+    setAlertDraft(null);
+  }
+
+  // Evaluate user-defined alert rules dynamically against stored cases
+  const detectedAlerts = useMemo<DetectedAlertItem[]>(() => {
+    const groups = new Map<
+      string,
+      { tahun: number; minggu: number; penyakit: string; cases: SkdrCaseRecord[] }
+    >();
+    for (const c of cases) {
+      const key = `${c.tahun}-W${c.minggu}|${c.kasus.toLowerCase()}`;
+      const existing = groups.get(key);
+      if (existing) {
+        existing.cases.push(c);
+      } else {
+        groups.set(key, {
+          tahun: c.tahun,
+          minggu: c.minggu,
+          penyakit: c.kasus,
+          cases: [c],
+        });
+      }
+    }
+
+    const activeRules = alertRules.filter((r) => r.active);
+    const items: DetectedAlertItem[] = [];
+
+    for (const [key, g] of groups.entries()) {
+      const weekKey = `${g.tahun}-W${g.minggu}`;
+      const matchingRule = activeRules.find(
+        (r) =>
+          r.penyakit.toLowerCase() === g.penyakit.toLowerCase() ||
+          g.penyakit.toLowerCase().includes(r.penyakit.toLowerCase()),
+      );
+      if (!matchingRule) continue;
+
+      const isManual = (matchingRule.manualWeeks || []).includes(weekKey);
+      let alasan = '';
+      if (isManual) {
+        alasan = 'Ditandai manual sebagai alert oleh petugas';
+      } else if (matchingRule.mode === 'always' && g.cases.length >= 1) {
+        alasan = 'Aturan selalu alert bila ditemukan minimal 1 kasus';
+      } else if (
+        matchingRule.mode === 'threshold' &&
+        g.cases.length >= matchingRule.thresholdPerMinggu
+      ) {
+        alasan = `Melewati batas ${matchingRule.thresholdPerMinggu} kasus/minggu (${g.cases.length} kasus)`;
+      }
+
+      if (alasan) {
+        items.push({
+          key,
+          tahun: g.tahun,
+          minggu: g.minggu,
+          penyakit: g.penyakit,
+          jumlahKasus: g.cases.length,
+          alasan,
+          cases: g.cases,
+        });
+      }
+    }
+
+    return items.sort(
+      (a, b) => b.tahun * 100 + b.minggu - (a.tahun * 100 + a.minggu) || b.jumlahKasus - a.jumlahKasus,
+    );
+  }, [cases, alertRules]);
+
+  async function handleSaveMergedCases(
+    merged: Omit<SkdrCaseRecord, 'ebsStatus'>[],
+    _label: string,
+    ermVisitUpdates?: ErmWeekVisitSummary[],
+    ermSourceFile?: string,
+  ): Promise<{
+    ok: boolean;
+    count: number;
+    created?: number;
+    updated?: number;
+    w2Created?: number;
+    w2Updated?: number;
+    error?: string;
+  }> {
+    if (!user) return { ok: false, count: 0, error: 'Akun belum masuk.' };
+    setSaving(true);
+    try {
+      const freshExisting = await loadSkdrCases(user.uid);
+      const existingMap = new Map(freshExisting.map((c) => [c.id, c]));
+      const result = await upsertSkdrCasesBatch(user.uid, merged, existingMap);
+      const updatedCases = await loadSkdrCases(user.uid);
+      setCases(updatedCases);
+      if (result.total > 0 && updatedCases.length === 0) {
+        const msg =
+          'Data telah dikirim tetapi belum terbaca kembali dari database. Silakan klik muat ulang atau periksa koneksi.';
+        flash(msg, 'err');
+        return { ok: false, count: 0, error: msg };
+      }
+
+      let w2Created = 0;
+      let w2Updated = 0;
+      if (ermVisitUpdates && ermVisitUpdates.length > 0) {
+        const w2Res = await syncW2TotalKunjunganFromErm(
+          user.uid,
+          ermVisitUpdates,
+          updatedCases,
+          profile.unitPelapor,
+          ermSourceFile || 'upload-erm',
+        );
+        w2Created = w2Res.created;
+        w2Updated = w2Res.updated;
+        const freshW2 = await loadW2Reports(user.uid);
+        setW2Reports(freshW2);
+      }
+
+      const w2Note =
+        w2Created + w2Updated > 0 ? ' Total Kunjungan (X) Laporan W2 ikut diperbarui.' : '';
+      flash(
+        `${result.total} kasus diproses (${result.created} baru, ${result.updated} sudah ada tanpa duplikat).${w2Note} Status EBS & Alert tetap aman.`,
+      );
+      return {
+        ok: true,
+        count: result.total,
+        created: result.created,
+        updated: result.updated,
+        w2Created,
+        w2Updated,
+      };
+    } catch (err) {
+      const msg = formatFriendlyError(err, 'Gagal menyimpan kasus ke database');
+      flash(msg, 'err');
+      return { ok: false, count: 0, error: msg };
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSyncErmVisitsOnly(
+    entries: ErmWeekVisitSummary[],
+    sourceFileName: string,
+  ): Promise<{ ok: boolean; created: number; updated: number; totalX: number; error?: string }> {
+    if (!user) return { ok: false, created: 0, updated: 0, totalX: 0, error: 'Akun belum masuk.' };
+    setSaving(true);
+    try {
+      const w2Res = await syncW2TotalKunjunganFromErm(
+        user.uid,
+        entries,
+        cases,
+        profile.unitPelapor,
+        sourceFileName,
+      );
+      const freshW2 = await loadW2Reports(user.uid);
+      setW2Reports(freshW2);
+      flash(
+        `Total Kunjungan (X = ${w2Res.totalX}) tersinkron ke Laporan W2 tanpa menambah duplikat dan tanpa mengubah status EBS / Verifikasi Alert.`,
+      );
+      return { ok: true, ...w2Res };
+    } catch (err) {
+      const msg = formatFriendlyError(err, 'Gagal menyinkronkan Total Kunjungan (X) ke W2');
+      flash(msg, 'err');
+      return { ok: false, created: 0, updated: 0, totalX: 0, error: msg };
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteCase(id: string) {
+    if (!user) return;
+    try {
+      await deleteSkdrCase(id);
+      setCases((prev) => prev.filter((c) => c.id !== id));
+      flash('Kasus dihapus.');
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Gagal menghapus kasus.', 'err');
+    }
+  }
+
+  async function handleDeleteCasesBulk(ids: string[]) {
+    if (!user || ids.length === 0) return;
+    setSaving(true);
+    try {
+      const removed = await deleteSkdrCasesBatch(ids);
+      const removeSet = new Set(ids);
+      setCases((prev) => prev.filter((c) => !removeSet.has(c.id)));
+      flash(`${removed} kasus di luar rentang berhasil dibuang.`);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Gagal menghapus kasus di luar rentang.', 'err');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleCreateEbsFromCases(selected: SkdrCaseRecord[]) {
+    if (selected.length === 0) return;
+    const payload = generateEbsPayloadFromCases(selected, profile, cases);
+    const first = selected[0];
+    setEbsDraft({
+      nomorEbsResmi: first.noEbsSkdr || '',
+      tahun: first.tahun,
+      minggu: first.minggu,
+      skdrStatus: 'belum_diinput',
+      skdrInputTanggal: '',
+      catatanPetugas: '',
+      payload,
+      linkedCaseIds: selected.map((c) => c.id),
+    });
+    setActiveTab('ebs');
+    flash(`Formulir EBS terisi otomatis dari ${selected.length} kasus.`);
+  }
+
+  async function handleSaveEbsDraft(draft: EbsDraftState) {
+    if (!user) return;
+    setSaving(true);
+    try {
+      const id = await saveEbsReport(user.uid, draft);
+      const nextCaseStatus =
+        draft.skdrStatus === 'belum_diinput' ? 'dibuat' : 'sudah_diinput';
+      for (const caseId of draft.linkedCaseIds.slice(0, 20)) {
+        await updateCaseEbsStatus(caseId, nextCaseStatus, draft.nomorEbsResmi || undefined);
+      }
+      const [newReports, newCases] = await Promise.all([
+        loadEbsReports(user.uid),
+        loadSkdrCases(user.uid),
+      ]);
+      setEbsReports(newReports);
+      setCases(newCases);
+      setEbsDraft({ ...draft, id });
+      flash('Formulir EBS tersimpan.');
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Gagal menyimpan formulir EBS.', 'err');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleQuickEbsStatus(
+    report: EbsReportDoc,
+    nextStatus: SkdrSyncStatus,
+    nomorEbsResmi: string,
+  ) {
+    if (!user) return;
+    const today = new Date();
+    const dmy = `${String(today.getDate()).padStart(2, '0')}-${String(today.getMonth() + 1).padStart(2, '0')}-${today.getFullYear()}`;
+    try {
+      await updateEbsSkdrStatus(
+        report.id,
+        nextStatus,
+        report.skdrInputTanggal || dmy,
+        nomorEbsResmi,
+        report.catatanPetugas,
+      );
+      const list = await loadEbsReports(user.uid);
+      setEbsReports(list);
+      if (ebsDraft?.id === report.id) {
+        setEbsDraft({
+          ...ebsDraft,
+          skdrStatus: nextStatus,
+          skdrInputTanggal: ebsDraft.skdrInputTanggal || dmy,
+        });
+      }
+      flash('Status input SKDR diperbarui.');
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Gagal memperbarui status.', 'err');
+    }
+  }
+
+  async function handleDeleteEbsReport(id: string) {
+    if (!user) return;
+    try {
+      await deleteEbsReport(id);
+      setEbsReports((prev) => prev.filter((r) => r.id !== id));
+      if (ebsDraft?.id === id) setEbsDraft(null);
+      flash('Formulir EBS dihapus.');
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Gagal menghapus formulir EBS.', 'err');
+    }
+  }
+
+  function handleSelectEbsReport(r: EbsReportDoc) {
+    setEbsDraft({
+      id: r.id,
+      nomorEbsResmi: r.nomorEbsResmi,
+      tahun: r.tahun,
+      minggu: r.minggu,
+      skdrStatus: r.skdrStatus,
+      skdrInputTanggal: r.skdrInputTanggal,
+      catatanPetugas: r.catatanPetugas,
+      payload: r.payload,
+      linkedCaseIds: r.linkedCaseIds || [],
+    });
+  }
+
+  function handleCreateAlertFromDetected(item: DetectedAlertItem) {
+    const payload = generateAlertVerificationPayload(
+      item.cases,
+      profile,
+      item.tahun,
+      item.minggu,
+      item.penyakit,
+    );
+    setAlertDraft({
+      tahun: item.tahun,
+      minggu: item.minggu,
+      penyakit: item.penyakit,
+      noReferensiSkdr: '',
+      skdrStatus: 'belum_diinput',
+      skdrInputTanggal: '',
+      catatanPetugas: '',
+      payload,
+    });
+    setActiveTab('alert');
+    flash(`Formulir verifikasi ${item.penyakit} Minggu ${item.minggu} siap disunting.`);
+  }
+
+  function handleSelectAlertVerification(v: AlertVerificationDoc) {
+    setAlertDraft({
+      id: v.id,
+      tahun: v.tahun,
+      minggu: v.minggu,
+      penyakit: v.penyakit,
+      noReferensiSkdr: v.noReferensiSkdr,
+      skdrStatus: v.skdrStatus,
+      skdrInputTanggal: v.skdrInputTanggal,
+      catatanPetugas: v.catatanPetugas,
+      payload: v.payload,
+    });
+    setActiveTab('alert');
+  }
+
+  async function handleSaveAlertDraft(draft: AlertDraft) {
+    if (!user) return;
+    setSaving(true);
+    try {
+      const id = await saveAlertVerification(user.uid, draft);
+      const list = await loadAlertVerifications(user.uid);
+      setAlertVerifications(list);
+      setAlertDraft({ ...draft, id });
+      flash('Formulir verifikasi alert tersimpan.');
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Gagal menyimpan verifikasi alert.', 'err');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteAlertVerification(id: string) {
+    if (!user) return;
+    try {
+      await deleteAlertVerification(id);
+      setAlertVerifications((prev) => prev.filter((v) => v.id !== id));
+      if (alertDraft?.id === id) setAlertDraft(null);
+      flash('Formulir verifikasi alert dihapus.');
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Gagal menghapus verifikasi alert.', 'err');
+    }
+  }
+
+  async function handleSaveW2Report(draft: W2DraftState): Promise<string | null> {
+    if (!user) return null;
+    setSaving(true);
+    try {
+      const id = await saveW2Report(user.uid, draft);
+      const list = await loadW2Reports(user.uid);
+      setW2Reports(list);
+      flash(`Laporan W2 ${draft.namaFaskes} Minggu ke-${draft.minggu} tersimpan.`);
+      return id;
+    } catch (err) {
+      flash(formatFriendlyError(err, 'Gagal menyimpan laporan W2'), 'err');
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteW2Report(id: string) {
+    if (!user) return;
+    try {
+      await deleteW2Report(id);
+      setW2Reports((prev) => prev.filter((r) => r.id !== id));
+      flash('Laporan W2 dihapus.');
+    } catch (err) {
+      flash(formatFriendlyError(err, 'Gagal menghapus laporan W2'), 'err');
+    }
+  }
+
+  async function handleSaveRule(
+    rule: Omit<AlertRuleDoc, 'id' | 'ownerId'> & { id?: string },
+  ) {
+    if (!user) return;
+    try {
+      await saveAlertRule(user.uid, rule);
+      const list = await loadAlertRules(user.uid);
+      setAlertRules(list);
+      flash(`Aturan alert ${rule.penyakit} diperbarui.`);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Gagal menyimpan aturan alert.', 'err');
+    }
+  }
+
+  async function handleDeleteRule(id: string) {
+    if (!user) return;
+    try {
+      await deleteAlertRule(id);
+      setAlertRules((prev) => prev.filter((r) => r.id !== id));
+      flash('Aturan alert dihapus.');
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Gagal menghapus aturan alert.', 'err');
+    }
+  }
+
+  async function handleSaveProfile(next: UnitProfile) {
+    if (!user) return;
+    setSaving(true);
+    try {
+      await saveUserProfile(user.uid, next);
+      setProfile(next);
+      flash('Identitas Puskesmas tersimpan.');
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Gagal menyimpan profil.', 'err');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handlePrint() {
+    try {
+      window.print();
+    } catch {
+      // Abaikan jika browser/iframe membatasi dialog cetak
+    }
+    flash(
+      'Perintah cetak dikirim. Jika jendela print tidak muncul di tampilan pratinjau ini, silakan klik tombol "Unduh PDF" untuk menyimpan dokumen hitam-putih A4 atau buka aplikasi di tab baru.',
+      'info',
+    );
+  }
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center">
+        <div className="text-sm text-slate-500">Memuat aplikasi surveilans...</div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-slate-200 rounded-lg p-8">
+          <div className="text-xs font-medium text-[#0f4c5c] tracking-wide">
+            UPTD Puskesmas · Surveilans SKDR
+          </div>
+          <h1 className="mt-2 text-2xl font-bold text-slate-900 leading-tight">
+            Surveilans EBS &amp; Verifikasi Alert
+          </h1>
+          <p className="mt-3 text-sm text-slate-600 leading-relaxed">
+            Cocokkan rekapan SKDR individu dengan Laporan Harian eRM secara otomatis, salin kolom
+            langsung ke web SKDR resmi, cetak formulir kedinasan hitam-putih, serta pantau grafik
+            dan status input di satu tempat.
+          </p>
+          <p className="mt-3 text-xs text-slate-500">
+            Data pasien tersimpan privat di akun Google Anda sehingga hanya Anda yang dapat
+            mengaksesnya.
+          </p>
+
+          {authError && (
+            <div className="mt-4 px-3 py-2 text-xs text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-md">
+              {authError}
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={signingIn}
+            onClick={handleSignIn}
+            className="mt-6 w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors disabled:opacity-60"
+          >
+            {signingIn ? 'Membuka halaman masuk...' : 'Masuk dengan Akun Google'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const pendingEbsCount = ebsReports.filter((r) => r.skdrStatus === 'belum_diinput').length;
+  const tabMeta = TAB_TITLES[activeTab];
+
+  return (
+    <div className="min-h-screen bg-[#f8fafc] flex">
+      {/* Desktop Sidebar */}
+      <aside className="no-print hidden lg:flex lg:flex-col w-64 shrink-0 bg-white border-r border-slate-200 sticky top-0 h-screen">
+        <div className="px-5 py-5 border-b border-slate-200">
+          <div className="text-base font-bold text-slate-900 tracking-tight truncate">
+            Surveilans EBS
+          </div>
+          <div className="text-xs text-slate-500 mt-0.5 truncate">{profile.unitPelapor}</div>
+        </div>
+
+        <nav className="flex-1 px-3 py-4 space-y-1">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            const countText =
+              item.id === 'ebs' && pendingEbsCount > 0
+                ? String(pendingEbsCount)
+                : item.id === 'alert' && detectedAlerts.length > 0
+                  ? String(detectedAlerts.length)
+                  : '';
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+                  active
+                    ? 'bg-[#eef5f7] text-[#0f4c5c]'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {countText && (
+                  <span
+                    className={`text-xs font-mono tabular-nums ${
+                      item.id === 'alert' ? 'text-[#b91c1c] font-semibold' : 'text-[#b45309] font-semibold'
+                    }`}
+                  >
+                    {countText}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="px-4 py-4 border-t border-slate-200">
+          <div className="text-xs font-medium text-slate-800 truncate">
+            {profile.namaPelapor || user.displayName || 'Petugas'}
+          </div>
+          <div className="text-xs text-slate-500 truncate">{user.email}</div>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="mt-3 inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-[#b91c1c] transition-colors"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Keluar</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="no-print fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-900/40"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="relative w-64 max-w-[80vw] bg-white h-full flex flex-col border-r border-slate-200">
+            <div className="px-4 py-4 border-b border-slate-200 flex items-center justify-between">
+              <span className="text-sm font-bold text-slate-900">Surveilans EBS</span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-1 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <nav className="flex-1 px-3 py-4 space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md ${
+                      active ? 'bg-[#eef5f7] text-[#0f4c5c]' : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="p-4 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex items-center gap-1.5 text-xs text-slate-600"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Keluar</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="no-print bg-white border-b border-slate-200 px-4 lg:px-8 py-4 flex items-center justify-between gap-4 sticky top-0 z-20">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Buka navigasi"
+              className="lg:hidden p-1.5 text-slate-600 hover:text-slate-900 rounded-md"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="text-lg font-bold text-slate-900 truncate">{tabMeta.title}</h1>
+              <p className="text-xs text-slate-500 hidden sm:block truncate">{tabMeta.subtitle}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            {detectedAlerts.length > 0 && activeTab !== 'alert' && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('alert')}
+                className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-[#b91c1c] hover:underline whitespace-nowrap"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>{detectedAlerts.length} Alert Aktif</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setActiveTab('upload')}
+              className="px-3.5 py-2 text-xs font-medium text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors whitespace-nowrap shrink-0"
+            >
+              Upload Data Baru
+            </button>
+          </div>
+        </header>
+
+        {notice && (
+          <div
+            className={`no-print mx-4 lg:mx-8 mt-4 px-4 py-2.5 text-sm rounded-md border flex items-start justify-between gap-3 ${
+              notice.kind === 'err'
+                ? 'bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]'
+                : notice.kind === 'info'
+                  ? 'bg-[#eef5f7] border-[#b7d3da] text-[#0f4c5c]'
+                  : 'bg-[#f0fdf4] border-[#bbf7d0] text-[#15803d]'
+            }`}
+          >
+            <span className="break-words min-w-0">{notice.text}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              aria-label="Tutup pesan"
+              className="shrink-0 opacity-70 hover:opacity-100"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        <main className="flex-1 p-4 lg:p-8 max-w-[1320px] w-full mx-auto">
+          {loadingData ? (
+            <div className="bg-white border border-slate-200 rounded-lg p-10 text-center text-sm text-slate-500">
+              Memuat data tersimpan dari Firebase...
+            </div>
+          ) : activeTab === 'ringkasan' ? (
+            <DashboardView
+              cases={cases}
+              ebsReports={ebsReports}
+              alertVerifications={alertVerifications}
+              detectedAlerts={detectedAlerts}
+              onGoToUpload={() => setActiveTab('upload')}
+              onGoToEbs={(r) => {
+                if (r) handleSelectEbsReport(r);
+                setActiveTab('ebs');
+              }}
+              onGoToAlert={(item) => {
+                if (item) {
+                  const existing = alertVerifications.find(
+                    (v) =>
+                      v.tahun === item.tahun &&
+                      v.minggu === item.minggu &&
+                      v.penyakit.toLowerCase() === item.penyakit.toLowerCase(),
+                  );
+                  if (existing) handleSelectAlertVerification(existing);
+                  else handleCreateAlertFromDetected(item);
+                } else {
+                  setActiveTab('alert');
+                }
+              }}
+            />
+          ) : activeTab === 'upload' ? (
+            <UploadCasesView
+              uid={user.uid}
+              defaultFaskes={profile.unitPelapor}
+              cases={cases}
+              onSaveMergedCases={handleSaveMergedCases}
+              onSyncErmVisitsOnly={handleSyncErmVisitsOnly}
+              onCreateEbsFromCases={handleCreateEbsFromCases}
+              onDeleteCase={handleDeleteCase}
+              onDeleteCasesBulk={handleDeleteCasesBulk}
+              saving={saving}
+            />
+          ) : activeTab === 'ebs' ? (
+            <EbsView
+              reports={ebsReports}
+              draft={ebsDraft}
+              profile={profile}
+              onSelectReport={handleSelectEbsReport}
+              onUpdateDraft={setEbsDraft}
+              onSaveDraft={handleSaveEbsDraft}
+              onQuickStatus={handleQuickEbsStatus}
+              onDeleteReport={handleDeleteEbsReport}
+              onPrint={handlePrint}
+              onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
+              onGoToUpload={() => setActiveTab('upload')}
+              saving={saving}
+            />
+          ) : activeTab === 'alert' ? (
+            <AlertVerificationView
+              detectedAlerts={detectedAlerts}
+              verifications={alertVerifications}
+              draft={alertDraft}
+              profile={profile}
+              onCreateFromDetected={handleCreateAlertFromDetected}
+              onSelectVerification={handleSelectAlertVerification}
+              onUpdateDraft={setAlertDraft}
+              onSaveDraft={handleSaveAlertDraft}
+              onDeleteVerification={handleDeleteAlertVerification}
+              onPrint={handlePrint}
+              onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
+              onGoToRules={() => setActiveTab('atur-alert')}
+              saving={saving}
+            />
+          ) : activeTab === 'w2' ? (
+            <W2ReportView
+              reports={w2Reports}
+              cases={cases}
+              profile={profile}
+              saving={saving}
+              onSaveReport={handleSaveW2Report}
+              onDeleteReport={handleDeleteW2Report}
+              onPrint={handlePrint}
+              onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
+            />
+          ) : activeTab === 'atur-alert' ? (
+            <AlertRulesView
+              rules={alertRules}
+              cases={cases}
+              onSaveRule={handleSaveRule}
+              onDeleteRule={handleDeleteRule}
+            />
+          ) : (
+            <SettingsView
+              profile={profile}
+              userEmail={user.email || ''}
+              onSaveProfile={handleSaveProfile}
+              saving={saving}
+            />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AppShell />
+    </ErrorBoundary>
+  );
+}

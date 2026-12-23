@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "UnitProfile": {
+      "title": "UnitProfile",
+      "description": "Profil identitas UPTD Puskesmas dan petugas surveilans pemilik akun.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "unitPelapor": { "type": "string", "maxLength": 120 },
+        "jenisUnitPelapor": { "type": "string", "maxLength": 60 },
+        "provinsi": { "type": "string", "maxLength": 80 },
+        "kabKota": { "type": "string", "maxLength": 80 },
+        "kecamatan": { "type": "string", "maxLength": 80 },
+        "namaPelapor": { "type": "string", "maxLength": 120 },
+        "nipPelapor": { "type": "string", "maxLength": 40 },
+        "noHpPelapor": { "type": "string", "maxLength": 30 },
+        "namaKepala": { "type": "string", "maxLength": 120 },
+        "nipKepala": { "type": "string", "maxLength": 40 },
+        "alamatUnit": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "unitPelapor", "provinsi", "kabKota", "kecamatan", "createdAt", "updatedAt"]
+    },
+    "SkdrCase": {
+      "title": "SkdrCase",
+      "description": "Data kasus individu hasil gabungan CSV SKDR dan Laporan Harian eRM.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idSkdr": { "type": "string", "maxLength": 64 },
+        "tahun": { "type": "number" },
+        "minggu": { "type": "number" },
+        "tglPeriksa": { "type": "string", "maxLength": 20 },
+        "namaPasien": { "type": "string", "maxLength": 160 },
+        "inisial": { "type": "string", "maxLength": 20 },
+        "jenisKelamin": { "type": "string", "enum": ["L", "P", ""] },
+        "umurTahun": { "type": "number" },
+        "umurBulan": { "type": "number" },
+        "umurHari": { "type": "number" },
+        "kasus": { "type": "string", "maxLength": 120 },
+        "keluhanUtama": { "type": "string", "maxLength": 600 },
+        "keluhanTambahan": { "type": "string", "maxLength": 600 },
+        "lamaSakit": { "type": "string", "maxLength": 60 },
+        "icdX": { "type": "string", "maxLength": 40 },
+        "diagnosa": { "type": "string", "maxLength": 240 },
+        "alertFlagSkdr": { "type": "string", "maxLength": 20 },
+        "noEbsSkdr": { "type": "string", "maxLength": 60 },
+        "matchedErm": { "type": "boolean" },
+        "alamat": { "type": "string", "maxLength": 300 },
+        "rt": { "type": "string", "maxLength": 16 },
+        "rw": { "type": "string", "maxLength": 16 },
+        "kelurahan": { "type": "string", "maxLength": 80 },
+        "noTelp": { "type": "string", "maxLength": 40 },
+        "poli": { "type": "string", "maxLength": 80 },
+        "triage": { "type": "string", "maxLength": 80 },
+        "kesadaran": { "type": "string", "maxLength": 60 },
+        "suhu": { "type": "string", "maxLength": 30 },
+        "nafas": { "type": "string", "maxLength": 30 },
+        "nadi": { "type": "string", "maxLength": 30 },
+        "tekananDarah": { "type": "string", "maxLength": 40 },
+        "terapi": { "type": "string", "maxLength": 600 },
+        "resep": { "type": "string", "maxLength": 1200 },
+        "edukasi": { "type": "string", "maxLength": 300 },
+        "noErm": { "type": "string", "maxLength": 40 },
+        "nikMasked": { "type": "string", "maxLength": 30 },
+        "sourceFile": { "type": "string", "maxLength": 160 },
+        "ebsStatus": { "type": "string", "enum": ["belum", "dibuat", "sudah_diinput"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "idSkdr", "tahun", "minggu", "tglPeriksa", "namaPasien", "kasus", "ebsStatus", "createdAt", "updatedAt"]
+    },
+    "AlertRule": {
+      "title": "AlertRule",
+      "description": "Pengaturan penyakit mana yang diaktifkan sebagai alert beserta ambang batas mingguannya.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "penyakit": { "type": "string", "maxLength": 120 },
+        "active": { "type": "boolean" },
+        "mode": { "type": "string", "enum": ["threshold", "manual", "always"] },
+        "thresholdPerMinggu": { "type": "number" },
+        "catatanKriteria": { "type": "string", "maxLength": 300 },
+        "manualWeeks": { "type": "array", "maxLength": 50 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "penyakit", "active", "mode", "thresholdPerMinggu", "createdAt", "updatedAt"]
+    },
+    "EbsReport": {
+      "title": "EbsReport",
+      "description": "Formulir Surveilans Berbasis Kejadian (EBS) lengkap Bagian I dan Bagian II serta status input SKDR.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nomorEbsResmi": { "type": "string", "maxLength": 80 },
+        "tanggalLaporan": { "type": "string", "maxLength": 20 },
+        "tahun": { "type": "number" },
+        "minggu": { "type": "number" },
+        "penyakitRumor": { "type": "string", "maxLength": 120 },
+        "penyakitTerverifikasi": { "type": "string", "maxLength": 120 },
+        "jumlahKasus": { "type": "number" },
+        "jumlahKematian": { "type": "number" },
+        "statusKejadian": { "type": "string", "maxLength": 100 },
+        "skdrStatus": { "type": "string", "enum": ["belum_diinput", "sudah_diinput", "sudah_diverifikasi"] },
+        "skdrInputTanggal": { "type": "string", "maxLength": 30 },
+        "catatanPetugas": { "type": "string", "maxLength": 600 },
+        "payload": { "type": "object" },
+        "linkedCaseIds": { "type": "array", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "tanggalLaporan", "penyakitRumor", "jumlahKasus", "skdrStatus", "payload", "createdAt", "updatedAt"]
+    },
+    "AlertVerification": {
+      "title": "AlertVerification",
+      "description": "Formulir Verifikasi Alert SKDR beserta penanda sudah diinput ke web SKDR resmi.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tahun": { "type": "number" },
+        "minggu": { "type": "number" },
+        "penyakit": { "type": "string", "maxLength": 120 },
+        "noReferensiSkdr": { "type": "string", "maxLength": 80 },
+        "jumlahKasus": { "type": "number" },
+        "jumlahKematian": { "type": "number" },
+        "skdrStatus": { "type": "string", "enum": ["belum_diinput", "sudah_diinput", "sudah_diverifikasi"] },
+        "skdrInputTanggal": { "type": "string", "maxLength": 30 },
+        "catatanPetugas": { "type": "string", "maxLength": 600 },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "tahun", "minggu", "penyakit", "jumlahKasus", "skdrStatus", "payload", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/UnitProfile" },
+      "description": "Profil unit Puskesmas dan identitas petugas surveilans per pengguna."
+    },
+    "/skdrCases/{caseId}": {
+      "schema": { "$ref": "#/entities/SkdrCase" },
+      "description": "Daftar kasus individu hasil impor CSV SKDR dan eRM per petugas."
+    },
+    "/alertRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/AlertRule" },
+      "description": "Aturan penyakit alert pilihan pengguna per petugas."
+    },
+    "/ebsReports/{reportId}": {
+      "schema": { "$ref": "#/entities/EbsReport" },
+      "description": "Arsip formulir EBS lengkap beserta status input ke web SKDR resmi."
+    },
+    "/alertVerifications/{verificationId}": {
+      "schema": { "$ref": "#/entities/AlertVerification" },
+      "description": "Arsip formulir verifikasi alert mingguan beserta status input ke web SKDR resmi."
+    }
+  }
+}

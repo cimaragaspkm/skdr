@@ -1,0 +1,6 @@
+{
+  "name": "Surveilans EBS & Alert SKDR",
+  "description": "Aplikasi kerja petugas surveilans Puskesmas untuk pencocokan data SKDR dan eRM, pengisian otomatis formulir EBS & verifikasi alert, cetak kedinasan hitam-putih, serta pemantauan grafik dan status input SKDR.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

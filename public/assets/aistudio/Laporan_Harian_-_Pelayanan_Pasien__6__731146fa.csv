@@ -1,0 +1,931 @@
+﻿Laporan Harian - Pelayanan Pasien,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Puskesmas : Cimaragas,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Tanggal : 15-12-2026 - 15-12-2026,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Status Periksa : semua,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Pendaftaran/Rujukan :  Semua,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Poli/Ruangan : Semua,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Kamar :  Semua,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Bed :  Semua,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Jenis Kunjungan :  Semua,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Kunjungan :  Semua,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Jenis Pendaftaran :  Semua,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Asuransi :  Semua,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Jenis Kelamin :  Semua,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Wilayah :  Semua,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Kecamatan :  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Kelurahan :  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+RT/RW :  / ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Asuransi :  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Kunjungan 5 / Lebih : TIDAK,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Dokter / Tenaga Medis :  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Diagnosa :  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Tindakan :  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Nama Obat :  ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+No.,Tanggal,Nama Pasien,No. eRM,NIK,No. KK,No. RM Lama,No. Dokumen RM,Jenis Kelamin,No Telp,Alamat,RT,RW,Pekerjaan,Tanggal Pemeriksaan,Kelurahan,Tempat Lahir,Tgl.Lahir,Umur Tahun,Umur Bulan,Umur Hari,Nama Ayah,Nama Ibu,Jenis Kunjungan,Poli/Ruangan,Asuransi,No. Asuransi,Kelainan,Dokter / Tenaga Medis,Perawat / Bidan / Nutrisionist / Sanitarian,SOAP Assessment,SOAP Subjective,SOAP Objective,SOAP Planning,Keluhan Utama,Keluhan Tambahan,Lama Sakit,Merokok,Konsumsi Alkohol,Kurang Sayur/Buah,Terapi,Edukasi,Tindakan Keperawatan,Keterangan,RPS,RPD,RPK,Alergi,Kesadaran,Triage,Tinggi,Berat Badan,Lingkar Perut,IMT,Hasil IMT,Sistole,Diastole,Nafas,Detak Nadi,Detak Jantung,Suhu,Aktifitas Fisik dan Assessment Fungsional,Skala Nyeri,ICD-X 1,Diagnosa 1,Jenis Kasus 1,ICD-X 2,Diagnosa 2,Jenis Kasus 2,ICD-X 3,Diagnosa 3,Jenis Kasus 3,ICD-X 4,Diagnosa 4,Jenis Kasus 4,ICD-X 5,Diagnosa 5,Jenis Kasus 5,Tindakan,Resep,Apoteker,Pendaftaran/Rujukan Internal,Lama Antrean,Lama Pemeriksaan,Lama Pelayanan Obat,Petugas Pendaftaran
+1,2026-12-15 00:00:00,JEJEH SUSILAWATI,01371657,3206205704970002,,,,Perempuan,081214187920,PANAEKKAN,01,01,,2026-12-15 00:00:00,ANCOL,,1997-04-17,29 Tahun,8 Bulan,0 Hari,,,LAMA,RAWAT INAP,BPJS Kesehatan,0002068215006,,RISSA NOVALIA,IIN NURIANI,,,,,Nyeri Kepala,"Os Mengatakan Pusing, Nyeri Kepala, Muntah Dari Kemarin, Tidak Masuk Makan",1 Hari,Tidak,Tidak,Tidak,"IVfd RL, ranitidin 2x1, ondansetron 2x4mg, cefotaxime 2x1 ganti cefadroxil 2x1, paracetamol 4x1, anatsid syr 3x2, dexamethasone 2x1",Konseling,,,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,155 cm,69 kg,86 cm,28.72,LEBIH,114 mm,80 Hg,21 /menit,82 /menit,REGULAR,36.4 C,,6 - Berat,A01.0,Typhoid fever,BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 0 menit,4 hari 0 jam 6 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+2,2026-12-15 00:00:00,ADELIA FADILATUN NISA,01060386,3207195305110001,,,,Perempuan,085678765432,"DUSUN CIGAMPING,RT : 006,RW : 011,KODEPOS :46382,TELP :",006,011,BELUM/TIDAK BEKERJA,2026-12-15 00:00:00,NEGLASARI,CIAMIS,2011-05-13,15 Tahun,7 Bulan,5 Hari,,,BARU,RAWAT INAP,BPJS Kesehatan,0001776312347,,Susan Rosiana Agustin,IIN NURIANI,,,,,Sesek,"Os Mengatakan Sesek, Wheezing (+), Nyeri Perut, Pusing, Riwayat Asthma",1 Hari,Tidak,Tidak,Tidak,"IVfd RL, salbutamol 2x1, dexamethasone 2x1, ctm 2x1, ranitidin 2x1, antasida 3x1, paracetamol 3x1",konseling,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,147 cm,48 kg,80 cm,22.21,GIZI BAIK,103 mm,60 Hg,26 /menit,95 /menit,REGULAR,36.6 C,,5 - Berat,J45,Asthma,BARU,,,,,,,,,,,,,,"- Antasida tablet
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",,Pendaftaran,0 hari 0 jam 0 menit,3 hari 0 jam 2 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+3,2026-12-15 00:00:00,TIARA,00188422,3207295901800001,3207293110190004,II/1977,,Perempuan,081234567890,"DUSUN PASIRNANGKA,RT : 012,RW : 004,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 00:00:00,BEBER,LUMAJANG,1980-01-19,46 Tahun,10 Bulan,29 Hari,,,LAMA,RAWAT INAP,BPJS Kesehatan,0001203191583,,Susan Rosiana Agustin,IIN NURIANI,,,,,Nyeri Ulu Hati,"Os Mengatakan Nyeri Ulu Hati, Mual, Pusing, Keringat Dingin",1 Hari,Tidak,Tidak,Tidak,"IVfd RL, ranitidin 2x1, paracetamol 3x1, antasida 3x1, amlodipin 1x5mg",konseling,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,155 cm,48 kg,80 cm,19.98,IDEAL,140 mm,90 Hg,20 /menit,92 /menit,REGULAR,36.2 C,,6 - Berat,K30,Dyspepsia,BARU,,,,,,,,,,,,,,"- Antasida tablet
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",,Pendaftaran,0 hari 0 jam 0 menit,4 hari 0 jam 1 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+4,2026-12-15 00:00:00,VINA NURLAILA,00188489,3207294911020001,3207292908070021,,,Perempuan,085223331950,"DUSUN MEKARSARI,RT : 022,RW : 007,KODEPOS :46381,TELP :",,,BELUM/TIDAK BEKERJA,2026-12-15 00:00:00,BEBER,CIAMIS,2002-11-09,24 Tahun,1 Bulan,10 Hari,,,LAMA,RAWAT INAP,BPJS Kesehatan,0002084698833,,Irma Dwi Martiani,,,,,,Mules Mules Keluar Lendir Flek Dari Jalan Lahir,,1 Hari,Tidak,Tidak,Tidak,,.,,,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,156 cm,65 kg,110 cm,26.71,LEBIH,109 mm,67 Hg,22 /menit,100 /menit,REGULAR,36 C,,Tidak Nyeri,O80.9,"Single spontaneous delivery, unspecified",BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 0 menit,1 hari 19 jam 7 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+5,2026-12-15 00:00:00,SITI PUSPITA DEWI,01503345,3279017011010002,,,,Perempuan,0896681042077,cikupa 21/06,,,,2026-12-15 08:12:16,RAKSABAYA,,2001-11-30,25 Tahun,0 Bulan,14 Hari,,,LAMA,KIA,BPJS Kesehatan,0002463140283,,ICIN SUPRIATIN,,,,,,Kontrol Kehamilan,,1 Hari,Tidak,Tidak,Tidak,,pantau tanda2peralinan,,,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,151 cm,60.2 kg,98 cm,26.4,LEBIH,112 mm,80 Hg,22 /menit,98 /menit,REGULAR,36 C,,Tidak Nyeri,Z34,Supervision of normal pregnancy,BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 8 jam 12 menit,0 hari 1 jam 1 menit,0 hari 0 jam 0 menit,mobile-jkn
+6,2026-12-15 00:00:00,YARI ARIYANTI,00195745,3207294501000002,3207290309070129,,,Perempuan,085793483917,"DUSUN TOTOKAN,RT : 020,RW : 009,KODEPOS :46381,TELP :",,,BELUM/TIDAK BEKERJA,2026-12-15 08:14:27,BOJONGMALANG,CIAMIS,2000-01-22,26 Tahun,10 Bulan,22 Hari,,,LAMA,UMUM,BPJS Kesehatan,0002705464168,,RISSA NOVALIA,,,,,,Minta Rujukan Balik Untuk Pengobatan Hypertiroid,,0 Hari,Tidak,Tidak,Tidak,,kontrol,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,155 cm,48 kg,85 cm,19.98,IDEAL,110 mm,76 Hg,20 /menit,79 /menit,REGULAR,36 C,,Tidak Nyeri,E05,Thyrotoxicosis [hyperthyroidism],BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 8 jam 14 menit,0 hari 0 jam 0 menit,0 hari 0 jam 0 menit,mobile-jkn
+7,2026-12-15 05:58:09,HIDAYAT,00188462,3207291707510001,3207292310070012,,,Laki-laki,085218148306,"DUSUN PASIRNANGKA,RT : 014,RW : 004,KODEPOS :46381,TELP :",,,,2026-12-15 05:58:09,BEBER,TASIKMALAYA,1951-07-17,75 Tahun,4 Bulan,28 Hari,,,LAMA,RAWAT INAP,BPJS Kesehatan,0001777815369,,Susan Rosiana Agustin,IIN NURIANI,,,,,BAB Mencret Sering,"Os Mengatakan BAB Mencret Sering Sejak Kemarin, Nyeri Ulu Hati, Sesek, Mual, Ma/mi (<)",1 Hari,Tidak,Tidak,Tidak,"IVfd RL, attapulgite 3x1, ranitidin 2x1, antasida 3x1, furosemid 1x1",konseling,,,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,160 cm,49 kg,76 cm,19.14,IDEAL,133 mm,96 Hg,26 /menit,96 /menit,REGULAR,36.1 C,,6 - Berat,I49.9,"Cardiac arrhythmia, unspecified",BARU,J44,Other chronic obstructive pulmonary disease,BARU,,,,,,,,,,,"- Antasida tablet
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",,Pendaftaran,0 hari 0 jam 0 menit,2 hari 14 jam 32 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+8,2026-12-15 06:09:58,FIYYA HILYATUL ADZKIA,00188975,3207294711200001,3207291309160003,,,Perempuan,085287098765,"DUSUN GOLER,RT : 019,RW : 006,KODEPOS :46381,TELP :",,,BELUM/TIDAK BEKERJA,2026-12-15 06:09:58,BEBER,BANJAR,2020-11-07,6 Tahun,1 Bulan,8 Hari,,,LAMA,RAWAT INAP,BPJS Kesehatan,0003324802847,,Susan Rosiana Agustin,IIN NURIANI,,,,,Demam,"Keluarga Mengatakan Os Demam Sejak Kemarin, Ada Keluar Darah Segar Dari Hidung 1x",1 Hari,Tidak,Tidak,Tidak,"IVfd RL, paracetamol syr 3x1",konseling,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,110 cm,17.7 kg,64 cm,14.63,GIZI BAIK,93 mm,62 Hg,21 /menit,110 /menit,REGULAR,37.2 C,,6 - Berat,R50.9,"Fever, unspecified",BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 0 menit,4 hari 1 jam 27 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+9,2026-12-15 07:28:30,JALAL,00182836,3207290708550001,3207292908070018,,,Laki-laki,,"DUSUN SUKAHAYU,RT : 005,RW : 002,KODEPOS :46381,TELP :",,,WIRASWASTA,2026-12-15 07:58:05,CIMARAGAS,CIAMIS,1955-08-07,71 Tahun,4 Bulan,8 Hari,,,LAMA,UMUM,Umum,,,Susan Rosiana Agustin,,,,,,"Sakit Pinggang, Sakit Uluhati, Batuk 2 Minggu",,14 Hari,Tidak,Tidak,Tidak,,tutup mulut ketika batuk,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,162 cm,45 kg,80 cm,17.15,KURANG,158 mm,74 Hg,20 /menit,100 /menit,REGULAR,,,3 - Sedang,I10,Essential (primary) hypertension,BARU,K29.6,Other gastritis,BARU,,,,,,,,,,,"- Antasida tablet
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ranitidine Hcl
+  Signa : 2x1
+  Jumlah : 6
+  Racikan : 
+
+- Parasetamol 500 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ambroksol 30 mg tablet brn
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 29 menit,0 hari 0 jam 19 menit,0 hari 0 jam 2 menit,aam3007-cimaragas
+10,2026-12-15 07:29:45,MAMAN,00193067,3207290805610002,3207292410070011,,,Laki-laki,082116369075,"DUSUN LEGOKNYENANG,RT : 029,RW : 008,KODEPOS :46381,TELP :",,,WIRASWASTA,2026-12-15 08:00:28,RAKSABAYA,CIAMIS,1961-05-08,65 Tahun,7 Bulan,7 Hari,,,LAMA,UMUM,BPJS Kesehatan,0002458561353,,Susan Rosiana Agustin,,,,,,Badan Meriang Tiap Sore,,5 Hari,Tidak,Tidak,Tidak,,istirahat yang cukup,,,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,163 cm,51 kg,80 cm,19.2,IDEAL,124 mm,86 Hg,20 /menit,95 /menit,REGULAR,36.9 C,,3 - Sedang,R50.9,"Fever, unspecified",BARU,,,,,,,,,,,,,,"- Antasida tablet
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Parasetamol 500 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ranitidine Hcl
+  Signa : 2x1
+  Jumlah : 6
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 30 menit,0 hari 0 jam 12 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+11,2026-12-15 07:30:01,ENOK MARYATI,00193068,3207294507700003,3207292410070011,,,Perempuan,08815765636,"DUSUN LEGOKNYENANG,RT : 029,RW : 008,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 08:02:35,RAKSABAYA,CIAMIS,1970-07-05,56 Tahun,5 Bulan,10 Hari,,,LAMA,UMUM,BPJS Kesehatan,0002458561566,,Susan Rosiana Agustin,,,,,,"Sakit Uluhati, Sakit Pinggang",,1 Hari,Tidak,Tidak,Tidak,,makan sedikit tapi sering,,,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,152 cm,56 kg,82 cm,24.24,IDEAL,111 mm,73 Hg,20 /menit,80 /menit,REGULAR,36.7 C,,3 - Sedang,N39.0,"Urinary tract infection, site not specified",BARU,,,,,,,,,,,,,,"- Parasetamol 500 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ranitidine Hcl
+  Signa : 2x1
+  Jumlah : 6
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 32 menit,0 hari 0 jam 12 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+12,2026-12-15 07:41:26,HERA MEGAUTAMI,01371642,3206204412970002,,,,Perempuan,081214239112,KP PANAEKAN RT 001 RW001 DESA ANCOL KEC CINEAM,,,KARYAWAN SWASTA,2026-12-15 07:42:01,ANCOL,TASIKMALAYA,1997-12-04,29 Tahun,0 Bulan,11 Hari,,,LAMA,UMUM,BPJS Kesehatan,0001804420282,,RISSA NOVALIA,,,,,,Mata Terkena Debu,,0 Hari,Tidak,Tidak,Tidak,,memakai kaca mata,,,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,154 cm,65 kg,76 cm,27.41,LEBIH,120 mm,80 Hg,19 /menit,90 /menit,REGULAR,,,Tidak Nyeri,H10,Conjunctivitis,BARU,,,,,,,,,,,,,,"- Kloramfenikol Tetes Mata (Reco)
+  Signa : 3x2
+  Jumlah : 1
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 0 menit,0 hari 0 jam 1 menit,0 hari 0 jam 0 menit,mobile-jkn
+13,2026-12-15 07:44:54,MALFIN SABINA MAKNAYA,00197832,3207294609090001,3207290109070046,,,Perempuan,081313692854,"DUSUN CIKADU,RT : 020,RW : 006,KODEPOS :46381,TELP :",,,BELUM/TIDAK BEKERJA,2026-12-15 09:26:05,JAYARAKSA,CIAMIS,2009-09-06,17 Tahun,3 Bulan,9 Hari,,EEN,LAMA,GIGI,BPJS Kesehatan,0003463572161,,FAHMI FIRMANSYAH,NENI NURAENI,,,,,Sakit Gigi Belakang Kanan Bawah,Sakit Sampai Ke Kepala,2 Hari,Tidak,Tidak,Tidak,,minum obat secara teratur,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,155 cm,49 kg,78 cm,20.4,GIZI BAIK,106 mm,65 Hg,20 /menit,72 /menit,REGULAR,36.8 C,,3 - Sedang,K04.7,Periapical abscess without sinus,BARU,,,,,,,,,,,,,,"- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ibuprofen 400 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Dexametason 0,5
+  Signa : 2x1
+  Jumlah : 4
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 1 jam 41 menit,0 hari 0 jam 7 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+14,2026-12-15 07:46:25,FATHAN ZULFANSYAH AR RUSYDI,00198035,3207292005110002,3207292006110001,,,Laki-laki,081310340791,"DUSUN PASIRGINTUNG,RT : 022,RW : 007,KODEPOS :46381,TELP :",,,PELAJAR/MAHASISWA,2026-12-15 07:46:57,JAYARAKSA,CIAMIS,2011-05-20,15 Tahun,6 Bulan,25 Hari,,,LAMA,KIA,BPJS Kesehatan,0000207074439,,RISSA NOVALIA,,,,,,Tidak Ada Keluhan,,0 Hari,Tidak,Tidak,Tidak,,kontrol,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,150 cm,45 kg,80 cm,20,GIZI BAIK,90 mm,63 Hg,18 /menit,70 /menit,REGULAR,36 C,,Tidak Nyeri,K29.7,"Gastritis, unspecified",BARU,,,,,,,,,,,,,,"- Antasida Syrup
+  Signa : 3x1
+  Jumlah : 1
+  Racikan : 
+
+- Vitamin Syrup
+  Signa : 1x1
+  Jumlah : 1
+  Racikan : 
+
+- Amoxicillin syr mersi
+  Signa : 3x1
+  Jumlah : 1
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 0 menit,0 hari 0 jam 0 menit,0 hari 0 jam 17 menit,aam3007-cimaragas
+15,2026-12-15 07:48:29,AWALUDIN,00188344,3207292912830001,3207292709110002,,,Laki-laki,085352351960,"DUSUN PASIRNANGKA,RT : 012,RW : 004,KODEPOS :46381,TELP :",,,BURUH HARIAN LEPAS,2026-12-15 08:04:08,BEBER,CIAMIS,1983-12-29,42 Tahun,11 Bulan,16 Hari,,,LAMA,UMUM,BPJS Kesehatan,0002964032076,,Susan Rosiana Agustin,,,,,,Kontrol TB Paru,,0 Hari,Tidak,Tidak,Tidak,"OAT Dosis Harian (Awal)	57	1x3	
+Vitamin B complek tablet 2x1",minum obat secara rutin,,,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,165 cm,55 kg,82 cm,20.2,IDEAL,106 mm,70 Hg,20 /menit,73 /menit,REGULAR,36.6 C,,3 - Sedang,A15,"Respiratory tuberculosis, bacteriologically and histologically confirmed",BARU,,,,,,,,,,,,,,"- OAT Dosis Harian (Awal)
+  Signa : 1x3
+  Jumlah : 57
+  Racikan : 
+
+- Vitamin B complek tablet
+  Signa : 2x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 15 menit,0 hari 0 jam 17 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+16,2026-12-15 07:50:48,SUKMANAH,00193325,3207295510680004,3207292408210005,,,Perempuan,085846592773,"DUSUN LEGOK NYENANG,RT : 031,RW : 008,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 08:05:47,RAKSABAYA,CIAMIS,1968-10-15,58 Tahun,2 Bulan,0 Hari,,,LAMA,UMUM,BPJS Kesehatan,0000439534754,,RISSA NOVALIA,,,,,,Kontrol Chf Dan CAD,,0 Hari,Tidak,Tidak,Tidak,,rujuk,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,153 cm,56 kg,80 cm,23.92,IDEAL,145 mm,71 Hg,20 /menit,71 /menit,REGULAR,36.7 C,,3 - Sedang,I50.0,Congestive heart failure,BARU,I25,Chronic ischaemic heart disease,BARU,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 14 menit,0 hari 0 jam 18 menit,0 hari 0 jam 0 menit,mobile-jkn
+17,2026-12-15 08:13:43,DEFIN ALGIBRAN RAMDHANI,01535424,3206200204210002,,,,Laki-laki,,panaekan 03/01,,,,2026-12-15 08:20:01,ANCOL,,2021-04-02,5 Tahun,8 Bulan,13 Hari,,,LAMA,KIA,Umum,,,RISSA NOVALIA,,,,,,Memar Di Daerah Daerah Tulang Rusuk,,1 Hari,Tidak,Tidak,Tidak,,-,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,96 cm,16.5 kg,58 cm,17.9,GIZI LEBIH,98 mm,65 Hg,22 /menit,99 /menit,REGULAR,36 C,,Tidak Nyeri,T14,Injury of unspecified body region,BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 6 menit,0 hari 0 jam 10 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+18,2026-12-15 08:19:09,ENGKUS KUSMIADI,00183315,3207290511570001,3207292708070013,,,Laki-laki,085810047986,"DUSUN TUNGGAL RAHAYU DESA CIMARAGAS,RT : 011,RW : 004,KODEPOS :46381,TELP :",,,PENSIUNAN,2026-12-15 08:20:34,CIMARAGAS,CIAMIS,1957-11-05,69 Tahun,1 Bulan,10 Hari,,,LAMA,UMUM,BPJS Kesehatan,0000071670003,,RISSA NOVALIA,,,,,,Coppy Resep,,0 Hari,Tidak,Tidak,Tidak,,kontrol,,,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,160 cm,49 kg,76 cm,19.14,IDEAL,148 mm,85 Hg,20 /menit,82 /menit,REGULAR,36.3 C,,Tidak Nyeri,J44,Other chronic obstructive pulmonary disease,BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 1 menit,0 hari 0 jam 4 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+19,2026-12-15 08:22:56,NOVI NURLELA,00187810,3207114909980003,3207290206200002,,,Perempuan,081915100386,"DUSUN PASIR NANGKA,RT : 013,RW : 003,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 08:24:54,BEBER,CIAMIS,1998-09-09,28 Tahun,3 Bulan,6 Hari,,,LAMA,UMUM,Umum,,,RISSA NOVALIA,,,,,,"Mual,sakit Uluhati",,0 Hari,Tidak,Tidak,Tidak,,makan teratur,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,151 cm,56 kg,87 cm,24.56,IDEAL,118 mm,82 Hg,20 /menit,82 /menit,REGULAR,36.3 C,,Tidak Nyeri,K29.7,"Gastritis, unspecified",BARU,,,,,,,,,,,,,,"- Antasida tablet
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Parasetamol 500 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ranitidine Hcl
+  Signa : 2x1
+  Jumlah : 6
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 1 menit,0 hari 0 jam 6 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+20,2026-12-15 08:31:02,NINGRUM,00052715,3207294708570002,,,,Perempuan,085223895116,rancagede 33/12,,,,2026-12-15 08:31:49,,,1957-08-07,69 Tahun,4 Bulan,8 Hari,,,LAMA,UMUM,BPJS Kesehatan,0003506284765,,RISSA NOVALIA,,,,,,"Kontrol Rujukan Poli Dalam,pusing",,0 Hari,Tidak,Tidak,Tidak,,kontrol,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,145 cm,47.6 kg,78 cm,22.64,IDEAL,181 mm,84 Hg,20 /menit,68 /menit,REGULAR,36.3 C,,Tidak Nyeri,C50,Malignant neoplasm of breast,BARU,I11,Hypertensive heart disease,BARU,,,,,,,,,,,"- Amlodipin 10 mg
+  Signa : 1x1
+  Jumlah : 10
+  Racikan : 
+
+- Parasetamol 500 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Vitamin B complek tablet
+  Signa : 2x1
+  Jumlah : 10
+  Racikan : 
+
+- Antasida tablet
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 0 menit,0 hari 0 jam 6 menit,0 hari 0 jam 3 menit,aam3007-cimaragas
+21,2026-12-15 08:31:28,RIFA NURINA AZAMZAMI,00188846,3207296501040001,3207292908070012,,,Perempuan,087788000000,"DUSUN GOLER,RT : 017,RW : 005,KODEPOS :46381,TELP :",,,BELUM/TIDAK BEKERJA,2026-12-15 08:34:11,BEBER,CIAMIS,2004-01-25,22 Tahun,10 Bulan,20 Hari,,,LAMA,KIA,Umum,,,ICIN SUPRIATIN,,,,,,"Telat Mentruasi,mual,muntah,pusing",,1 Hari,Tidak,Tidak,Tidak,,makan sedikit tapi sering,,,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,153 cm,44.5 kg,71 cm,19.01,IDEAL,121 mm,73 Hg,22 /menit,98 /menit,REGULAR,36 C,,Tidak Nyeri,Z34,Supervision of normal pregnancy,BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 2 menit,0 hari 0 jam 53 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+22,2026-12-15 08:35:30,ALESA PUTRI,01434174,,,,,Perempuan,085862863885,sarirahayu,23,10,,2026-12-15 08:42:24,CIMARAGAS,,2024-08-24,2 Tahun,3 Bulan,21 Hari,,,LAMA,KIA,Umum,,,ICIN SUPRIATIN,,,,,,"Bab Mencret,mual",,1 Hari,Tidak,Tidak,Tidak,,-,,,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,86 cm,11.5 kg,49.5 cm,15.55,GIZI BAIK,98 mm,56 Hg,24 /menit,99 /menit,REGULAR,36.5 C,,Tidak Nyeri,A09,Diarrhoea and gastroenteritis of presumed infectious origin,BARU,,,,,,,,,,,,,,"- zink tablet
+  Signa : 1X1
+  Jumlah : 10
+  Racikan : 
+
+- Paracetamol syrup
+  Signa : 3x1
+  Jumlah : 1
+  Racikan : 
+
+- Antasida Syrup
+  Signa : 3x1/2
+  Jumlah : 1
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 6 menit,0 hari 0 jam 2 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+23,2026-12-15 08:35:33,HASANAH,00182306,3207295508610001,3207292508070396,,,Perempuan,08532000000,"DUSUN SUKAHAYU,RT : 002,RW : 001,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 08:36:11,CIMARAGAS,CIAMIS,1961-08-15,65 Tahun,4 Bulan,0 Hari,,,LAMA,GIGI,BPJS Kesehatan,0003463582465,,FAHMI FIRMANSYAH,NENI NURAENI,,,,,Sakit Gigi  Mengaggu Bila Di Pakai Makan,,5 Hari,Tidak,Tidak,Tidak,,minum obat habiskan,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,160 cm,61 kg,80 cm,23.83,IDEAL,180 mm,98 Hg,22 /menit,90 /menit,REGULAR,,,2 - Ringan,K04.7,Periapical abscess without sinus,BARU,L30,Other dermatitis,BARU,,,,,,,,,,,"- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Parasetamol 500 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Amlodipin 5 mg
+  Signa : 1X1
+  Jumlah : 10
+  Racikan : 
+
+- CTM 4 mg Tab
+  Signa : 2x1
+  Jumlah : 10
+  Racikan : 
+
+- Betamethason Salep Kulit
+  Signa : 3x1
+  Jumlah : 1
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 0 menit,0 hari 0 jam 8 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+24,2026-12-15 08:37:01,SILPIA OKTAVIANI,00184559,3207296110030001,3207290909070069,,,Perempuan,087833376315,"DUSUN CIBITUNG DESA CIMARAGAS,RT : 020,RW : 008,KODEPOS :46381,TELP :",,,BELUM/TIDAK BEKERJA,2026-12-15 08:46:31,CIMARAGAS,CIAMIS,2003-10-21,23 Tahun,1 Bulan,24 Hari,,,LAMA,GIGI,BPJS Kesehatan,0003308304317,,FAHMI FIRMANSYAH,NENI NURAENI,,,,,"Sakit Gigi Belakang Kanan Bawah,",Sakit Jika Dipakai Mengunyah Makanan,1 Hari,Tidak,Tidak,Tidak,,minum obat secara teratur,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,156 cm,65 kg,85 cm,26.71,LEBIH,102 mm,78 Hg,20 /menit,82 /menit,REGULAR,36.7 C,,3 - Sedang,K04.7,Periapical abscess without sinus,BARU,,,,,,,,,,,,,,"- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Parasetamol 500 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Na diklofenak tab samco
+  Signa : 2x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 9 menit,0 hari 0 jam 10 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+25,2026-12-15 08:37:50,ARNI NURARDINI,00189701,3207295108020001,3207292009220003,,,Perempuan,085659916803,DUSUN PAPANDAYAN,1,1,PELAJAR/MAHASISWA,2026-12-15 08:46:10,RAKSABAYA,CIAMIS,2002-08-11,24 Tahun,4 Bulan,4 Hari,,,LAMA,KIA,BPJS Kesehatan,0000439533494,,ICIN SUPRIATIN,,,,,,Kontrol Kehamilan,,1 Hari,Tidak,Tidak,Tidak,,-,,,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,161 cm,55.7 kg,85 cm,21.49,IDEAL,91 mm,67 Hg,22 /menit,84 /menit,REGULAR,36 C,,Tidak Nyeri,Z34,Supervision of normal pregnancy,BARU,,,,,,,,,,,,,,"- Tablet Tambah Darah (Tablet Fe) Bumil
+  Signa : 1X1
+  Jumlah : 30
+  Racikan : 
+
+- Kalsium Laktat
+  Signa : 1X1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 8 menit,0 hari 0 jam 5 menit,0 hari 0 jam 3 menit,aam3007-cimaragas
+26,2026-12-15 08:38:25,WITA PARSITA SARI,00191350,3207295606970001,3207292008190001,,,Perempuan,082218041821,"DUSUN RAKSABAYA,RT : 015,RW : 004,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 08:54:06,RAKSABAYA,CIAMIS,1997-06-16,29 Tahun,5 Bulan,29 Hari,,,LAMA,KIA,BPJS Kesehatan,0000438806441,,ICIN SUPRIATIN,,,,,,Mules Masih Jarang,,1 Hari,Tidak,Tidak,Tidak,,pantau tanda2 persalinan,,,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,146 cm,76 kg,115 cm,35.65,GEMUK,106 mm,76 Hg,22 /menit,98 /menit,REGULAR,36 C,,Tidak Nyeri,Z34,Supervision of normal pregnancy,BARU,,,,,,,,,,,,,,"- Tablet Tambah Darah (Tablet Fe) Bumil
+  Signa : 1X2
+  Jumlah : 30
+  Racikan : 
+
+- Kalsium Laktat
+  Signa : 1X1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 15 menit,0 hari 0 jam 19 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+27,2026-12-15 08:40:45,RIKRIK RUKMANA HERYADI,00185828,3207291704060001,3207292407130002,,,Laki-laki,,"DUSUN RANCAGEDE,RT : 032,RW : 012,KODEPOS :46381,TELP :",,,BELUM/TIDAK BEKERJA,2026-12-15 08:44:56,CIMARAGAS,CIAMIS,2006-04-17,20 Tahun,7 Bulan,28 Hari,,,LAMA,UMUM,Umum,,,RISSA NOVALIA,,,,,,Kunjungan Sehat,,0 Hari,Tidak,Tidak,Tidak,,kontrol,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,166 cm,62 kg,80 cm,22.5,IDEAL,132 mm,84 Hg,19 /menit,72 /menit,REGULAR,36 C,,Tidak Nyeri,Z00,General examination and investigation of persons without complaint and reported diagnosis,BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 4 menit,0 hari 0 jam 1 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+28,2026-12-15 08:52:41,ESIH SUKAESIH,00188526,3207294201550001,3207292908070188,,,Perempuan,00000,"DUSUN PASIR NANGKA,RT : 014,RW : 004,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 08:55:55,BEBER,CIAMIS,1955-01-02,71 Tahun,11 Bulan,13 Hari,,,LAMA,UMUM,BPJS Kesehatan,0003050935536,,RISSA NOVALIA,,,,,,Kontrol Rujukan,,0 Hari,Tidak,Tidak,Tidak,,kontrol,,,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,151 cm,56 kg,80 cm,24.56,IDEAL,111 mm,65 Hg,20 /menit,76 /menit,REGULAR,36.2 C,,Tidak Nyeri,I69.4,"Sequelae of stroke, not specified as haemorrhage or infarction",BARU,I10,Essential (primary) hypertension,BARU,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 3 menit,0 hari 0 jam 1 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+29,2026-12-15 08:53:35,AI NURAISYAH,00191231,3207294712940001,3207291805150003,,,Perempuan,,"DUSUN RAKSABAYA,RT : 014,RW : 004,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 09:07:18,RAKSABAYA,CIAMIS,1994-12-07,32 Tahun,0 Bulan,8 Hari,,,LAMA,KIA,Umum,,,ICIN SUPRIATIN,,,,,,Kontrol Kehamilan,,1 Hari,Tidak,Tidak,Tidak,,-,,,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,148 cm,46 kg,91 cm,21,IDEAL,105 mm,69 Hg,22 /menit,98 /menit,REGULAR,36 C,,Tidak Nyeri,Z34,Supervision of normal pregnancy,BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 13 menit,0 hari 0 jam 20 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+30,2026-12-15 08:57:09,HERNAWATI,00182749,3207295101920001,3207290208100001,,,Perempuan,085289598336,"DUSUN SUKAHAYU,RT : 005,RW : 002,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 09:09:27,CIMARAGAS,CIAMIS,1992-01-11,34 Tahun,11 Bulan,4 Hari,,,LAMA,UMUM,BPJS Kesehatan,0003463572453,,RISSA NOVALIA,,,,,,"Kontrol DM,tidak Ada Keluhan",,0 Hari,Tidak,Tidak,Tidak,,kontrol,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,154 cm,55 kg,83 cm,23.19,IDEAL,129 mm,87 Hg,20 /menit,100 /menit,REGULAR,36.3 C,,2 - Ringan,E11,Non-insulin-dependent diabetes mellitus,BARU,,,,,,,,,,,,,,"- Metformin
+  Signa : 1x1
+  Jumlah : 10
+  Racikan : 
+
+- Antasida tablet
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 12 menit,0 hari 0 jam 13 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+31,2026-12-15 09:02:49,RIDA AMALIA NUR SAHAR,01436906,3207295203240002,,,,Perempuan,0852000000000,cipeuteuy,08,03,,2026-12-15 09:15:26,JAYARAKSA,,2024-03-12,2 Tahun,9 Bulan,3 Hari,,,LAMA,KIA,BPJS Kesehatan,0003609023534,,ICIN SUPRIATIN,,,,,,"Sakit Perut ,biang Keringat",,1 Hari,Tidak,Tidak,Tidak,,-,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,84 cm,9.4 kg,49 cm,13.32,GIZI BAIK,98 mm,56 Hg,22 /menit,99 /menit,REGULAR,36 C,,Tidak Nyeri,R50,Fever of other and unknown origin,BARU,,,,,,,,,,,,,,"- Antasida Syrup
+  Signa : 3x1/4
+  Jumlah : 1
+  Racikan : 
+
+- Paracetamol syrup
+  Signa : 3x1
+  Jumlah : 1
+  Racikan : 
+
+- Betamethason Salep Kulit
+  Signa : 3x1
+  Jumlah : 1
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 12 menit,0 hari 0 jam 2 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+32,2026-12-15 09:04:41,ENDIN JAMALUDIN,00187167,3207290610510001,3207292508070413,,,Laki-laki,082836087341,"DUSUN SIRNARASA,RT : 004,RW : 002,KODEPOS :46381,TELP :",,,BURUH HARIAN LEPAS,2026-12-15 09:11:10,BEBER,CIAMIS,1951-10-06,75 Tahun,2 Bulan,9 Hari,,,LAMA,UMUM,BPJS Kesehatan,0002023280471,,RISSA NOVALIA,,,,,,"Sakit Kepala,sakit Uluhati,pegal-pegal",,0 Hari,Tidak,Tidak,Tidak,,modifikasi gaya hidup,,,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,160 cm,48.3 kg,76 cm,18.87,IDEAL,120 mm,73 Hg,20 /menit,85 /menit,REGULAR,36.3 C,,Tidak Nyeri,K29.6,Other gastritis,BARU,M79.0,"Rheumatism, unspecified",BARU,,,,,,,,,,,"- Antasida tablet
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Parasetamol 500 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ranitidine Hcl
+  Signa : 2x1
+  Jumlah : 6
+  Racikan : 
+
+- Na diklofenak tab samco
+  Signa : 2x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 6 menit,0 hari 0 jam 2 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+33,2026-12-15 09:08:01,GHISELLA RAFANIA ZHARIFA,00183987,3207295507200001,3207291305110004,,,Perempuan,082315632791,"DUSUN CIBITUNG,RT : 015,RW : 006,KODEPOS :46381,TELP :",,,BELUM/TIDAK BEKERJA,2026-12-15 09:19:47,CIMARAGAS,BANJAR,2020-07-15,6 Tahun,5 Bulan,0 Hari,,,LAMA,KIA,BPJS Kesehatan,0003118864937,,RISSA NOVALIA,,,,,,"Sakit Perut,lemes..",,2 Hari,Tidak,Tidak,Tidak,,-,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,106 cm,17.2 kg,44 cm,15.31,GIZI BAIK,96 mm,56 Hg,22 /menit,98 /menit,REGULAR,36 C,,Tidak Nyeri,K29.7,"Gastritis, unspecified",BARU,,,,,,,,,,,,,,"- Antasida Syrup
+  Signa : 3x1/2
+  Jumlah : 1
+  Racikan : 
+
+- Paracetamol syrup
+  Signa : 3x2
+  Jumlah : 1
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 11 menit,0 hari 0 jam 7 menit,0 hari 0 jam 2 menit,aam3007-cimaragas
+34,2026-12-15 09:16:17,NUROSDIANA,00187878,3207296608600001,3207292908070475,,,Perempuan,082319296827,"DUSUN PASIR NANGKA,RT : 013,RW : 003,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 09:26:30,BEBER,CIAMIS,1976-08-26,50 Tahun,3 Bulan,19 Hari,,,LAMA,UMUM,BPJS Kesehatan,0003221307516,,RISSA NOVALIA,,,,,,"Kontrol HT,sakit Lutut Kanan+kiri,pegal Pundak",,0 Hari,Tidak,Tidak,Tidak,,modifikasi gaya hidup,,,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,147 cm,68 kg,99 cm,31.47,GEMUK,153 mm,86 Hg,20 /menit,79 /menit,REGULAR,36.3 C,,2 - Ringan,I10,Essential (primary) hypertension,BARU,M79.0,"Rheumatism, unspecified",BARU,,,,,,,,,,,"- Na diklofenak tab samco
+  Signa : 2x1
+  Jumlah : 10
+  Racikan : 
+
+- Amlodipin 5 mg
+  Signa : 1x1
+  Jumlah : 10
+  Racikan : 
+
+- Parasetamol 500 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Antasida tablet
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 10 menit,0 hari 0 jam 1 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+35,2026-12-15 09:20:53,SITI RAHMA MEISAH,01535491,,,,,Perempuan,,sukamaju,14,06,,2026-12-15 09:31:14,MULYASARI,,2011-01-09,15 Tahun,11 Bulan,6 Hari,,,LAMA,KIA,Umum,,,RISSA NOVALIA,,,,,,Gatal-gatal Di Jempol Kaki,,2 Hari,Tidak,Tidak,Tidak,,phbs,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,152 cm,49.8 kg,76 cm,21.55,GIZI BAIK,123 mm,79 Hg,22 /menit,98 /menit,REGULAR,36 C,,Tidak Nyeri,L30,Other dermatitis,BARU,,,,,,,,,,,,,,"- CTM 4 mg Tab
+  Signa : 2x1
+  Jumlah : 10
+  Racikan : 
+
+- Dexametason 0,5
+  Signa : 3x1
+  Jumlah : 6
+  Racikan : 
+
+- Betamethason Salep Kulit
+  Signa : 3x1
+  Jumlah : 1
+  Racikan : 
+
+- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 10 menit,0 hari 0 jam 3 menit,0 hari 0 jam 4 menit,aam3007-cimaragas
+36,2026-12-15 09:22:40,HARTALITA OKTAVIANINGSIH,01535493,,,,,Perempuan,,sapuangin,08,02,,2026-12-15 09:33:25,SINDANGANGIN,,2009-10-18,17 Tahun,1 Bulan,27 Hari,,,LAMA,KIA,Umum,,,RISSA NOVALIA,,,,,,Abses Di Jempol Kaki,,1 Hari,Tidak,Tidak,Tidak,,-,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,153.5 cm,40.6 kg,54 cm,17.23,GIZI BAIK,106 mm,69 Hg,22 /menit,65 /menit,REGULAR,,,Tidak Nyeri,L03.0,Cellulitis of finger and toe,BARU,,,,,,,,,,,,,,"- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ibuprofen 400 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Lidocain 2 % Berno
+  Signa : 1x1
+  Jumlah : 2
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 10 menit,0 hari 1 jam 39 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+37,2026-12-15 09:24:44,ZAHRA KHOERUNNISA,01535497,,,,,Perempuan,,DUSUN SUKAMAJU,016,005,,2026-12-15 09:36:00,SUKAJADI,,2010-04-24,16 Tahun,7 Bulan,21 Hari,,,LAMA,KIA,Umum,,,RISSA NOVALIA,,,,,,Abses Di Jempolkaki Sebelah Kanan,,1 Hari,Tidak,Tidak,Tidak,,-,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,154 cm,64.1 kg,85 cm,27.03,GIZI LEBIH,110 mm,62 Hg,22 /menit,98 /menit,REGULAR,36 C,,Tidak Nyeri,L03.0,Cellulitis of finger and toe,BARU,,,,,,,,,,,,,,"- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ibuprofen 400 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 11 menit,0 hari 0 jam 4 menit,0 hari 0 jam 2 menit,aam3007-cimaragas
+38,2026-12-15 09:35:38,DODOY,00184577,3207296107630001,3207291009070010,,,Perempuan,082316382990,"DUSUN CIBITUNG DESA CIMARAGAS,RT : 020,RW : 008,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 09:36:10,CIMARAGAS,CIAMIS,1963-07-21,63 Tahun,4 Bulan,24 Hari,,,LAMA,UMUM,BPJS Kesehatan,0003308118491,,RISSA NOVALIA,,,,,,"Kontrol DM,sakit Kepala,sakit Bokong,sakit Uluhati",,0 Hari,Tidak,Tidak,Tidak,,modifikasi gaya hidup,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,150 cm,58.7 kg,98 cm,26.09,LEBIH,177 mm,96 Hg,20 /menit,94 /menit,REGULAR,36.2 C,,2 - Ringan,E11,Non-insulin-dependent diabetes mellitus,BARU,I10,Essential (primary) hypertension,BARU,M79.00,"Rheumatism, unspecified, multiple sites",BARU,,,,,,,,"- Glibenklamida 5 mg
+  Signa : 1x1
+  Jumlah : 10
+  Racikan : 
+
+- Antasida tablet
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Na diklofenak tab samco
+  Signa : 2x1
+  Jumlah : 10
+  Racikan : 
+
+- Amlodipin 10 mg
+  Signa : 1x1
+  Jumlah : 10
+  Racikan : 
+
+- Parasetamol 500 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 0 menit,0 hari 0 jam 9 menit,0 hari 0 jam 2 menit,aam3007-cimaragas
+39,2026-12-15 09:36:13,PARNO,00197776,3207290903590002,3207290109070034,,,Laki-laki,000000000,"DUSUN CIKADU,RT : 019,RW : 006,KODEPOS :46381,TELP :",,,SOPIR,2026-12-15 09:38:01,JAYARAKSA,CIAMIS,1959-03-09,67 Tahun,9 Bulan,6 Hari,,,LAMA,UMUM,BPJS Kesehatan,0001779961961,,RISSA NOVALIA,,,,,,"Sakit Tenggorokan,batuk 3 Hari,pegal-pegal",,0 Hari,Tidak,Tidak,Tidak,,kurangi makan makanan yang berminyak,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,167 cm,59.9 kg,78 cm,21.48,IDEAL,141 mm,74 Hg,20 /menit,91 /menit,REGULAR,36.3 C,,3 - Sedang,J06.9,"Acute upper respiratory infection, unspecified",BARU,I10,Essential (primary) hypertension,BARU,,,,,,,,,,,"- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ibuprofen 400 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ambroksol 30 mg tablet brn
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Vitamin B complek tablet
+  Signa : 2x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 1 menit,0 hari 3 jam 53 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+40,2026-12-15 09:46:55,DEWI PUSPITASARI,00197031,3207297009870001,3207292009210006,,,Perempuan,082218831194,"DUSUN CIPEUTEUY,RT : 010,RW : 003,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 09:51:43,JAYARAKSA,CIAMIS,1987-09-30,39 Tahun,2 Bulan,15 Hari,,,LAMA,GIGI,BPJS Kesehatan,0002422765495,,FAHMI FIRMANSYAH,NENI NURAENI,,,,,"Sakit Gigi, Tidak Bisa Tidur",Sakit Saat Mengunyah Makanan,2 Hari,Tidak,Tidak,Tidak,,minum obat secara teratur,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,154 cm,56 kg,82 cm,23.61,IDEAL,120 mm,69 Hg,20 /menit,64 /menit,REGULAR,36.7 C,,3 - Sedang,K04.7,Periapical abscess without sinus,BARU,,,,,,,,,,,,,,"- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ibuprofen 400 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Dexametason 0,5
+  Signa : 2x1
+  Jumlah : 4
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 4 menit,0 hari 0 jam 42 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+41,2026-12-15 09:54:10,DEDE MAMAN ROHIMAN,00187805,3207292805820002,3207290102110002,ii/680,,Laki-laki,000000,"DUSUN PASIR NANGKA,RT : 013,RW : 003,KODEPOS :46381,TELP :",,,PEDAGANG,2026-12-15 09:55:29,BEBER,CIAMIS,1982-05-28,44 Tahun,6 Bulan,17 Hari,,,LAMA,UMUM,BPJS Kesehatan,0002186945774,,RISSA NOVALIA,,,,,,"Sakit Tenggorokan 1 Hari,batuk 1 Hari,sakit Kepala",,0 Hari,Tidak,Tidak,Tidak,,kurangi makan makanan yang berminyak,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,160 cm,48 kg,76 cm,18.75,IDEAL,120 mm,88 Hg,20 /menit,104 /menit,REGULAR,36.2 C,,2 - Ringan,J00,Acute nasopharyngitis [common cold],BARU,,,,,,,,,,,,,,"- Ibuprofen 400 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ambroksol 30 mg tablet brn
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- CTM 4 mg Tab
+  Signa : 2x1
+  Jumlah : 6
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 1 menit,0 hari 0 jam 2 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+42,2026-12-15 09:57:09,TUTI ROSMAYANTI,00190483,3207266310730001,3207292201150002,,,Perempuan,,"DUSUN RAKSABAYA,RT : 008,RW : 003,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 09:58:42,RAKSABAYA,CIAMIS,1973-10-23,53 Tahun,1 Bulan,22 Hari,,,LAMA,UMUM,Umum,,,RISSA NOVALIA,,,,,,Sakit Perut Sebelah Kanan 2 Hari,,0 Hari,Tidak,Tidak,Tidak,,makan teratur,,,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,151 cm,65 kg,98 cm,28.51,LEBIH,125 mm,76 Hg,20 /menit,89 /menit,REGULAR,36.2 C,,2 - Ringan,K37,Unspecified appendicitis,BARU,,,,,,,,,,,,,,"- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Asam Mefenamat
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Antasida tablet
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 1 menit,0 hari 0 jam 3 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+43,2026-12-15 10:02:06,NUNUNG NURUL MUNAWAROH,00185639,3207296111940001,3207290611170002,,,Perempuan,085862156521,"DUSUN RANCAGEDE,RT : 031,RW : 012,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 10:04:27,CIMARAGAS,CIAMIS,1994-11-21,32 Tahun,0 Bulan,24 Hari,,,LAMA,KIA,BPJS Kesehatan,0001481656307,,RISSA NOVALIA,ICIN SUPRIATIN,,,,,Kontrol Hamil,,1 Hari,Tidak,Tidak,Tidak,,tanda bahaya kehamilan,,,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,151 cm,55.3 kg,87 cm,24.25,IDEAL,121 mm,86 Hg,23 /menit,115 /menit,REGULAR,36 C,,Tidak Nyeri,Z34,Supervision of normal pregnancy,BARU,,,,,,,,,,,,,,"- Tablet Tambah Darah (Tablet Fe) Bumil
+  Signa : 1X1
+  Jumlah : 10
+  Racikan : 
+
+- Kalsium Laktat
+  Signa : 1X1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 2 menit,0 hari 0 jam 2 menit,0 hari 0 jam 0 menit,mobile-jkn
+44,2026-12-15 10:09:53,DICKIS YUGIHAMZARI,01469426,3207291405220002,,,,Laki-laki,08532000000,legoknyenang,27,07,,2026-12-15 10:12:57,RAKSABAYA,,2022-05-14,4 Tahun,7 Bulan,1 Hari,,,LAMA,KIA,BPJS Kesehatan,0003463573239,,RISSA NOVALIA,ICIN SUPRIATIN,,,,,Mau Konseling Obat TB,,1 Hari,Tidak,Tidak,Tidak,,phs,,,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,97 cm,12.8 kg,46 cm,13.6,GIZI BAIK,90 mm,67 Hg,21 /menit,112 /menit,REGULAR,36 C,,Tidak Nyeri,A15,"Respiratory tuberculosis, bacteriologically and histologically confirmed",BARU,,,,,,,,,,,,,,"- Vitamin Syrup
+  Signa : 2x1
+  Jumlah : 1
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 3 menit,0 hari 0 jam 29 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+45,2026-12-15 10:10:57,YAYAH RUKOYAH,00191537,3207294608980001,3207292508070287,,,Perempuan,087834555697,"DUSUN CIKUPA,RT : 016,RW : 005,KODEPOS :46381,TELP :",,,PELAJAR/MAHASISWA,2026-12-15 10:15:08,RAKSABAYA,CIAMIS,1998-08-06,28 Tahun,4 Bulan,9 Hari,,,LAMA,KIA,BPJS Kesehatan,0000438547544,,RISSA NOVALIA,ICIN SUPRIATIN,,,,,Kontrol Kehamilan,,1 Hari,Tidak,Tidak,Tidak,,phs,,,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,150 cm,94 kg,104 cm,41.78,SANGAT GEMUK,119 mm,92 Hg,23 /menit,119 /menit,REGULAR,36 C,,Tidak Nyeri,Z34,Supervision of normal pregnancy,BARU,,,,,,,,,,,,,,"- Tablet Tambah Darah (Tablet Fe) Bumil
+  Signa : 1X1
+  Jumlah : 10
+  Racikan : 
+
+- Kalsium Laktat
+  Signa : 1X1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 4 menit,0 hari 0 jam 4 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+46,2026-12-15 10:11:04,RAZKA HUDAIFI NURDIANA,00532347,3207031105130001,,,,Laki-laki,081320304446,DUSUN SUMURBANDUNG RT 024 RW 007,24,07,BELUM/TIDAK BEKERJA,2026-12-15 11:06:01,KARANGKAMULYAN,CIAMIS,2013-05-11,13 Tahun,7 Bulan,4 Hari,,,LAMA,GIGI,BPJS Kesehatan,0003223975994,,FAHMI FIRMANSYAH,,,,,,Gigi Berlubang Ingin Di Tambal,,9 Hari,Tidak,Tidak,Tidak,,tidak boleh di pakai untuk mengunyah selama 2 hari,,,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,155 cm,49 kg,62 cm,20.4,GIZI BAIK,87 mm,54 Hg,22 /menit,90 /menit,REGULAR,,,Tidak Nyeri,K02.1,Caries of dentine,BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 54 menit,0 hari 0 jam 3 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+47,2026-12-15 10:11:22,FIRDAN GALIH NURDIANA,00532348,3207032811020005,,,,Laki-laki,081320304446,DUSUN SUMURBANDUNG RT 024 RW 007,24,07,BELUM/TIDAK BEKERJA,2026-12-15 10:48:09,KARANGKAMULYAN,CIAMIS,2002-11-28,24 Tahun,0 Bulan,17 Hari,,,LAMA,GIGI,BPJS Kesehatan,0003223976005,,FAHMI FIRMANSYAH,NENI NURAENI,,,,,Ingin Periksa Gigi,Ada Gigi Bolong,0 Hari,Tidak,Tidak,Tidak,,gigi yang ditambal jangan disikat,,,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,165 cm,61 kg,83 cm,22.41,IDEAL,121 mm,78 Hg,20 /menit,77 /menit,REGULAR,36.7 C,,3 - Sedang,K04.0,Pulpitis,BARU,,,,,,,,,,,,,,"- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Asam Mefenamat
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 36 menit,0 hari 0 jam 14 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+48,2026-12-15 10:13:20,RIKA LISTIANI NURWAHIDAH,01428516,3207295404980001,,,,Perempuan,081563126810,mulyabakti,04,02,,2026-12-15 10:35:16,JAYARAKSA,,1998-01-14,28 Tahun,11 Bulan,1 Hari,,,LAMA,UMUM,BPJS Kesehatan,0002603938689,,RISSA NOVALIA,,,,,,"Meriang 1 Hari,pusing",,0 Hari,Tidak,Tidak,Tidak,,makan teratur,,,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,151 cm,55 kg,76 cm,24.12,IDEAL,101 mm,74 Hg,20 /menit,88 /menit,REGULAR,37.5 C,,2 - Ringan,R51,Headache,BARU,,,,,,,,,,,,,,"- Parasetamol 500 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Antasida tablet
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 21 menit,0 hari 0 jam 4 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+49,2026-12-15 10:13:28,GAITSAA LAYLA BULAN,00059062,3207055905120001,,,,Perempuan,08900000000,"WANASUKA,RT : 009,RW : 003,KODEPOS :46352,TELP :",09,03,BELUM/TIDAK BEKERJA,2026-12-15 10:20:35,CIDOLOG,CIAMIS,2012-05-19,14 Tahun,6 Bulan,26 Hari,,,LAMA,GIGI,Umum,,,FAHMI FIRMANSYAH,NENI NURAENI,,,,,Sakit Gigi Belakang Kiri Bawah,Gigi Bolong Sakit Jika Kemasukan Makanan,7 Hari,Tidak,Tidak,Tidak,,jangan makan pedas dan manis,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,158 cm,55 kg,70 cm,22.03,GIZI BAIK,91 mm,53 Hg,20 /menit,61 /menit,REGULAR,36.7 C,,3 - Sedang,K04.0,Pulpitis,BARU,,,,,,,,,,,,,,"- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Asam Mefenamat
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 7 menit,0 hari 0 jam 26 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+50,2026-12-15 10:15:10,MUHAMAD AZKA SIROJUL INSAN,00194174,3207290109140001,3207292708070453,,,Laki-laki,08520000000,"DUSUN KASO,RT : 007,RW : 003,KODEPOS :46381,TELP :",,,BELUM/TIDAK BEKERJA,2026-12-15 10:20:35,BOJONGMALANG,CIAMIS,2014-09-01,12 Tahun,3 Bulan,13 Hari,,,LAMA,KIA,BPJS Kesehatan,0002598966922,,RISSA NOVALIA,ICIN SUPRIATIN,,,,,Gatal-gatal Di Tangan,,1 Hari,Tidak,Tidak,Tidak,,phs,,,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,135 cm,30 kg,56 cm,16.46,GIZI BAIK,100 mm,89 Hg,21 /menit,112 /menit,REGULAR,36 C,,Tidak Nyeri,L30,Other dermatitis,BARU,,,,,,,,,,,,,,"- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1/2
+  Jumlah : 5
+  Racikan : 
+
+- CTM 4 mg Tab
+  Signa : 3x1/2
+  Jumlah : 5
+  Racikan : 
+
+- Dexametason 0,5
+  Signa : 3x1/2
+  Jumlah : 5
+  Racikan : 
+
+- Hidrokortison Salep Kulit
+  Signa : 3x1
+  Jumlah : 1
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 5 menit,0 hari 0 jam 15 menit,0 hari 0 jam 2 menit,aam3007-cimaragas
+51,2026-12-15 10:23:57,EKA NUR APRILIA,00187110,3207045504940001,3207292005170001,,,Perempuan,081320705710,"DUSUN SIRNARASA,RT : 004,RW : 002,KODEPOS :46381,TELP :",,,KARYAWAN HONORER,2026-12-15 10:25:49,BEBER,CIAMIS,1994-04-15,32 Tahun,8 Bulan,0 Hari,,,LAMA,KIA,BPJS Kesehatan,0001799042771,,RISSA NOVALIA,ICIN SUPRIATIN,,,,,Kontrol Hamil,,1 Hari,Tidak,Tidak,Tidak,,tanda bahaya kehamilan,,,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,160 cm,60.4 kg,97 cm,23.59,IDEAL,100 mm,71 Hg,23 /menit,99 /menit,REGULAR,36 C,,Tidak Nyeri,Z36,Antenatal screening,BARU,,,,,,,,,,,,,,"- Tablet Tambah Darah (Tablet Fe) Bumil
+  Signa : 1X1
+  Jumlah : 10
+  Racikan : 
+
+- Kalsium Laktat
+  Signa : 1X1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 1 menit,0 hari 0 jam 6 menit,0 hari 0 jam 1 menit,mobile-jkn
+52,2026-12-15 10:33:59,ZAYN DEVA,01470584,,,,,Laki-laki,,panaekan 7/1,,,,2026-12-15 10:38:25,,,2016-08-13,10 Tahun,4 Bulan,2 Hari,,,LAMA,KIA,Umum,,,RISSA NOVALIA,ICIN SUPRIATIN,,,,,Gatal-gataldi Tangan Kaki Dan Paha,,1 Hari,Tidak,Tidak,Tidak,,phs,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,46 cm,55.3 kg,48 cm,261.34,OBESITAS,90 mm,78 Hg,21 /menit,112 /menit,REGULAR,36 C,,Tidak Nyeri,L30,Other dermatitis,BARU,,,,,,,,,,,,,,"- CTM 4 mg Tab
+  Signa : 3x1/2
+  Jumlah : 5
+  Racikan : 
+
+- Dexametason 0,5
+  Signa : 3x1/2
+  Jumlah : 5
+  Racikan : 
+
+- Hidrokortison Salep Kulit
+  Signa : 3x1
+  Jumlah : 1
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 4 menit,0 hari 0 jam 5 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+53,2026-12-15 10:47:12,ADELIA SOFI AMARA,01481402,3207056107190001,3207050608180004,,,Perempuan,0000,"CITEMBONG,RT : 028,RW : 009,KODEPOS :46352,TELP :",28,09,,2026-12-15 11:12:53,CIDOLOG,,2019-07-21,7 Tahun,4 Bulan,24 Hari,,TITA SETIAWATI,LAMA,GIGI,Umum,,,FAHMI FIRMANSYAH,NENI NURAENI,,,,,GIGI GOYANG INGIN DI CABUT,,6 Hari,Tidak,Tidak,Tidak,,GIGIT TAAMPON SELAMA 15 NIT,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,120 cm,18 kg,56 cm,12.5,GIZI KURANG,76 mm,54 Hg,22 /menit,90 /menit,REGULAR,,,Tidak Nyeri,K00.6,Disturbances in tooth eruption,BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 25 menit,0 hari 0 jam 7 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+54,2026-12-15 10:51:36,GHIBRAN RUSMANA PUTRA,01479899,3207291402210001,3207291201160004,,,Laki-laki,085200000000,"DUSUN LEGOKNYENANG,RT : 029,RW : 008,KODEPOS :46381,TELP :",,,,2026-12-15 10:55:59,RAKSABAYA,CIAMIS,2021-02-14,5 Tahun,10 Bulan,1 Hari,,RIDHO MAULANA,LAMA,KIA,BPJS Kesehatan,0003809921387,,RISSA NOVALIA,,,,,,"Panas, Batuk Pilek",,2 Hari,Tidak,Tidak,Tidak,,pola nutrisia,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,107.5 cm,15.6 kg,50 cm,13.5,GIZI BAIK,90 mm,60 Hg,24 /menit,90 /menit,REGULAR,38 C,,Tidak Nyeri,J06.9,"Acute upper respiratory infection, unspecified",BARU,,,,,,,,,,,,,,"- Amoxicillin syr mersi
+  Signa : 3x2
+  Jumlah : 1
+  Racikan : 
+
+- Paracetamol syrup
+  Signa : 4x2
+  Jumlah : 1
+  Racikan : 
+
+- Ambroksol 30 mg tablet brn
+  Signa : 3x1
+  Jumlah : 5
+  Racikan : R1
+
+- CTM 4 mg Tab
+  Signa : 3x1
+  Jumlah : 5
+  Racikan : R1
+
+- Dexametason 0,5
+  Signa : 3x1
+  Jumlah : 5
+  Racikan : R1
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 4 menit,0 hari 0 jam 5 menit,0 hari 0 jam 7 menit,aam3007-cimaragas
+55,2026-12-15 10:51:49,REYHAN ALFARIZKY RUSMANA,01479901,3207290908220001,3207291201160004,,,Laki-laki,0852000000,"DUSUN LEGOKNYENANG,RT : 029,RW : 008,KODEPOS :46381,TELP :",,,,2026-12-15 11:00:04,RAKSABAYA,CIAMIS,2022-08-09,4 Tahun,4 Bulan,6 Hari,,RIDHO MAULANA,LAMA,KIA,BPJS Kesehatan,0003809921376,,RISSA NOVALIA,,,,,,"Panas, Batuk Pilek",,2 Hari,Tidak,Tidak,Tidak,,pola nutrisia,,,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,86.9 cm,13.8 kg,48.1 cm,18.27,GIZI LEBIH,90 mm,60 Hg,22 /menit,90 /menit,REGULAR,36.9 C,,Tidak Nyeri,J06,Acute upper respiratory infections of multiple and unspecified sites,BARU,,,,,,,,,,,,,,"- Ambroksol 30 mg tablet brn
+  Signa : 3x1
+  Jumlah : 3
+  Racikan : R1
+
+- Dexametason 0,5
+  Signa : 3x1
+  Jumlah : 3
+  Racikan : R1
+
+- CTM 4 mg Tab
+  Signa : 3x1
+  Jumlah : 3
+  Racikan : R1
+
+- Amoxicillin syr mersi
+  Signa : 3x1
+  Jumlah : 1
+  Racikan : 
+
+- Paracetamol syrup
+  Signa : 3x1
+  Jumlah : 1
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 8 menit,0 hari 0 jam 4 menit,0 hari 0 jam 9 menit,aam3007-cimaragas
+56,2026-12-15 10:59:44,MUHAMMAD AZKA ALFARIZI,00196947,3207292205150001,3207291504140002,,,Laki-laki,085100000000,"DUSUN CIPEUTEUY,RT : 009,RW : 003,KODEPOS :46381,TELP :",,,BELUM/TIDAK BEKERJA,2026-12-15 11:21:36,JAYARAKSA,BANJAR,2015-05-22,11 Tahun,6 Bulan,23 Hari,,,LAMA,GIGI,BPJS Kesehatan,0002963631071,,FAHMI FIRMANSYAH,,,,,,GIGI GOYANG INGIN D CABUT,,2 Hari,Tidak,Tidak,Tidak,,RAJIN MENGGOSOK GIGI SEAHRI 2 X   GIGIT TAMPON SELAMA 15 MENIT,,,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,120 cm,34 kg,67 cm,23.61,OBESITAS,87 mm,54 Hg,22 /menit,90 /menit,REGULAR,,,Tidak Nyeri,K00.6,Disturbances in tooth eruption,BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 21 menit,0 hari 0 jam 3 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+57,2026-12-15 11:00:14,ARNI HUDAYANI,00196946,3207296311930001,3207291504140002,,,Perempuan,083333333333,"DUSUN CIPEUTEUY,RT : 009,RW : 003,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 11:26:36,JAYARAKSA,CIAMIS,1993-11-23,33 Tahun,0 Bulan,22 Hari,,,LAMA,GIGI,BPJS Kesehatan,0002963631069,,FAHMI FIRMANSYAH,,,,,,SAKIT GIGI PALING BUNGSU TIDAK BISA D PAKAI MAKAN,,8 Hari,Tidak,Tidak,Tidak,,MINUM OBAT HABISKAN SESUAI DOSIS,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,154 cm,57 kg,78 cm,24.03,IDEAL,125 mm,78 Hg,22 /menit,90 /menit,REGULAR,,,Tidak Nyeri,K04.7,Periapical abscess without sinus,BARU,,,,,,,,,,,,,,"- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Dexametason 0,5
+  Signa : 2x1
+  Jumlah : 4
+  Racikan : 
+
+- Ibuprofen 400 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 26 menit,0 hari 0 jam 7 menit,0 hari 0 jam 1 menit,aam3007-cimaragas
+58,2026-12-15 11:01:32,NURAPRILIA,00182375,3207295104030001,3207290809200007,,,Perempuan,081805967323,"DUSUN SUKAHAYU,RT : 003,RW : 001,KODEPOS :46381,TELP :",,,BELUM/TIDAK BEKERJA,2026-12-15 11:36:10,CIMARAGAS,CIAMIS,2003-04-11,23 Tahun,8 Bulan,4 Hari,,,LAMA,GIGI,Umum,,,FAHMI FIRMANSYAH,,,,,,SAKIT GIGI Rahang Atsas Sebelah Uung,,8 Hari,Tidak,Tidak,Tidak,,minum obat habiskan,,,Tidak Ada,Tidak Ada,Tidak Ada,"Obat: 
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,156 cm,56 kg,78 cm,23.01,IDEAL,125 mm,65 Hg,22 /menit,90 /menit,REGULAR,,,Tidak Nyeri,K04.7,Periapical abscess without sinus,BARU,,,,,,,,,,,,,,"- Amoxicillin Kapl 500 mg Rama
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+- Ibuprofen 400 mg tab
+  Signa : 3x1
+  Jumlah : 10
+  Racikan : 
+
+",YAN HERMANA,Pendaftaran,0 hari 0 jam 34 menit,0 hari 0 jam 10 menit,0 hari 0 jam 0 menit,aam3007-cimaragas
+59,2026-12-15 11:33:16,YUYUN YUNINGSIH,00194540,3207295810870002,3207291101100005,,,Perempuan,081111111111,"DUSUN BOJONGMALANG,RT : 011,RW : 005,KODEPOS :46381,TELP :",,,MENGURUS RUMAH TANGGA,2026-12-15 11:47:15,BOJONGMALANG,CIAMIS,1987-10-18,39 Tahun,1 Bulan,27 Hari,,,LAMA,GIGI,BPJS Kesehatan,0000439482227,,FAHMI FIRMANSYAH,,,,,,INGIN TAMBAL GIGI,,0 Hari,Tidak,Tidak,Tidak,,RUJUK,,,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada+Tidak Ada,"Obat: Tidak Ada
+Makanan: Tidak Ada
+Udara: Tidak Ada
+Umum: Tidak Ada
+",COMPOS MENTIS,TIDAK GAWAT DARURAT,155 cm,55 kg,80 cm,22.89,IDEAL,110 mm,70 Hg,18 /menit,70 /menit,REGULAR,36 C,,Tidak Nyeri,K05.3,Chronic periodontitis,BARU,,,,,,,,,,,,,,,,Pendaftaran,0 hari 0 jam 13 menit,0 hari 0 jam 0 menit,0 hari 0 jam 0 menit,aam3007-cimaragas

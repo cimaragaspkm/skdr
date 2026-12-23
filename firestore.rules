@@ -1,0 +1,364 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key) {
+      return !(key in data) || (data[key] is number);
+    }
+
+    function isValidUnitProfile(data) {
+      return data.keys().hasAll(['ownerId', 'unitPelapor', 'provinsi', 'kabKota', 'kecamatan', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'unitPelapor', 'jenisUnitPelapor', 'provinsi', 'kabKota', 'kecamatan',
+          'namaPelapor', 'nipPelapor', 'noHpPelapor', 'namaKepala', 'nipKepala', 'alamatUnit',
+          'logoDataUrl', 'ttdPelaporDataUrl', 'ttdKepalaDataUrl', 'stempelDataUrl', 'kopTtdConfig',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.unitPelapor is string && data.unitPelapor.size() >= 1 && data.unitPelapor.size() <= 120
+        && data.provinsi is string && data.provinsi.size() >= 1 && data.provinsi.size() <= 80
+        && data.kabKota is string && data.kabKota.size() >= 1 && data.kabKota.size() <= 80
+        && data.kecamatan is string && data.kecamatan.size() >= 1 && data.kecamatan.size() <= 80
+        && isOptionalString(data, 'jenisUnitPelapor', 60)
+        && isOptionalString(data, 'namaPelapor', 120)
+        && isOptionalString(data, 'nipPelapor', 40)
+        && isOptionalString(data, 'noHpPelapor', 30)
+        && isOptionalString(data, 'namaKepala', 120)
+        && isOptionalString(data, 'nipKepala', 40)
+        && isOptionalString(data, 'alamatUnit', 240)
+        && isOptionalString(data, 'logoDataUrl', 200000)
+        && isOptionalString(data, 'ttdPelaporDataUrl', 200000)
+        && isOptionalString(data, 'ttdKepalaDataUrl', 200000)
+        && isOptionalString(data, 'stempelDataUrl', 280000)
+        && (!('kopTtdConfig' in data) || (data.kopTtdConfig is map && data.kopTtdConfig.keys().size() <= 25))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSkdrCase(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.keys().hasAll(['ownerId', 'idSkdr', 'tahun', 'minggu', 'tglPeriksa', 'namaPasien', 'kasus', 'ebsStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'idSkdr', 'tahun', 'minggu', 'tglPeriksa', 'namaPasien', 'inisial',
+          'jenisKelamin', 'umurTahun', 'umurBulan', 'umurHari', 'kasus', 'keluhanUtama',
+          'keluhanTambahan', 'lamaSakit', 'icdX', 'diagnosa', 'alertFlagSkdr', 'noEbsSkdr',
+          'matchedErm', 'alamat', 'rt', 'rw', 'kelurahan', 'noTelp', 'poli', 'triage',
+          'kesadaran', 'suhu', 'nafas', 'nadi', 'tekananDarah', 'terapi', 'resep', 'edukasi',
+          'noErm', 'nikMasked', 'sourceFile', 'namaFaskes', 'ebsStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.idSkdr is string && data.idSkdr.size() >= 1 && data.idSkdr.size() <= 64
+        && data.tahun is number && data.tahun >= 2000 && data.tahun <= 2100
+        && data.minggu is number && data.minggu >= 1 && data.minggu <= 53
+        && data.tglPeriksa is string && data.tglPeriksa.size() >= 1 && data.tglPeriksa.size() <= 20
+        && data.namaPasien is string && data.namaPasien.size() >= 1 && data.namaPasien.size() <= 160
+        && data.kasus is string && data.kasus.size() >= 1 && data.kasus.size() <= 120
+        && data.ebsStatus in ['belum', 'dibuat', 'sudah_diinput']
+        && (!('inisial' in data) || (data.inisial is string && data.inisial.size() <= 20))
+        && (!('jenisKelamin' in data) || (data.jenisKelamin is string && data.jenisKelamin in ['L', 'P', '']))
+        && (!('umurTahun' in data) || data.umurTahun is number)
+        && (!('umurBulan' in data) || data.umurBulan is number)
+        && (!('umurHari' in data) || data.umurHari is number)
+        && (!('keluhanUtama' in data) || (data.keluhanUtama is string && data.keluhanUtama.size() <= 600))
+        && (!('keluhanTambahan' in data) || (data.keluhanTambahan is string && data.keluhanTambahan.size() <= 600))
+        && (!('lamaSakit' in data) || (data.lamaSakit is string && data.lamaSakit.size() <= 60))
+        && (!('icdX' in data) || (data.icdX is string && data.icdX.size() <= 40))
+        && (!('diagnosa' in data) || (data.diagnosa is string && data.diagnosa.size() <= 240))
+        && (!('alertFlagSkdr' in data) || (data.alertFlagSkdr is string && data.alertFlagSkdr.size() <= 20))
+        && (!('noEbsSkdr' in data) || (data.noEbsSkdr is string && data.noEbsSkdr.size() <= 60))
+        && (!('matchedErm' in data) || data.matchedErm is bool)
+        && (!('alamat' in data) || (data.alamat is string && data.alamat.size() <= 300))
+        && (!('rt' in data) || (data.rt is string && data.rt.size() <= 16))
+        && (!('rw' in data) || (data.rw is string && data.rw.size() <= 16))
+        && (!('kelurahan' in data) || (data.kelurahan is string && data.kelurahan.size() <= 80))
+        && (!('noTelp' in data) || (data.noTelp is string && data.noTelp.size() <= 40))
+        && (!('poli' in data) || (data.poli is string && data.poli.size() <= 80))
+        && (!('triage' in data) || (data.triage is string && data.triage.size() <= 80))
+        && (!('kesadaran' in data) || (data.kesadaran is string && data.kesadaran.size() <= 60))
+        && (!('suhu' in data) || (data.suhu is string && data.suhu.size() <= 30))
+        && (!('nafas' in data) || (data.nafas is string && data.nafas.size() <= 30))
+        && (!('nadi' in data) || (data.nadi is string && data.nadi.size() <= 30))
+        && (!('tekananDarah' in data) || (data.tekananDarah is string && data.tekananDarah.size() <= 40))
+        && (!('terapi' in data) || (data.terapi is string && data.terapi.size() <= 600))
+        && (!('resep' in data) || (data.resep is string && data.resep.size() <= 1200))
+        && (!('edukasi' in data) || (data.edukasi is string && data.edukasi.size() <= 300))
+        && (!('noErm' in data) || (data.noErm is string && data.noErm.size() <= 40))
+        && (!('nikMasked' in data) || (data.nikMasked is string && data.nikMasked.size() <= 30))
+        && (!('sourceFile' in data) || (data.sourceFile is string && data.sourceFile.size() <= 160))
+        && (!('namaFaskes' in data) || (data.namaFaskes is string && data.namaFaskes.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlertRule(data) {
+      return data.keys().hasAll(['ownerId', 'penyakit', 'active', 'mode', 'thresholdPerMinggu', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'penyakit', 'active', 'mode', 'thresholdPerMinggu',
+          'catatanKriteria', 'manualWeeks', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.penyakit is string && data.penyakit.size() >= 1 && data.penyakit.size() <= 120
+        && data.active is bool
+        && data.mode in ['threshold', 'manual', 'always']
+        && data.thresholdPerMinggu is number && data.thresholdPerMinggu >= 1 && data.thresholdPerMinggu <= 1000
+        && isOptionalString(data, 'catatanKriteria', 300)
+        && (!( 'manualWeeks' in data ) || (data.manualWeeks is list && data.manualWeeks.size() <= 50 && (data.manualWeeks.size() == 0 || data.manualWeeks[0] is string)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEbsReport(data) {
+      return data.keys().hasAll(['ownerId', 'tanggalLaporan', 'penyakitRumor', 'jumlahKasus', 'skdrStatus', 'payload', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'nomorEbsResmi', 'tanggalLaporan', 'tahun', 'minggu',
+          'penyakitRumor', 'penyakitTerverifikasi', 'jumlahKasus', 'jumlahKematian',
+          'statusKejadian', 'skdrStatus', 'skdrInputTanggal', 'catatanPetugas',
+          'payload', 'linkedCaseIds', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.tanggalLaporan is string && data.tanggalLaporan.size() >= 1 && data.tanggalLaporan.size() <= 20
+        && data.penyakitRumor is string && data.penyakitRumor.size() >= 1 && data.penyakitRumor.size() <= 120
+        && data.jumlahKasus is number && data.jumlahKasus >= 0 && data.jumlahKasus <= 100000
+        && data.skdrStatus in ['belum_diinput', 'sudah_diinput', 'sudah_diverifikasi']
+        && data.payload is map && data.payload.keys().size() <= 60
+        && isOptionalString(data, 'nomorEbsResmi', 80)
+        && isOptionalNumber(data, 'tahun')
+        && isOptionalNumber(data, 'minggu')
+        && isOptionalString(data, 'penyakitTerverifikasi', 120)
+        && isOptionalNumber(data, 'jumlahKematian')
+        && isOptionalString(data, 'statusKejadian', 100)
+        && isOptionalString(data, 'skdrInputTanggal', 30)
+        && isOptionalString(data, 'catatanPetugas', 600)
+        && (!( 'linkedCaseIds' in data ) || (data.linkedCaseIds is list && data.linkedCaseIds.size() <= 100 && (data.linkedCaseIds.size() == 0 || data.linkedCaseIds[0] is string)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlertVerification(data) {
+      return data.keys().hasAll(['ownerId', 'tahun', 'minggu', 'penyakit', 'jumlahKasus', 'skdrStatus', 'payload', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'tahun', 'minggu', 'penyakit', 'noReferensiSkdr',
+          'jumlahKasus', 'jumlahKematian', 'skdrStatus', 'skdrInputTanggal',
+          'catatanPetugas', 'payload', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.tahun is number && data.tahun >= 2000 && data.tahun <= 2100
+        && data.minggu is number && data.minggu >= 1 && data.minggu <= 53
+        && data.penyakit is string && data.penyakit.size() >= 1 && data.penyakit.size() <= 120
+        && data.jumlahKasus is number && data.jumlahKasus >= 0 && data.jumlahKasus <= 100000
+        && data.skdrStatus in ['belum_diinput', 'sudah_diinput', 'sudah_diverifikasi']
+        && data.payload is map && data.payload.keys().size() <= 40
+        && isOptionalString(data, 'noReferensiSkdr', 80)
+        && isOptionalNumber(data, 'jumlahKematian')
+        && isOptionalString(data, 'skdrInputTanggal', 30)
+        && isOptionalString(data, 'catatanPetugas', 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidW2Report(data) {
+      return data.keys().hasAll([
+          'ownerId', 'namaFaskes', 'tahun', 'minggu', 'periodeMulai', 'periodeSelesai',
+          'counts', 'totalKunjungan', 'skdrStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'namaFaskes', 'tahun', 'minggu', 'periodeMulai', 'periodeSelesai',
+          'hariTanggalKunjungan', 'periodePengambilanData', 'counts', 'totalKasusPenyakit',
+          'totalKunjungan', 'dailyVisits', 'sumberData', 'skdrStatus', 'skdrInputTanggal', 'catatanPetugas',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.namaFaskes is string && data.namaFaskes.size() >= 1 && data.namaFaskes.size() <= 120
+        && data.tahun is number && data.tahun >= 2000 && data.tahun <= 2100
+        && data.minggu is number && data.minggu >= 1 && data.minggu <= 53
+        && data.periodeMulai is string && data.periodeMulai.size() >= 1 && data.periodeMulai.size() <= 20
+        && data.periodeSelesai is string && data.periodeSelesai.size() >= 1 && data.periodeSelesai.size() <= 20
+        && data.counts is map && data.counts.keys().size() <= 30
+        && data.totalKunjungan is number && data.totalKunjungan >= 0 && data.totalKunjungan <= 1000000
+        && (!('dailyVisits' in data) || (data.dailyVisits is map && data.dailyVisits.keys().size() <= 14))
+        && data.skdrStatus in ['belum_diinput', 'sudah_diinput', 'sudah_diverifikasi']
+        && isOptionalString(data, 'hariTanggalKunjungan', 120)
+        && isOptionalString(data, 'periodePengambilanData', 160)
+        && isOptionalNumber(data, 'totalKasusPenyakit')
+        && isOptionalString(data, 'sumberData', 160)
+        && isOptionalString(data, 'skdrInputTanggal', 30)
+        && isOptionalString(data, 'catatanPetugas', 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /profiles/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId
+        && isValidUnitProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId
+        && isValidUnitProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'unitPelapor', 'jenisUnitPelapor', 'provinsi', 'kabKota', 'kecamatan',
+          'namaPelapor', 'nipPelapor', 'noHpPelapor', 'namaKepala', 'nipKepala',
+          'alamatUnit', 'logoDataUrl', 'ttdPelaporDataUrl', 'ttdKepalaDataUrl',
+          'stempelDataUrl', 'kopTtdConfig', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /skdrCases/{caseId} {
+      allow get: if isVerifiedUser() && isValidId(caseId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(caseId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isValidSkdrCase(incoming());
+      allow update: if isVerifiedUser() && isValidId(caseId)
+        && isValidSkdrCase(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['ebsStatus', 'noEbsSkdr', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'keluhanUtama', 'keluhanTambahan', 'lamaSakit', 'icdX', 'diagnosa',
+            'alertFlagSkdr', 'noEbsSkdr', 'matchedErm', 'alamat', 'rt', 'rw',
+            'kelurahan', 'noTelp', 'poli', 'triage', 'kesadaran', 'suhu',
+            'nafas', 'nadi', 'tekananDarah', 'terapi', 'resep', 'edukasi',
+            'noErm', 'nikMasked', 'jenisKelamin', 'umurTahun', 'umurBulan',
+            'umurHari', 'sourceFile', 'namaFaskes', 'ebsStatus', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(caseId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /alertRules/{ruleId} {
+      allow get: if isVerifiedUser() && isValidId(ruleId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(ruleId)
+        && isValidAlertRule(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(ruleId)
+        && isValidAlertRule(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'active', 'mode', 'thresholdPerMinggu', 'catatanKriteria', 'manualWeeks', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(ruleId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /ebsReports/{reportId} {
+      allow get: if isVerifiedUser() && isValidId(reportId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(reportId)
+        && isValidEbsReport(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(reportId)
+        && isValidEbsReport(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'skdrStatus', 'skdrInputTanggal', 'nomorEbsResmi', 'catatanPetugas', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'nomorEbsResmi', 'tanggalLaporan', 'tahun', 'minggu',
+            'penyakitRumor', 'penyakitTerverifikasi', 'jumlahKasus', 'jumlahKematian',
+            'statusKejadian', 'skdrStatus', 'skdrInputTanggal', 'catatanPetugas',
+            'payload', 'linkedCaseIds', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(reportId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /alertVerifications/{verificationId} {
+      allow get: if isVerifiedUser() && isValidId(verificationId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(verificationId)
+        && isValidAlertVerification(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(verificationId)
+        && isValidAlertVerification(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'skdrStatus', 'skdrInputTanggal', 'noReferensiSkdr', 'catatanPetugas', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'tahun', 'minggu', 'penyakit', 'noReferensiSkdr', 'jumlahKasus', 'jumlahKematian',
+            'skdrStatus', 'skdrInputTanggal', 'catatanPetugas', 'payload', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(verificationId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /w2Reports/{reportId} {
+      allow get: if isVerifiedUser() && isValidId(reportId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(reportId)
+        && isValidW2Report(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(reportId)
+        && isValidW2Report(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'skdrStatus', 'skdrInputTanggal', 'catatanPetugas', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'namaFaskes', 'tahun', 'minggu', 'periodeMulai', 'periodeSelesai',
+            'hariTanggalKunjungan', 'periodePengambilanData', 'counts', 'totalKasusPenyakit',
+            'totalKunjungan', 'dailyVisits', 'sumberData', 'skdrStatus', 'skdrInputTanggal', 'catatanPetugas',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(reportId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
