@@ -218,6 +218,9 @@ function AppShell() {
   function resolveLoginEmail(raw: string): string {
     const cleaned = raw.trim().toLowerCase();
     if (!cleaned) return '';
+    if (cleaned === 'pkm.cimaragas' || cleaned === 'pkm_cimaragas') {
+      return 'cimaragaspkm@gmail.com';
+    }
     return cleaned.includes('@') ? cleaned : `${cleaned}@skdr.cimaragaspkm.id`;
   }
 
