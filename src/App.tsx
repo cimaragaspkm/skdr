@@ -721,12 +721,21 @@ function AppShell() {
     return (
       <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-white border border-slate-200 rounded-lg p-8 shadow-xs">
-          <div className="text-xs font-medium text-[#0f4c5c] tracking-wide">
-            UPTD Puskesmas · Surveilans SKDR
+          <div className="flex items-center gap-3.5">
+            <img
+              src="/assets/aistudio/images_50c233df.png"
+              alt="Logo Surveilans Epidemiologi"
+              className="w-12 h-12 object-contain shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-[#0f4c5c] tracking-wide">
+                UPTD Puskesmas · Surveilans SKDR
+              </div>
+              <h1 className="mt-0.5 text-xl font-bold text-slate-900 leading-tight">
+                Surveilans EBS &amp; Verifikasi Alert
+              </h1>
+            </div>
           </div>
-          <h1 className="mt-2 text-2xl font-bold text-slate-900 leading-tight">
-            Surveilans EBS &amp; Verifikasi Alert
-          </h1>
           <p className="mt-2 text-sm text-slate-600 leading-relaxed">
             Masuk dengan username dan password petugas untuk mengelola data SKDR, formulir EBS,
             verifikasi alert, dan laporan mingguan W2.
@@ -815,11 +824,18 @@ function AppShell() {
     <div className="min-h-screen bg-[#f8fafc] flex">
       {/* Desktop Sidebar */}
       <aside className="no-print hidden lg:flex lg:flex-col w-64 shrink-0 bg-white border-r border-slate-200 sticky top-0 h-screen">
-        <div className="px-5 py-5 border-b border-slate-200">
-          <div className="text-base font-bold text-slate-900 tracking-tight truncate">
-            Surveilans EBS
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-3">
+          <img
+            src="/assets/aistudio/images_50c233df.png"
+            alt="Logo Surveilans Epidemiologi"
+            className="w-9 h-9 object-contain shrink-0"
+          />
+          <div className="min-w-0">
+            <div className="text-base font-bold text-slate-900 tracking-tight truncate">
+              Surveilans EBS
+            </div>
+            <div className="text-xs text-slate-500 mt-0.5 truncate">{profile.unitPelapor}</div>
           </div>
-          <div className="text-xs text-slate-500 mt-0.5 truncate">{profile.unitPelapor}</div>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1">
@@ -889,12 +905,19 @@ function AppShell() {
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative w-64 max-w-[80vw] bg-white h-full flex flex-col border-r border-slate-200">
-            <div className="px-4 py-4 border-b border-slate-200 flex items-center justify-between">
-              <span className="text-sm font-bold text-slate-900">Surveilans EBS</span>
+            <div className="px-4 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src="/assets/aistudio/images_50c233df.png"
+                  alt="Logo Surveilans Epidemiologi"
+                  className="w-8 h-8 object-contain shrink-0"
+                />
+                <span className="text-sm font-bold text-slate-900 truncate">Surveilans EBS</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1 text-slate-500"
+                className="p-1 text-slate-500 shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
