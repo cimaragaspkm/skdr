@@ -3,18 +3,22 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
 import {
   AlertTriangle,
   BarChart3,
   CalendarRange,
+  Eye,
+  EyeOff,
   FileText,
+  Lock,
   LogOut,
   Menu,
   Settings,
   ShieldAlert,
   SlidersHorizontal,
   Upload,
+  User as UserIcon,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -30,7 +34,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { SettingsView } from './components/SettingsView';
 import { UploadCasesView } from './components/UploadCasesView';
 import { W2ReportView, type W2DraftState } from './components/W2ReportView';
-import { auth, googleProvider, testConnection } from './firebase';
+import { auth, testConnection } from './firebase';
 import {
   deleteAlertRule,
   deleteAlertVerification,
@@ -130,6 +134,9 @@ function AppShell() {
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState('');
   const [signingIn, setSigningIn] = useState(false);
+  const [loginUsername, setLoginUsername] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('ringkasan');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -208,17 +215,52 @@ function AppShell() {
     refreshAllData(user.uid);
   }, [authReady, user, refreshAllData]);
 
-  async function handleSignIn() {
+  function resolveLoginEmail(raw: string): string {
+    const cleaned = raw.trim().toLowerCase();
+    if (!cleaned) return '';
+    return cleaned.includes('@') ? cleaned : `${cleaned}@skdr.cimaragaspkm.id`;
+  }
+
+  function formatAuthError(err: unknown): string {
+    const code = (err as { code?: string })?.code || '';
+    if (
+      code === 'auth/invalid-credential' ||
+      code === 'auth/wrong-password' ||
+      code === 'auth/user-not-found'
+    ) {
+      return 'Username atau password salah. Pastikan akun sudah dibuat di Firebase Authentication.';
+    }
+    if (code === 'auth/invalid-email') {
+      return 'Format username tidak valid. Gunakan huruf, angka, titik, atau alamat email.';
+    }
+    if (code === 'auth/operation-not-allowed') {
+      return 'Metode login Email/Password belum diaktifkan di Firebase Console (Authentication → Sign-in method).';
+    }
+    if (code === 'auth/too-many-requests') {
+      return 'Terlalu banyak percobaan gagal. Tunggu beberapa saat lalu coba lagi.';
+    }
+    if (code === 'auth/network-request-failed') {
+      return 'Koneksi jaringan bermasalah. Periksa internet Anda lalu coba lagi.';
+    }
+    return err instanceof Error
+      ? err.message
+      : 'Gagal masuk. Periksa username dan password Anda.';
+  }
+
+  async function handleSignIn(e: React.FormEvent) {
+    e.preventDefault();
     setAuthError('');
+    const email = resolveLoginEmail(loginUsername);
+    if (!email || !loginPassword) {
+      setAuthError('Username dan password wajib diisi.');
+      return;
+    }
     setSigningIn(true);
     try {
-      await signInWithPopup(auth, googleProvider);
+      await signInWithEmailAndPassword(auth, email, loginPassword);
+      setLoginPassword('');
     } catch (err) {
-      setAuthError(
-        err instanceof Error
-          ? err.message
-          : 'Gagal masuk dengan Google. Coba ulangi beberapa saat lagi.',
-      );
+      setAuthError(formatAuthError(err));
     } finally {
       setSigningIn(false);
     }
@@ -675,37 +717,89 @@ function AppShell() {
   if (!user) {
     return (
       <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white border border-slate-200 rounded-lg p-8">
+        <div className="max-w-md w-full bg-white border border-slate-200 rounded-lg p-8 shadow-xs">
           <div className="text-xs font-medium text-[#0f4c5c] tracking-wide">
             UPTD Puskesmas · Surveilans SKDR
           </div>
           <h1 className="mt-2 text-2xl font-bold text-slate-900 leading-tight">
             Surveilans EBS &amp; Verifikasi Alert
           </h1>
-          <p className="mt-3 text-sm text-slate-600 leading-relaxed">
-            Cocokkan rekapan SKDR individu dengan Laporan Harian eRM secara otomatis, salin kolom
-            langsung ke web SKDR resmi, cetak formulir kedinasan hitam-putih, serta pantau grafik
-            dan status input di satu tempat.
-          </p>
-          <p className="mt-3 text-xs text-slate-500">
-            Data pasien tersimpan privat di akun Google Anda sehingga hanya Anda yang dapat
-            mengaksesnya.
+          <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+            Masuk dengan username dan password petugas untuk mengelola data SKDR, formulir EBS,
+            verifikasi alert, dan laporan mingguan W2.
           </p>
 
-          {authError && (
-            <div className="mt-4 px-3 py-2 text-xs text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-md">
-              {authError}
+          <form onSubmit={handleSignIn} className="mt-6 space-y-4">
+            <div>
+              <label
+                htmlFor="login-username"
+                className="block text-xs font-medium text-slate-700 mb-1.5"
+              >
+                Username / Email
+              </label>
+              <div className="relative">
+                <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="login-username"
+                  type="text"
+                  autoComplete="username"
+                  value={loginUsername}
+                  onChange={(e) => setLoginUsername(e.target.value)}
+                  placeholder="Contoh: pkm.cimaragas"
+                  className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c] focus:border-[#0f4c5c]"
+                  required
+                />
+              </div>
             </div>
-          )}
 
-          <button
-            type="button"
-            disabled={signingIn}
-            onClick={handleSignIn}
-            className="mt-6 w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors disabled:opacity-60"
-          >
-            {signingIn ? 'Membuka halaman masuk...' : 'Masuk dengan Akun Google'}
-          </button>
+            <div>
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-medium text-slate-700 mb-1.5"
+              >
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="Masukkan password"
+                  className="w-full pl-9 pr-10 py-2.5 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c] focus:border-[#0f4c5c]"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {authError && (
+              <div className="px-3 py-2 text-xs text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-md">
+                {authError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors disabled:opacity-60"
+            >
+              {signingIn ? 'Memeriksa akun...' : 'Masuk'}
+            </button>
+          </form>
+
+          <p className="mt-4 text-xs text-slate-500 leading-relaxed">
+            Data pasien tersimpan privat dan terlindungi oleh autentikasi akun petugas.
+          </p>
         </div>
       </div>
     );
@@ -768,7 +862,11 @@ function AppShell() {
           <div className="text-xs font-medium text-slate-800 truncate">
             {profile.namaPelapor || user.displayName || 'Petugas'}
           </div>
-          <div className="text-xs text-slate-500 truncate">{user.email}</div>
+          <div className="text-xs text-slate-500 truncate">
+            {user.email?.endsWith('@skdr.cimaragaspkm.id')
+              ? user.email.replace('@skdr.cimaragaspkm.id', '')
+              : user.email}
+          </div>
           <button
             type="button"
             onClick={handleSignOut}
@@ -990,7 +1088,11 @@ function AppShell() {
           ) : (
             <SettingsView
               profile={profile}
-              userEmail={user.email || ''}
+              userEmail={
+                user.email?.endsWith('@skdr.cimaragaspkm.id')
+                  ? user.email.replace('@skdr.cimaragaspkm.id', '')
+                  : user.email || ''
+              }
               onSaveProfile={handleSaveProfile}
               saving={saving}
             />

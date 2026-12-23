@@ -148,8 +148,8 @@ export function DashboardView({
             Mulai dengan Mengunggah Data SKDR &amp; eRM
           </h2>
           <p className="mt-1.5 text-sm text-slate-500 max-w-lg mx-auto">
-            Unggah file rekapan SKDR individu/agregat bersama Laporan Harian Pelayanan Pasien eRM,
-            atau coba langsung memakai data contoh 15 Desember 2026 untuk melihat grafik dan alert.
+            Unggah file rekapan SKDR individu/agregat bersama Laporan Harian Pelayanan Pasien eRM
+            untuk menampilkan grafik, alert, dan rekapitulasi W2 secara otomatis.
           </p>
           <button
             type="button"

@@ -3,7 +3,6 @@ import {
   Database,
   Download,
   FilePlus2,
-  FileSpreadsheet,
   Search,
   Trash2,
   Upload,
@@ -19,7 +18,6 @@ import {
   isDmyInRange,
   isoDateToDmy,
   matchSkdrWithErm,
-  parseCsvText,
   parseErmRows,
   parseSkdrRows,
   readTableFromFile,
@@ -66,11 +64,6 @@ interface UploadCasesViewProps {
   saving: boolean;
 }
 
-const SAMPLE_SKDR_URL =
-  '/assets/aistudio/laporan-form-individu-agregat-19122026172642_files_829a53fd.csv';
-const SAMPLE_ERM_URL =
-  '/assets/aistudio/Laporan_Harian_-_Pelayanan_Pasien__6__731146fa.csv';
-
 function getIsoBounds(datesDmy: string[]): { min: string; max: string } {
   const isoList = datesDmy.map(dmyToIsoDate).filter(Boolean).sort();
   if (isoList.length === 0) return { min: '', max: '' };
@@ -100,7 +93,6 @@ export function UploadCasesView({
   const [uploadStartDate, setUploadStartDate] = useState('');
   const [uploadEndDate, setUploadEndDate] = useState('');
   const [parseError, setParseError] = useState('');
-  const [loadingSample, setLoadingSample] = useState(false);
   const [infoNotice, setInfoNotice] = useState('');
 
   // Saved cases filters
@@ -219,43 +211,6 @@ export function UploadCasesView({
       }
     } catch (err) {
       setParseError(err instanceof Error ? err.message : 'Gagal membaca file eRM.');
-    }
-  }
-
-  async function handleLoadSample() {
-    setParseError('');
-    setInfoNotice('');
-    setLoadingSample(true);
-    try {
-      const [resSkdr, resErm] = await Promise.all([
-        fetch(SAMPLE_SKDR_URL),
-        fetch(SAMPLE_ERM_URL),
-      ]);
-      if (!resSkdr.ok || !resErm.ok) {
-        throw new Error('File contoh tidak ditemukan di server lokal.');
-      }
-      const [skdrText, ermText] = await Promise.all([resSkdr.text(), resErm.text()]);
-      const skdrParsed = parseSkdrRows(parseCsvText(skdrText));
-      const ermTable = parseCsvText(ermText);
-      const ermParsed = parseErmRows(ermTable);
-      const detectedFaskes = extractErmHeaderFaskes(ermTable, defaultFaskes);
-      const ermBounds = getIsoBounds(ermParsed.map((r) => r.tanggal));
-      setSkdrBuffer(skdrParsed);
-      setErmBuffer(ermParsed);
-      setErmFaskes(detectedFaskes);
-      setSyncErmToW2(true);
-      setSkdrFileName('laporan-form-individu-agregat-19122026172642_files.csv');
-      setErmFileName('Laporan Harian - Pelayanan Pasien (6).csv');
-      // Default sample range to eRM date (15-12-2026) so user immediately sees unused dates discarded
-      setUploadStartDate(ermBounds.min || '');
-      setUploadEndDate(ermBounds.max || '');
-      setInfoNotice(
-        `Data contoh dimuat: ${skdrParsed.length} baris SKDR dan ${ermParsed.length} kunjungan eRM. Rentang otomatis disesuaikan ke ${isoDateToDmy(ermBounds.min)} s.d. ${isoDateToDmy(ermBounds.max)} (bisa diubah sesuai kebutuhan).`,
-      );
-    } catch (err) {
-      setParseError(err instanceof Error ? err.message : 'Gagal memuat file contoh.');
-    } finally {
-      setLoadingSample(false);
     }
   }
 
@@ -590,24 +545,13 @@ export function UploadCasesView({
     <div className="space-y-6">
       {/* Upload Per Jenis */}
       <section className="bg-white border border-slate-200 rounded-lg p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Unggah File per Jenis Data
-            </h2>
-            <p className="text-sm text-slate-500 mt-0.5">
-              Nama file bebas — sistem mengenali otomatis kolom dari file CSV atau Excel (.xlsx/.xls).
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={loadingSample}
-            onClick={handleLoadSample}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0f4c5c] bg-[#eef5f7] border border-[#0f4c5c]/20 rounded-md hover:bg-[#e1eff3] transition-colors whitespace-nowrap disabled:opacity-60"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>{loadingSample ? 'Memuat...' : 'Muat Data Contoh (15 Des 2026)'}</span>
-          </button>
+        <div className="mb-4">
+          <h2 className="text-base font-semibold text-slate-900">
+            Unggah File per Jenis Data
+          </h2>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Nama file bebas — sistem mengenali otomatis kolom dari file CSV atau Excel (.xlsx/.xls).
+          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
