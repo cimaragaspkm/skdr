@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   BarChart3,
   CalendarRange,
+  Clapperboard,
   Eye,
   EyeOff,
   FileText,
@@ -33,6 +34,7 @@ import { EbsView } from './components/EbsView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SettingsView } from './components/SettingsView';
 import { UploadCasesView } from './components/UploadCasesView';
+import { VideoBulletinView } from './components/VideoBulletinView';
 import { W2ReportView, type W2DraftState } from './components/W2ReportView';
 import { auth, testConnection } from './firebase';
 import {
@@ -94,6 +96,7 @@ const NAV_ITEMS: Array<{ id: ActiveTab; label: string; icon: React.ElementType }
   { id: 'ebs', label: 'Formulir EBS', icon: FileText },
   { id: 'alert', label: 'Verifikasi Alert', icon: ShieldAlert },
   { id: 'w2', label: 'Laporan W2', icon: CalendarRange },
+  { id: 'buletin-video', label: 'Buletin Video', icon: Clapperboard },
   { id: 'atur-alert', label: 'Atur Alert', icon: SlidersHorizontal },
   { id: 'pengaturan', label: 'Pengaturan', icon: Settings },
 ];
@@ -118,6 +121,10 @@ const TAB_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
   w2: {
     title: 'Laporan Mingguan (W2) SKDR',
     subtitle: 'Kelompokkan Minggu s.d. Sabtu, hitung total kunjungan (X), filter per faskes atau seluruhnya, simpan & cetak PDF.',
+  },
+  'buletin-video': {
+    title: 'Buletin Video Edukasi (Aman Publik)',
+    subtitle: 'Salin narasi TTS & prompt motion graphic untuk claude.ai + SRT tanpa identitas pasien.',
   },
   'atur-alert': {
     title: 'Pengaturan Penyakit Alert',
@@ -1102,6 +1109,13 @@ function AppShell() {
               onSaveReport={handleSaveW2Report}
               onDeleteReport={handleDeleteW2Report}
               onPrint={handlePrint}
+              onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
+            />
+          ) : activeTab === 'buletin-video' ? (
+            <VideoBulletinView
+              cases={cases}
+              w2Reports={w2Reports}
+              profile={profile}
               onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
             />
           ) : activeTab === 'atur-alert' ? (
