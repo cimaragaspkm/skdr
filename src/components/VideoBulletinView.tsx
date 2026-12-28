@@ -1,9 +1,13 @@
 import {
   AlertCircle,
   AlertTriangle,
+  ChevronDown,
+  ChevronUp,
   Clapperboard,
   Download,
+  FileDown,
   Loader2,
+  MapPin,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -29,8 +33,20 @@ import {
   generateAiNarration,
   generateAiTtsAudio,
   type TtsVoiceName,
+  type WeeklyAiAnalysis,
 } from '../services/aiService';
 import type { SkdrCaseRecord, UnitProfile, W2ReportDoc } from '../types';
+import { downloadBulletinPdf } from '../utils/bulletinPdfExport';
+import {
+  OFFICIAL_VILLAGES,
+  REGION_CATEGORY_OPTIONS,
+  classifyCasesRegions,
+  loadRegionOverrides,
+  saveRegionOverrides,
+  summarizeRegionCounts,
+  type RegionCategory,
+  type RegionOverridesState,
+} from '../utils/regionClassifier';
 import {
   buildSafeBulletinDataset,
   downloadTextFile,
@@ -78,13 +94,62 @@ export function VideoBulletinView({
   const [fps, setFps] = useState<30 | 60>(30);
   const [includeW2Visits, setIncludeW2Visits] = useState(true);
   const [includeDesaAggregate, setIncludeDesaAggregate] = useState(false);
-  const [subTab, setSubTab] = useState<'narasi' | 'prompt' | 'pratinjau'>('narasi');
+  const [subTab, setSubTab] = useState<'narasi' | 'prompt' | 'pratinjau' | 'pdf'>('narasi');
+
+  // Koreksi wilayah kerja (5 desa resmi + luar wilayah + catatan klarifikasi)
+  const [regionOverrides, setRegionOverrides] = useState<RegionOverridesState>(() =>
+    loadRegionOverrides(),
+  );
+  const [regionPanelOpen, setRegionPanelOpen] = useState(false);
+  const [showOnlyFlagged, setShowOnlyFlagged] = useState(true);
+
+  useEffect(() => {
+    saveRegionOverrides(regionOverrides);
+  }, [regionOverrides]);
+
+  // Pengaturan Buletin PDF
+  const [pdfMode, setPdfMode] = useState<'publik' | 'internal'>('publik');
+  const [pdfIncludePhone, setPdfIncludePhone] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+
+  // Analisis tren AI yang terhubung ke narasi, prompt claude.ai, dan PDF
+  const [linkedAnalysis, setLinkedAnalysis] = useState<WeeklyAiAnalysis | null>(null);
 
   useEffect(() => {
     if (targetWeekKey !== 'ALL' && !weekOptions.some((w) => w.key === targetWeekKey)) {
       setTargetWeekKey(weekOptions[0]?.key || 'ALL');
     }
   }, [weekOptions, targetWeekKey]);
+
+  const selectedPeriodCases = useMemo(() => {
+    if (targetWeekKey === 'ALL') return cases;
+    return cases.filter((c) => {
+      const wk = getEpiWeekFromDmy(c.tglPeriksa) || getEpiWeekFromYearWeek(c.tahun, c.minggu);
+      return wk.key === targetWeekKey;
+    });
+  }, [cases, targetWeekKey]);
+
+  const classifiedCases = useMemo(
+    () => classifyCasesRegions(selectedPeriodCases, regionOverrides),
+    [selectedPeriodCases, regionOverrides],
+  );
+  const regionSummary = useMemo(
+    () => summarizeRegionCounts(classifiedCases),
+    [classifiedCases],
+  );
+
+  const visibleReviewRows = useMemo(() => {
+    const base = showOnlyFlagged
+      ? classifiedCases.filter(
+          (r) =>
+            r.needsReview ||
+            r.finalStatus === 'Luar Wilayah Kerja' ||
+            r.finalStatus === 'Belum Lengkap / Perlu Cek' ||
+            r.isManualOverride,
+        )
+      : classifiedCases;
+    return base.slice(0, 60);
+  }, [classifiedCases, showOnlyFlagged]);
 
   const options = useMemo(
     () => ({
@@ -94,8 +159,9 @@ export function VideoBulletinView({
       tone,
       aspectRatio,
       fps,
+      regionOverrides,
     }),
-    [targetWeekKey, includeDesaAggregate, includeW2Visits, tone, aspectRatio, fps],
+    [targetWeekKey, includeDesaAggregate, includeW2Visits, tone, aspectRatio, fps, regionOverrides],
   );
 
   const dataset = useMemo(
@@ -139,8 +205,8 @@ export function VideoBulletinView({
   }, [ttsAudioUrl]);
 
   const claudePrompt = useMemo(
-    () => generateClaudeVideoPrompt(dataset, narrationText, options),
-    [dataset, narrationText, options],
+    () => generateClaudeVideoPrompt(dataset, narrationText, options, linkedAnalysis),
+    [dataset, narrationText, options, linkedAnalysis],
   );
 
   const wordCount = useMemo(
@@ -152,9 +218,24 @@ export function VideoBulletinView({
     [narrationText],
   );
   const piiWarnings = useMemo(
-    () => scanTextForPotentialPii(narrationText),
-    [narrationText],
+    () => scanTextForPotentialPii(`${narrationText}\n${regionOverrides.clarificationNote}`),
+    [narrationText, regionOverrides.clarificationNote],
   );
+
+  function handleCaseRegionOverride(caseId: string, nextStatus: RegionCategory) {
+    setRegionOverrides((prev) => ({
+      ...prev,
+      byCaseId: {
+        ...prev.byCaseId,
+        [caseId]: nextStatus,
+      },
+    }));
+  }
+
+  function handleResetRegionOverrides() {
+    setRegionOverrides({ byCaseId: {}, byRawLabel: {}, clarificationNote: '' });
+    onNotify('Koreksi wilayah dikembalikan ke deteksi otomatis.', 'info');
+  }
 
   function handleResetNarration() {
     setIsCustomEdited(false);
@@ -163,9 +244,10 @@ export function VideoBulletinView({
     onNotify('Narasi dikembalikan ke teks otomatis aman publik.', 'ok');
   }
 
-  async function handleAiNarration(mode: 'generate' | 'polish') {
+  async function handleAiNarration(mode: 'generate' | 'polish', customInstruction?: string) {
+    const activeInstruction = (customInstruction ?? aiInstruction).trim();
     if (piiWarnings.length > 0 && mode === 'polish') {
-      setAiNarrationError('Hapus pola mirip data pribadi pada narasi sebelum memproses dengan AI.');
+      setAiNarrationError('Hapus pola mirip data pribadi pada narasi/catatan sebelum memproses dengan AI.');
       return;
     }
     setAiNarrationError('');
@@ -176,7 +258,7 @@ export function VideoBulletinView({
         tone,
         mode,
         currentDraft: mode === 'polish' ? narrationText : undefined,
-        instruction: aiInstruction.trim() || undefined,
+        instruction: activeInstruction || undefined,
       });
       setNarrationText(nextText);
       setIsCustomEdited(true);
@@ -195,12 +277,27 @@ export function VideoBulletinView({
     }
   }
 
+  async function handleUseAnalysisForVideo(analysis: WeeklyAiAnalysis) {
+    setLinkedAnalysis(analysis);
+    const guide = [
+      `Gunakan sudut cerita utama ini agar segar: ${analysis.sudutCeritaVideo}`,
+      analysis.poinTemuan[0] ? `Soroti temuan kunci: ${analysis.poinTemuan[0]}` : '',
+      analysis.sinyalKewaspadaan ? `Sampaikan kewaspadaan secara tenang: ${analysis.sinyalKewaspadaan}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    setAiInstruction(guide.slice(0, 500));
+    setSubTab('narasi');
+    onNotify('Analisis tren dihubungkan ke Narasi TTS, Prompt claude.ai, dan Buletin PDF.', 'info');
+    await handleAiNarration('generate', guide.slice(0, 500));
+  }
+
   async function handleGenerateTts() {
     if (!narrationText.trim()) {
       setTtsError('Naskah narasi masih kosong.');
       return;
     }
-    if (piiWarnings.length > 0) {
+    if (scanTextForPotentialPii(narrationText).length > 0) {
       setTtsError('Hapus pola mirip data pribadi sebelum membuat audio TTS.');
       return;
     }
@@ -255,6 +352,11 @@ export function VideoBulletinView({
         distribusi_penyakit: dataset.distribusiPenyakit,
         tren_mingguan: dataset.trenMingguan,
         ...(dataset.sebaranWilayah.length > 0 ? { sebaran_wilayah_agregat: dataset.sebaranWilayah } : {}),
+        ...(dataset.kasusLuarWilayah > 0 ? { kasus_luar_wilayah: dataset.kasusLuarWilayah } : {}),
+        ...(dataset.catatanKlarifikasiWilayah
+          ? { catatan_klarifikasi_wilayah: dataset.catatanKlarifikasiWilayah }
+          : {}),
+        ...(linkedAnalysis ? { sorotan_analisis_tren: linkedAnalysis } : {}),
         pesan_pencegahan: dataset.pesanPencegahan,
         catatan_privasi: dataset.pernyataanPrivasi,
       },
@@ -263,6 +365,26 @@ export function VideoBulletinView({
     );
     downloadTextFile(`data-agregat-buletin-${slug}.json`, safeJson, 'application/json;charset=utf-8');
     onNotify('File data agregat aman publik (.json) berhasil diunduh.', 'ok');
+  }
+
+  async function handleDownloadBulletinPdf() {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      const filename = await downloadBulletinPdf(dataset, profile, {
+        mode: pdfMode,
+        includeContactPhone: pdfIncludePhone,
+        analysis: linkedAnalysis,
+      });
+      onNotify(`Buletin PDF berhasil diunduh: ${filename}`, 'ok');
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? `Gagal membuat Buletin PDF: ${err.message}` : 'Gagal membuat PDF.',
+        'err',
+      );
+    } finally {
+      setExportingPdf(false);
+    }
   }
 
   const hasData = dataset.totalKasusSkdr > 0 || (dataset.totalKunjunganW2X || 0) > 0;
@@ -276,11 +398,11 @@ export function VideoBulletinView({
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>
               Mode Aman Publik: nama pasien, NIK, No. eRM, nomor HP, dan alamat rumah otomatis
-              tidak pernah disertakan.
+              tidak pernah disertakan ke AI, video, maupun buletin publik.
             </span>
           </div>
           <span className="text-[11px] text-slate-500 tabular-nums">
-            1. Buat Narasi AI → 2. Buat Audio (.wav) atau salin ke TTS → 3. TurboScribe (.srt) → 4. Prompt claude.ai
+            Cek 5 Desa → Analisis AI → Narasi &amp; Audio (.wav) → Prompt claude.ai / Buletin PDF
           </span>
         </div>
       </section>
@@ -297,6 +419,7 @@ export function VideoBulletinView({
               onChange={(e) => {
                 setTargetWeekKey(e.target.value);
                 setIsCustomEdited(false);
+                setLinkedAnalysis(null);
               }}
               className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md"
             >
@@ -380,12 +503,179 @@ export function VideoBulletinView({
               className="rounded border-slate-300 text-[#0f4c5c] focus:ring-[#0f4c5c]"
             />
             <span>
-              Sertakan nama desa/kelurahan agregat{' '}
+              Sertakan sebaran 5 desa publik{' '}
               <span className="text-slate-500">(wilayah &lt; 3 kasus otomatis digabung)</span>
             </span>
           </label>
         </div>
       </section>
+
+      {/* Panel Koreksi 5 Desa Wilayah Kerja & Catatan Klarifikasi Luar Daerah */}
+      {selectedPeriodCases.length > 0 && (
+        <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+          <div className="p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-900">
+                <MapPin className="w-4 h-4 text-[#0f4c5c] shrink-0" />
+                <span>Validasi Wilayah Kerja (5 Desa Resmi Puskesmas Cimaragas)</span>
+                {regionSummary.needsReviewCount > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#fffbeb] border border-[#fde68a] text-[#b45309] text-[11px] font-medium">
+                    <AlertTriangle className="w-3 h-3" />
+                    {regionSummary.needsReviewCount} alamat perlu dicek
+                  </span>
+                )}
+                {regionSummary.totalOutside > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-[11px] font-medium">
+                    {regionSummary.totalOutside} luar wilayah
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600 tabular-nums">
+                {OFFICIAL_VILLAGES.map((v) => (
+                  <span key={v}>
+                    {v}: <strong className="text-slate-900">{regionSummary.counts[v]}</strong>
+                  </span>
+                ))}
+                <span>
+                  Luar Wilayah:{' '}
+                  <strong className={regionSummary.totalOutside > 0 ? 'text-[#b91c1c]' : 'text-slate-900'}>
+                    {regionSummary.totalOutside}
+                  </strong>
+                </span>
+                {regionSummary.totalUnknown > 0 && (
+                  <span>
+                    Belum Lengkap:{' '}
+                    <strong className="text-[#b45309]">{regionSummary.totalUnknown}</strong>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setRegionPanelOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0f4c5c] bg-[#eef5f7] border border-[#c3dde3] rounded-md hover:bg-[#dcebef] transition-colors shrink-0"
+            >
+              <span>{regionPanelOpen ? 'Tutup Koreksi' : 'Koreksi Alamat & Catatan'}</span>
+              {regionPanelOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+
+          {regionPanelOpen && (
+            <div className="px-4 pb-4 pt-3 border-t border-slate-200 space-y-4 bg-slate-50/40">
+              {/* Input catatan klarifikasi petugas (ikut ke narasi, AI, prompt, PDF) */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-800">
+                  Catatan Klarifikasi Wilayah Petugas (otomatis ikut ke Narasi AI, Prompt claude.ai &amp; Buletin PDF)
+                </label>
+                <textarea
+                  rows={2}
+                  value={regionOverrides.clarificationNote}
+                  onChange={(e) => {
+                    setRegionOverrides((prev) => ({ ...prev, clarificationNote: e.target.value }));
+                    setIsCustomEdited(false);
+                  }}
+                  maxLength={450}
+                  placeholder="Contoh: 1 kasus suspek campak merupakan warga luar wilayah Kecamatan Cimaragas yang berobat di Puskesmas, bukan penularan lokal di 5 desa wilayah kerja."
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+                />
+                <p className="text-[11px] text-slate-500">
+                  Jangan tulis nama pasien, NIK, nomor HP, atau alamat RT/RW di catatan ini.
+                </p>
+              </div>
+
+              {/* Tabel koreksi desa/alamat mentah ePus */}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-3 text-xs">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={showOnlyFlagged}
+                        onChange={(e) => setShowOnlyFlagged(e.target.checked)}
+                        className="rounded border-slate-300 text-[#0f4c5c]"
+                      />
+                      <span>Tampilkan yang perlu dicek / luar wilayah saja</span>
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetRegionOverrides}
+                    className="text-[11px] text-slate-500 hover:text-[#b91c1c] underline"
+                  >
+                    Reset koreksi manual
+                  </button>
+                </div>
+
+                {visibleReviewRows.length === 0 ? (
+                  <p className="text-xs text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] rounded-md px-3 py-2">
+                    Semua alamat pada periode ini sudah cocok dengan 5 desa resmi wilayah kerja.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto bg-white border border-slate-200 rounded-md max-h-[260px] overflow-y-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-slate-50 text-slate-600 sticky top-0">
+                        <tr className="border-b border-slate-200">
+                          <th className="py-2 px-3 font-medium">Penyakit / Tgl</th>
+                          <th className="py-2 px-3 font-medium">Desa / Alamat Mentah ePus</th>
+                          <th className="py-2 px-3 font-medium">Keterangan Sistem</th>
+                          <th className="py-2 px-3 font-medium w-[205px]">Koreksi Wilayah</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {visibleReviewRows.map((row) => (
+                          <tr key={row.caseId} className="hover:bg-slate-50/70">
+                            <td className="py-2 px-3 align-top">
+                              <div className="font-medium text-slate-900">{row.penyakit}</div>
+                              <div className="text-[11px] text-slate-500 font-mono">
+                                M{row.minggu} · {row.tglPeriksa || '-'}
+                              </div>
+                            </td>
+                            <td className="py-2 px-3 align-top max-w-[260px]">
+                              <div className="text-slate-800 break-words">
+                                {row.rawKelurahan || <span className="text-slate-400 italic">(Desa kosong)</span>}
+                              </div>
+                              {row.rawAlamat && (
+                                <div className="text-[11px] text-slate-500 truncate">
+                                  {row.rawAlamat}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-2 px-3 align-top text-[11px] text-slate-600">
+                              {row.reason}
+                            </td>
+                            <td className="py-2 px-3 align-top">
+                              <select
+                                value={row.finalStatus}
+                                onChange={(e) =>
+                                  handleCaseRegionOverride(row.caseId, e.target.value as RegionCategory)
+                                }
+                                className={`w-full px-2 py-1 text-xs rounded border bg-white ${
+                                  row.finalStatus === 'Luar Wilayah Kerja'
+                                    ? 'border-[#fecaca] text-[#b91c1c]'
+                                    : row.finalStatus === 'Belum Lengkap / Perlu Cek'
+                                      ? 'border-[#fde68a] text-[#b45309]'
+                                      : 'border-slate-300 text-slate-800'
+                                }`}
+                              >
+                                {REGION_CATEGORY_OPTIONS.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {!hasData ? (
         <section className="bg-white border border-slate-200 rounded-lg p-10 text-center">
@@ -394,20 +684,21 @@ export function VideoBulletinView({
             Belum ada data surveilans untuk dirangkum
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Unggah data SKDR atau Laporan W2 terlebih dahulu agar narasi dan prompt video terisi
-            otomatis dari angka yang sah.
+            Unggah data SKDR atau Laporan W2 terlebih dahulu agar narasi, prompt video, dan buletin
+            PDF terisi otomatis dari angka yang sah.
           </p>
         </section>
       ) : (
         <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
           {/* Sub-tabs */}
           <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex bg-slate-100 p-1 rounded-md">
+            <div className="inline-flex flex-wrap bg-slate-100 p-1 rounded-md gap-0.5">
               {(
                 [
                   ['narasi', '1. Narasi TTS'],
                   ['prompt', '2. Prompt claude.ai'],
-                  ['pratinjau', '3. Pratinjau Data Aman'],
+                  ['pratinjau', '3. Analisis & Data Aman'],
+                  ['pdf', '4. Buletin PDF'],
                 ] as const
               ).map(([k, label]) => (
                 <button
@@ -426,6 +717,11 @@ export function VideoBulletinView({
             </div>
 
             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 tabular-nums">
+              {linkedAnalysis && (
+                <span className="text-[#15803d] font-medium">
+                  Analisis AI terhubung
+                </span>
+              )}
               <span>
                 <strong className="text-slate-800">{wordCount}</strong> kata
               </span>
@@ -441,11 +737,11 @@ export function VideoBulletinView({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900">
-                    Naskah Narasi Siap Tempel ke TTS
+                    Naskah Narasi Siap Tempel / Ubah ke Audio TTS
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Tanpa emoji atau simbol agar suara TTS mengalir natural. Anda bisa mengedit
-                    langsung sebelum menyalin.
+                    langsung sebelum menyalin atau membuat audio.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -498,7 +794,7 @@ export function VideoBulletinView({
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => handleAiNarration('polish')}
+                      onClick={() => void handleAiNarration('polish')}
                       disabled={aiNarrationLoading !== null || !narrationText.trim()}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0f4c5c] bg-white border border-[#9fc4ce] rounded-md hover:bg-slate-50 transition-colors disabled:opacity-50"
                     >
@@ -511,7 +807,7 @@ export function VideoBulletinView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleAiNarration('generate')}
+                      onClick={() => void handleAiNarration('generate')}
                       disabled={aiNarrationLoading !== null}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors disabled:opacity-50"
                     >
@@ -531,7 +827,7 @@ export function VideoBulletinView({
                   value={aiInstruction}
                   onChange={(e) => setAiInstruction(e.target.value)}
                   maxLength={500}
-                  placeholder="Arahan tambahan opsional (mis: awali dengan pertanyaan tentang musim hujan, selipkan ajakan 3M plus)"
+                  placeholder="Arahan tambahan opsional (otomatis terisi saat klik 'Pakai ke Narasi Video' dari Analisis Tren)"
                   className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
                 />
                 {aiNarrationError && (
@@ -561,8 +857,8 @@ export function VideoBulletinView({
                       <span>Generate Suara Langsung (TTS AI → .wav)</span>
                     </div>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Tidak perlu salin ke luar — buat audio langsung di sini, putar pratinjau, lalu
-                      unduh file <strong>.wav</strong> untuk diunggah ke TurboScribe.
+                      Buat audio langsung di sini, putar pratinjau, lalu unduh file{' '}
+                      <strong>.wav</strong> untuk diunggah ke TurboScribe.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -578,7 +874,7 @@ export function VideoBulletinView({
                     )}
                     <button
                       type="button"
-                      onClick={handleGenerateTts}
+                      onClick={() => void handleGenerateTts()}
                       disabled={ttsLoading || !narrationText.trim()}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors disabled:opacity-50"
                     >
@@ -643,9 +939,8 @@ export function VideoBulletinView({
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                 <span>
-                  Lanjutkan: unduh audio <strong>.wav</strong> (atau tempel ke TTS eksternal) → ubah
-                  jadi <strong>.srt</strong> di TurboScribe → buka tab{' '}
-                  <strong>2. Prompt claude.ai</strong>.
+                  Lanjutkan: unduh audio <strong>.wav</strong> → ubah jadi <strong>.srt</strong> di
+                  TurboScribe → buka tab <strong>2. Prompt claude.ai</strong>.
                 </span>
                 <button
                   type="button"
@@ -668,7 +963,10 @@ export function VideoBulletinView({
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Lampirkan <strong>skill.md</strong> dan file <strong>.srt</strong> dari
-                    TurboScribe, lalu tempel prompt ini.
+                    TurboScribe, lalu tempel prompt ini.{' '}
+                    {linkedAnalysis
+                      ? 'Sorotan analisis tren minggu ini sudah otomatis disisipkan.'
+                      : 'Tip: buat Analisis Tren di tab 3 agar sorotan mingguan ikut masuk.'}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -692,6 +990,14 @@ export function VideoBulletinView({
 
           {subTab === 'pratinjau' && (
             <div className="p-5 space-y-5">
+              <WeeklyAiAnalysisCard
+                dataset={dataset}
+                onNotify={onNotify}
+                title="Analisis Tren Mingguan AI (Terhubung ke Video & Buletin PDF)"
+                onAnalysisChange={setLinkedAnalysis}
+                onUseForVideo={(a) => void handleUseAnalysisForVideo(a)}
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-4 border border-slate-200 rounded-md bg-slate-50/50">
                   <div className="text-xs text-slate-500">Periode Buletin</div>
@@ -780,47 +1086,6 @@ export function VideoBulletinView({
                 </div>
               </div>
 
-              {includeDesaAggregate && (
-                <div className="border border-slate-200 rounded-md p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <h3 className="text-xs font-semibold text-slate-800">
-                      Sebaran Wilayah Agregat (Minimal 3 Kasus per Wilayah)
-                    </h3>
-                    {dataset.jumlahWilayahDisamarkan > 0 && (
-                      <span className="text-[11px] text-slate-500">
-                        {dataset.jumlahWilayahDisamarkan} wilayah (&lt; 3 kasus) digabung demi
-                        privasi
-                      </span>
-                    )}
-                  </div>
-                  {dataset.sebaranWilayah.length === 0 ? (
-                    <p className="text-xs text-slate-500">
-                      Tidak ada data desa/kelurahan pada periode ini.
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-xs">
-                      {dataset.sebaranWilayah.map((w) => (
-                        <div
-                          key={w.wilayah}
-                          className="flex items-center justify-between px-3 py-2 bg-slate-50 border border-slate-200 rounded"
-                        >
-                          <span className="truncate text-slate-700">{w.wilayah}</span>
-                          <span className="font-mono font-semibold text-[#0f4c5c] ml-2">
-                            {w.jumlah}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <WeeklyAiAnalysisCard
-                dataset={dataset}
-                onNotify={onNotify}
-                title="Analisis Tren Mingguan AI (Bahan Evaluasi & Ide Konten)"
-              />
-
               <div className="border border-slate-200 rounded-md p-4 bg-[#f0fdf4]/70">
                 <h3 className="text-xs font-semibold text-[#15803d] mb-1.5">
                   Daftar Periksa Kepatuhan Publik
@@ -833,11 +1098,214 @@ export function VideoBulletinView({
                     Tidak ada nama pasien, inisial, NIK, No. eRM, nomor HP, atau alamat rumah.
                   </li>
                   <li>
-                    Wilayah dengan kurang dari 3 kasus otomatis digabung ke{' '}
-                    <strong>Wilayah lainnya</strong> bila opsi sebaran desa diaktifkan.
+                    Wilayah kerja resmi terdiri dari 5 desa ({OFFICIAL_VILLAGES.join(', ')}) dengan
+                    pemisahan jelas untuk kasus luar wilayah kerja.
                   </li>
-                  <li>Nada narasi edukatif &amp; menenangkan (menghindari kepanikan masyarakat).</li>
+                  <li>
+                    Wilayah dengan kurang dari 3 kasus otomatis digabung ke{' '}
+                    <strong>Wilayah lainnya</strong> pada mode publik.
+                  </li>
                 </ul>
+              </div>
+            </div>
+          )}
+
+          {subTab === 'pdf' && (
+            <div className="p-5 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    Laporan Buletin Surveilans Infografis (PDF A4 Berwarna)
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Desain editorial modern siap cetak dan bagikan ke Kepala Puskesmas, lintas
+                    sektor, maupun masyarakat.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={exportingPdf}
+                    onClick={() => void handleDownloadBulletinPdf()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors disabled:opacity-60"
+                  >
+                    {exportingPdf ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <FileDown className="w-4 h-4" />
+                    )}
+                    <span>{exportingPdf ? 'Membuat PDF...' : 'Unduh Buletin PDF'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 p-3.5 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-700">
+                <div className="inline-flex bg-white border border-slate-200 p-0.5 rounded-md">
+                  <button
+                    type="button"
+                    onClick={() => setPdfMode('publik')}
+                    className={`px-3 py-1 rounded text-xs font-medium ${
+                      pdfMode === 'publik' ? 'bg-[#0f4c5c] text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    Mode Aman Publik
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPdfMode('internal')}
+                    className={`px-3 py-1 rounded text-xs font-medium ${
+                      pdfMode === 'internal' ? 'bg-[#0f4c5c] text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    Mode Internal (5 Desa + Luar Wilayah)
+                  </button>
+                </div>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={pdfIncludePhone}
+                    onChange={(e) => setPdfIncludePhone(e.target.checked)}
+                    className="rounded border-slate-300 text-[#0f4c5c]"
+                  />
+                  <span>Tampilkan nomor WA/HP layanan surveilans di kotak kontak</span>
+                </label>
+              </div>
+
+              {/* Pratinjau Visual Buletin */}
+              <div className="max-w-[780px] mx-auto bg-[#f8fafc] border border-slate-300 rounded-lg overflow-hidden shadow-xs">
+                <div className="bg-[#0f4c5c] text-white px-6 py-5 border-b-4 border-[#15803d] flex items-center gap-4">
+                  <img
+                    src="/assets/aistudio/images_50c233df.png"
+                    alt="Logo Surveilans"
+                    className="w-14 h-14 bg-white rounded-lg p-1.5 object-contain shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-semibold tracking-wider text-sky-200 uppercase">
+                      {pdfMode === 'publik' ? 'EDISI INFORMASI PUBLIK' : 'EDISI INTERNAL PUSKESMAS'} ·{' '}
+                      {dataset.unitNama}
+                    </div>
+                    <h3 className="text-xl font-bold leading-tight mt-0.5">
+                      BULETIN SURVEILANS MINGGUAN SKDR
+                    </h3>
+                    <div className="text-xs text-slate-200 mt-0.5">
+                      Periode: {dataset.periodeSingkat}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-5 space-y-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="bg-white border border-slate-200 rounded-md p-3 border-t-2 border-t-[#0f4c5c]">
+                      <div className="text-[11px] text-slate-500">Kasus Dipantau</div>
+                      <div className="text-2xl font-bold font-mono text-[#0f4c5c]">
+                        {dataset.totalKasusSkdr}
+                      </div>
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded-md p-3 border-t-2 border-t-slate-800">
+                      <div className="text-[11px] text-slate-500">Kunjungan W2 (X)</div>
+                      <div className="text-2xl font-bold font-mono text-slate-900">
+                        {dataset.totalKunjunganW2X ?? '—'}
+                      </div>
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded-md p-3 border-t-2 border-t-[#0a3642]">
+                      <div className="text-[11px] text-slate-500">Proporsi Kasus</div>
+                      <div className="text-2xl font-bold font-mono text-[#0a3642]">
+                        {dataset.proporsiKasusPersen !== null ? `${dataset.proporsiKasusPersen}%` : '—'}
+                      </div>
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded-md p-3 border-t-2 border-t-[#15803d]">
+                      <div className="text-[11px] text-slate-500">Perubahan</div>
+                      <div
+                        className={`text-2xl font-bold font-mono ${
+                          dataset.perubahanVsMingguLalu?.arah === 'naik'
+                            ? 'text-[#b91c1c]'
+                            : dataset.perubahanVsMingguLalu?.arah === 'turun'
+                              ? 'text-[#15803d]'
+                              : 'text-slate-800'
+                        }`}
+                      >
+                        {dataset.perubahanVsMingguLalu
+                          ? `${dataset.perubahanVsMingguLalu.selisih > 0 ? '+' : ''}${dataset.perubahanVsMingguLalu.selisih}`
+                          : '—'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {(dataset.catatanKlarifikasiWilayah || dataset.kasusLuarWilayah > 0) && (
+                    <div className="p-3.5 rounded-md bg-[#fffbeb] border border-[#fde68a] border-l-4 border-l-[#b45309] text-xs text-slate-800">
+                      <div className="font-bold text-[#b45309] uppercase text-[10px] tracking-wide mb-0.5">
+                        Catatan Klarifikasi Wilayah
+                      </div>
+                      <p>
+                        {dataset.catatanKlarifikasiWilayah ||
+                          `Terdapat ${dataset.kasusLuarWilayah} laporan berasal dari warga luar wilayah kerja Kecamatan Cimaragas yang berobat di Puskesmas.`}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="bg-white border border-slate-200 rounded-md p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                      <span className="text-xs font-semibold text-slate-900">
+                        {pdfMode === 'publik'
+                          ? 'Sebaran Wilayah (Agregat Aman Publik)'
+                          : 'Sebaran 5 Desa Wilayah Kerja & Luar Wilayah'}
+                      </span>
+                      <span className="text-[10px] text-slate-500">
+                        {pdfMode === 'publik'
+                          ? 'Kelompok < 3 kasus digabung demi privasi'
+                          : 'Beber, Bojongmalang, Cimaragas, Raksabaya, Jayaraksa'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 text-center">
+                      {(pdfMode === 'publik'
+                        ? dataset.sebaranWilayah.length > 0
+                          ? dataset.sebaranWilayah
+                          : [{ wilayah: 'Data Wilayah', jumlah: dataset.totalKasusSkdr }]
+                        : [
+                            ...dataset.sebaran5DesaLengkap,
+                            { wilayah: 'Luar Wilayah', jumlah: dataset.kasusLuarWilayah },
+                          ]
+                      ).map((w) => (
+                        <div
+                          key={w.wilayah}
+                          className={`p-2 rounded border ${
+                            w.wilayah.toLowerCase().includes('luar')
+                              ? 'bg-[#fffbeb] border-[#fde68a] text-[#b45309]'
+                              : 'bg-[#eef5f7] border-[#d1e3e8] text-[#0f4c5c]'
+                          }`}
+                        >
+                          <div className="text-lg font-bold font-mono">{w.jumlah}</div>
+                          <div className="text-[10px] text-slate-700 truncate">{w.wilayah}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {linkedAnalysis && (
+                    <div className="bg-white border border-slate-200 rounded-md p-4 text-xs space-y-1.5">
+                      <div className="font-semibold text-[#0f4c5c]">{linkedAnalysis.judul}</div>
+                      <p className="text-slate-700">{linkedAnalysis.ringkasanEksekutif}</p>
+                    </div>
+                  )}
+
+                  <div className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-md p-4 text-xs space-y-1">
+                    <div className="font-semibold text-[#15803d]">
+                      Pesan Pencegahan Masyarakat (PHBS &amp; 3M Plus)
+                    </div>
+                    {dataset.pesanPencegahan.map((t, idx) => (
+                      <div key={idx} className="text-slate-800">
+                        {idx + 1}. {t}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
+                    <span>{dataset.pernyataanPrivasi}</span>
+                    <span className="font-medium">
+                      PDF lengkap memuat grafik batang &amp; garis vektor tajam
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           )}

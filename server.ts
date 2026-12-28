@@ -4,12 +4,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import {
+  ALERT_NARRATIVE_SCHEMA,
   ANALYSIS_RESPONSE_SCHEMA,
   ANALYSIS_SYSTEM_INSTRUCTION,
+  EBS_NARRATIVE_SCHEMA,
   GEMINI_TEXT_MODEL,
   GEMINI_TTS_MODEL,
   NARRATION_SYSTEM_INSTRUCTION,
+  STAFF_FORM_NARRATIVE_SYSTEM_INSTRUCTION,
   buildAnalysisUserPrompt,
+  buildFormNarrativePrompt,
   buildNarrationUserPrompt,
   cleanOptionalText,
   formatGeminiErrorMessage,
@@ -253,6 +257,105 @@ async function startServer() {
         audioBase64: audio.data,
         mimeType: audio.mime_type || 'audio/wav',
       });
+    } catch (err) {
+      handleUpstreamError(err, res);
+    }
+  });
+
+  app.post('/api/ai/form-narrative', async (req, res) => {
+    if (!ensureApiKey(res)) return;
+    if (!(await requireAuth(req, res))) return;
+
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+      string,
+      unknown
+    >;
+    const formType: 'ebs' | 'alert' = body.formType === 'alert' ? 'alert' : 'ebs';
+    const officerNote = cleanOptionalText(body.officerNote, 800);
+    const rawContext =
+      body.contextData && typeof body.contextData === 'object' && !Array.isArray(body.contextData)
+        ? (body.contextData as Record<string, unknown>)
+        : {};
+
+    const allowedKeys =
+      formType === 'ebs'
+        ? [
+            'penyakit',
+            'jumlahKasus',
+            'jumlahKematian',
+            'statusKejadian',
+            'tanggalMulaiBergejala',
+            'tanggalDatangFaskes',
+            'ringkasanUmurJk',
+            'gejalaSaatIni',
+            'kronologiSaatIni',
+            'dataPendukungSaatIni',
+            'pengendalianSaatIni',
+            'jenisTatalaksana',
+            'hasilLab',
+          ]
+        : [
+            'penyakit',
+            'mingguLabel',
+            'jumlahKasus',
+            'jumlahKematian',
+            'tanggalAlert',
+            'deskripsiSaatIni',
+            'gejalaSaatIni',
+            'kronologiSaatIni',
+            'tindakanSaatIni',
+            'rencanaSaatIni',
+            'statusKlb',
+            'kondisiAkhir',
+          ];
+
+    const contextData: Record<string, string | number> = {};
+    const textToScan: string[] = [officerNote];
+    for (const k of allowedKeys) {
+      const v = rawContext[k];
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        contextData[k] = v;
+      } else if (typeof v === 'string') {
+        const cleaned = cleanOptionalText(v, 1200);
+        contextData[k] = cleaned;
+        textToScan.push(cleaned);
+      }
+    }
+
+    const piiHits = scanPotentialPiiServer(textToScan.join('\n'));
+    if (piiHits.length > 0) {
+      res.status(400).json({
+        error: `Isian mengandung pola mirip data pribadi (${piiHits.map((h) => h.kind).join(', ')}). Hapus terlebih dahulu sebelum dikirim ke AI.`,
+      });
+      return;
+    }
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: GEMINI_TEXT_MODEL,
+        system_instruction: STAFF_FORM_NARRATIVE_SYSTEM_INSTRUCTION,
+        input: buildFormNarrativePrompt({
+          formType,
+          contextData,
+          officerNote: officerNote || undefined,
+        }),
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: formType === 'ebs' ? EBS_NARRATIVE_SCHEMA : ALERT_NARRATIVE_SCHEMA,
+        },
+        generation_config: {
+          thinking_level: 'low',
+        },
+        store: false,
+      });
+
+      const rawJson = (interaction.output_text || '').trim();
+      if (!rawJson) {
+        res.status(502).json({ error: 'Model AI mengembalikan hasil kosong. Silakan coba ulang.' });
+        return;
+      }
+      res.json({ narrative: JSON.parse(rawJson) });
     } catch (err) {
       handleUpstreamError(err, res);
     }

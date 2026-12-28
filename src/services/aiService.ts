@@ -38,6 +38,21 @@ export interface WeeklyAiAnalysis {
   sudutCeritaVideo: string;
 }
 
+export interface EbsNarrativeResult {
+  gejala: string;
+  informasiKronologi: string;
+  dataPendukung: string;
+  uraianPengendalianRisiko: string;
+}
+
+export interface AlertNarrativeResult {
+  deskripsiKejadian: string;
+  gejalaKlinis: string;
+  kronologiKasus: string;
+  tindakanSudah: string;
+  rencanaTindakLanjut: string;
+}
+
 async function getAuthHeaders(): Promise<Record<string, string>> {
   const user = auth.currentUser;
   if (!user) {
@@ -84,6 +99,9 @@ function pickSafePayload(dataset: SafeBulletinDataset) {
     distribusiPenyakit: dataset.distribusiPenyakit,
     trenMingguan: dataset.trenMingguan,
     sebaranWilayah: dataset.sebaranWilayah,
+    kasusLuarWilayah: dataset.kasusLuarWilayah,
+    kasusAlamatBelumLengkap: dataset.kasusAlamatBelumLengkap,
+    catatanKlarifikasiWilayah: dataset.catatanKlarifikasiWilayah,
     pesanPencegahan: dataset.pesanPencegahan,
     pernyataanPrivasi: dataset.pernyataanPrivasi,
   };
@@ -156,6 +174,28 @@ export function formatAnalysisAsText(analysis: WeeklyAiAnalysis, periodeLabel: s
     analysis.sudutCeritaVideo,
   ];
   return lines.join('\n');
+}
+
+export async function generateAiFormNarrative(params: {
+  formType: 'ebs';
+  contextData: Record<string, string | number>;
+  officerNote?: string;
+}): Promise<EbsNarrativeResult>;
+export async function generateAiFormNarrative(params: {
+  formType: 'alert';
+  contextData: Record<string, string | number>;
+  officerNote?: string;
+}): Promise<AlertNarrativeResult>;
+export async function generateAiFormNarrative(params: {
+  formType: 'ebs' | 'alert';
+  contextData: Record<string, string | number>;
+  officerNote?: string;
+}): Promise<EbsNarrativeResult | AlertNarrativeResult> {
+  const res = await postJson<{ narrative: EbsNarrativeResult | AlertNarrativeResult }>(
+    '/api/ai/form-narrative',
+    params,
+  );
+  return res.narrative;
 }
 
 export function downloadBlobFile(filename: string, blob: Blob) {

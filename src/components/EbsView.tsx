@@ -36,8 +36,11 @@ import {
 } from '../utils/surveillanceCopy';
 import { dmySortKey } from '../utils/fileParser';
 import { downloadEbsPdf } from '../utils/pdfExport';
+import { scanTextForPotentialPii } from '../utils/videoBulletin';
+import { generateAiFormNarrative } from '../services/aiService';
 import { CopyButton } from './CopyButton';
 import { PrintEbsForm } from './PrintEbsForm';
+import { StaffAiNarrativePanel } from './StaffAiNarrativePanel';
 
 interface EbsDraft {
   id?: string;
@@ -194,6 +197,54 @@ export function EbsView({
     } finally {
       setExportingPdf(false);
     }
+  }
+
+  async function handleAiEbsNarrative(officerNote: string) {
+    if (!draft) return;
+    const fieldsToCheck = [
+      draft.payload.gejala,
+      draft.payload.informasiKronologi,
+      draft.payload.dataPendukung,
+      draft.payload.uraianPengendalianRisiko,
+    ].join('\n');
+    const piiHits = scanTextForPotentialPii(fieldsToCheck);
+    if (piiHits.length > 0) {
+      const labels = piiHits.map((h) => h.kind).join(', ');
+      throw new Error(
+        `Terdeteksi pola mirip data pribadi (${labels}) di isian narasi EBS. Mohon hapus terlebih dahulu sebelum memakai AI.`,
+      );
+    }
+    const result = await generateAiFormNarrative({
+      formType: 'ebs',
+      officerNote,
+      contextData: {
+        penyakit: draft.payload.penyakitTerverifikasi || draft.payload.penyakitRumor,
+        jumlahKasus: draft.payload.jumlahKasus,
+        jumlahKematian: draft.payload.jumlahKematian,
+        statusKejadian: draft.payload.statusKejadian,
+        tanggalMulaiBergejala: draft.payload.tanggalMulaiBergejala,
+        tanggalDatangFaskes: draft.payload.tanggalDatangFaskes,
+        ringkasanUmurJk: `Laki-laki: ${totalPria}, Perempuan: ${totalWanita}`,
+        gejalaSaatIni: draft.payload.gejala,
+        kronologiSaatIni: draft.payload.informasiKronologi,
+        dataPendukungSaatIni: draft.payload.dataPendukung,
+        pengendalianSaatIni: draft.payload.uraianPengendalianRisiko,
+        jenisTatalaksana: draft.payload.jenisTatalaksana,
+        hasilLab: draft.payload.hasilLaboratorium,
+      },
+    });
+    onUpdateDraft({
+      ...draft,
+      payload: {
+        ...draft.payload,
+        gejala: result.gejala || draft.payload.gejala,
+        informasiKronologi: result.informasiKronologi || draft.payload.informasiKronologi,
+        dataPendukung: result.dataPendukung || draft.payload.dataPendukung,
+        uraianPengendalianRisiko:
+          result.uraianPengendalianRisiko || draft.payload.uraianPengendalianRisiko,
+      },
+    });
+    onNotify?.('Isian narasi EBS dirapikan dengan bahasa sederhana ala petugas.', 'ok');
   }
 
   return (
@@ -946,6 +997,12 @@ export function EbsView({
 
                     {/* Copy-ready narratives */}
                     <div className="space-y-4 mt-5">
+                      <StaffAiNarrativePanel
+                        title="Rapikan Narasi EBS (Bahasa Sederhana Ala Petugas)"
+                        description="Biar tidak terasa template dan tetap terdengar wajar seperti ketikan sendiri petugas Puskesmas."
+                        placeholder="Masukan opsional (mis: 1 kasus suspek campak warga luar Kecamatan Cimaragas, pasien rawat jalan dan sudah diberi edukasi)"
+                        onGenerate={handleAiEbsNarrative}
+                      />
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="text-xs font-medium text-slate-700">6. Gejala</label>

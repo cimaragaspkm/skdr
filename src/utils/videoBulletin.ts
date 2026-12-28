@@ -1,16 +1,32 @@
 import type { SkdrCaseRecord, UnitProfile, W2ReportDoc } from '../types';
+import {
+  EMPTY_REGION_OVERRIDES,
+  OFFICIAL_VILLAGES,
+  classifyCasesRegions,
+  summarizeRegionCounts,
+  type RegionOverridesState,
+} from './regionClassifier';
 import { getEpiWeekFromDmy, getEpiWeekFromYearWeek, sumDailyVisits } from './w2Report';
 
 export type VideoAspectRatio = '9:16' | '16:9';
 export type NarrationTone = 'edukatif' | 'resmi' | 'ringkas';
 
+export interface LinkedTrendHighlight {
+  judul: string;
+  ringkasanEksekutif: string;
+  poinTemuan: string[];
+  sinyalKewaspadaan: string;
+  sudutCeritaVideo: string;
+}
+
 export interface SafeBulletinOptions {
   targetWeekKey: string; // 'ALL' or 'YYYY-WNN'
-  includeDesaAggregate: boolean; // default false; even when true, hides cells < 3
+  includeDesaAggregate: boolean; // default false; even when true, hides cells < 3 in public mode
   includeW2Visits: boolean;
   tone: NarrationTone;
   aspectRatio: VideoAspectRatio;
   fps: 30 | 60;
+  regionOverrides?: RegionOverridesState;
 }
 
 export interface SafeDiseaseRow {
@@ -58,7 +74,11 @@ export interface SafeBulletinDataset {
   } | null;
   distribusiPenyakit: SafeDiseaseRow[];
   trenMingguan: SafeWeeklyPoint[];
-  sebaranWilayah: SafeDesaRow[]; // hanya terisi bila includeDesaAggregate && >= 3 kasus per wilayah
+  sebaranWilayah: SafeDesaRow[]; // agregat aman publik (>= 3 kasus per wilayah)
+  sebaran5DesaLengkap: SafeDesaRow[]; // rincian 5 desa resmi (untuk mode internal PDF)
+  kasusLuarWilayah: number;
+  kasusAlamatBelumLengkap: number;
+  catatanKlarifikasiWilayah: string;
   jumlahWilayahDisamarkan: number;
   pesanPencegahan: string[];
   pernyataanPrivasi: string;
@@ -246,29 +266,40 @@ export function buildSafeBulletinDataset(
     }
   }
 
-  // Optional village/kelurahan summary with small-cell suppression (< 3 grouped into Lainnya)
+  // Klasifikasi wilayah kerja resmi (5 desa + luar wilayah + alamat belum lengkap)
+  const overrides = options.regionOverrides || EMPTY_REGION_OVERRIDES;
+  const classified = classifyCasesRegions(selectedCases, overrides);
+  const regionSummary = summarizeRegionCounts(classified);
+  const sebaran5DesaLengkap: SafeDesaRow[] = [
+    ...OFFICIAL_VILLAGES.map((v) => ({ wilayah: v, jumlah: regionSummary.counts[v] || 0 })),
+  ];
+  const catatanKlarifikasiWilayah = (overrides.clarificationNote || '').trim();
+
+  // Sebaran publik dengan penyamaran sel kecil (< 3 digabung ke Wilayah lainnya)
   const sebaranWilayah: SafeDesaRow[] = [];
   let jumlahWilayahDisamarkan = 0;
   if (options.includeDesaAggregate && selectedCases.length > 0) {
-    const desaMap = new Map<string, number>();
-    for (const c of selectedCases) {
-      const raw = (c.kelurahan || '').trim();
-      if (!raw) continue;
-      const label = normalizeLocationLabel(raw);
-      desaMap.set(label, (desaMap.get(label) || 0) + 1);
-    }
     let otherTotal = 0;
-    for (const [wilayah, jumlah] of desaMap.entries()) {
-      if (jumlah >= MIN_PUBLIC_CELL_SIZE) {
-        sebaranWilayah.push({ wilayah, jumlah });
-      } else {
-        otherTotal += jumlah;
+    for (const v of OFFICIAL_VILLAGES) {
+      const cnt = regionSummary.counts[v] || 0;
+      if (cnt >= MIN_PUBLIC_CELL_SIZE) {
+        sebaranWilayah.push({ wilayah: v, jumlah: cnt });
+      } else if (cnt > 0) {
+        otherTotal += cnt;
         jumlahWilayahDisamarkan += 1;
       }
     }
     sebaranWilayah.sort((a, b) => b.jumlah - a.jumlah || a.wilayah.localeCompare(b.wilayah));
     if (otherTotal > 0) {
       sebaranWilayah.push({ wilayah: 'Wilayah lainnya (digabung)', jumlah: otherTotal });
+    }
+    if (regionSummary.totalOutside >= MIN_PUBLIC_CELL_SIZE) {
+      sebaranWilayah.push({
+        wilayah: 'Luar Wilayah Kerja',
+        jumlah: regionSummary.totalOutside,
+      });
+    } else if (regionSummary.totalOutside > 0) {
+      jumlahWilayahDisamarkan += 1;
     }
   }
 
@@ -314,6 +345,10 @@ export function buildSafeBulletinDataset(
     distribusiPenyakit,
     trenMingguan,
     sebaranWilayah,
+    sebaran5DesaLengkap,
+    kasusLuarWilayah: regionSummary.totalOutside,
+    kasusAlamatBelumLengkap: regionSummary.totalUnknown,
+    catatanKlarifikasiWilayah,
     jumlahWilayahDisamarkan,
     pesanPencegahan: getPreventionTips(distribusiPenyakit),
     pernyataanPrivasi:
@@ -363,10 +398,16 @@ export function generateTtsNarration(
   const desaLine =
     data.sebaranWilayah.length > 0
       ? `Secara agregat wilayah, laporan terbanyak berasal dari ${data.sebaranWilayah
-          .filter((w) => !w.wilayah.includes('lainnya'))
+          .filter((w) => !w.wilayah.includes('lainnya') && w.wilayah !== 'Luar Wilayah Kerja')
           .slice(0, 2)
           .map((w) => `${w.wilayah} sebanyak ${w.jumlah} kasus`)
           .join(' dan ')}.`
+      : '';
+
+  const klarifikasiLine = data.catatanKlarifikasiWilayah
+    ? `Perlu kami jelaskan agar tidak terjadi salah paham, ${data.catatanKlarifikasiWilayah}`
+    : data.kasusLuarWilayah > 0
+      ? `Sebagai catatan kehati-hatian, terdapat ${data.kasusLuarWilayah} laporan dari warga luar wilayah kerja yang datang berobat ke puskesmas.`
       : '';
 
   const tipsLine = data.pesanPencegahan.join(' ');
@@ -377,6 +418,7 @@ export function generateTtsNarration(
       kunjunganLine,
       top3.length > 0 ? `Keluhan yang paling banyak dipantau adalah ${topText}` : topText,
       trenLine,
+      klarifikasiLine,
       `Yuk jaga kesehatan bersama. ${data.pesanPencegahan[0]}`,
       `Ingat, informasi ini adalah data ringkasan umum tanpa identitas pasien untuk edukasi bersama. Salam sehat!`,
     ]
@@ -391,6 +433,7 @@ export function generateTtsNarration(
       `Berdasarkan pengelompokan penyakit yang dipantau, rincian terbanyak meliputi ${topText}`,
       trenLine,
       desaLine,
+      klarifikasiLine,
       `Sebagai upaya pencegahan di masyarakat, kami mengimbau seluruh warga untuk menerapkan langkah berikut. ${tipsLine}`,
       `Seluruh angka yang disampaikan merupakan data agregat untuk kepentingan informasi publik dan tidak memuat identitas pribadi pasien. Terima kasih, salam sehat untuk kita semua.`,
     ]
@@ -407,6 +450,7 @@ export function generateTtsNarration(
       : `Pada periode ini, ${topText}`,
     trenLine,
     desaLine,
+    klarifikasiLine,
     `Tidak perlu panik, karena pemantauan ini justru membantu pencegahan lebih dini. ${tipsLine}`,
     `Mari saling menjaga kesehatan keluarga dan lingkungan sekitar. Informasi ini adalah data ringkasan umum tanpa identitas pasien. Jangan lupa bagikan pesan sehat ini kepada orang terdekat!`,
   ]
@@ -455,6 +499,7 @@ export function generateClaudeVideoPrompt(
   data: SafeBulletinDataset,
   narrationText: string,
   options: SafeBulletinOptions,
+  linkedAnalysis?: LinkedTrendHighlight | null,
 ): string {
   const resolution = options.aspectRatio === '9:16' ? '1080x1920 (portrait 9:16 untuk Reels/TikTok/Shorts)' : '1920x1080 (landscape 16:9 untuk YouTube/TV ruang tunggu Puskesmas)';
   const estDuration = formatDurationMmSs(estimateTtsDurationSeconds(narrationText));
@@ -470,6 +515,10 @@ export function generateClaudeVideoPrompt(
       distribusi_penyakit: data.distribusiPenyakit,
       tren_mingguan: data.trenMingguan,
       ...(data.sebaranWilayah.length > 0 ? { sebaran_wilayah_agregat: data.sebaranWilayah } : {}),
+      ...(data.kasusLuarWilayah > 0 ? { kasus_luar_wilayah: data.kasusLuarWilayah } : {}),
+      ...(data.catatanKlarifikasiWilayah
+        ? { catatan_klarifikasi_wilayah: data.catatanKlarifikasiWilayah }
+        : {}),
       pesan_pencegahan: data.pesanPencegahan,
       catatan_privasi: data.pernyataanPrivasi,
     },
@@ -503,9 +552,28 @@ export function generateClaudeVideoPrompt(
     `${data.trenMingguan.length >= 2 ? (data.sebaranWilayah.length > 0 ? '6' : '5') : '4'}. Pesan Pencegahan Praktis: Ikon minimalis bersih + poin edukasi PHBS yang mudah diingat.`,
     'Penutup: Ajakan menjaga kesehatan bersama dan tampilkan teks kecil footer privasi di bagian bawah.',
     '',
+    ...(linkedAnalysis
+      ? [
+          '## Sorotan Analisis Tren Minggu Ini (Jadikan Fokus Visual Utama)',
+          `- Judul Fokus: ${linkedAnalysis.judul}`,
+          `- Sudut Cerita / Hook: ${linkedAnalysis.sudutCeritaVideo}`,
+          `- Ringkasan: ${linkedAnalysis.ringkasanEksekutif}`,
+          ...linkedAnalysis.poinTemuan.slice(0, 3).map((p) => `- Temuan: ${p}`),
+          `- Catatan Kewaspadaan: ${linkedAnalysis.sinyalKewaspadaan}`,
+          '',
+        ]
+      : []),
+    ...(data.catatanKlarifikasiWilayah
+      ? [
+          '## Klarifikasi Wilayah Wajib (Tampilkan dengan Jelas Agar Tidak Salah Paham)',
+          `- ${data.catatanKlarifikasiWilayah}`,
+          '',
+        ]
+      : []),
     '## Aturan Wajib (Kepatuhan & Akurasi)',
     '- Gunakan HANYA angka dari data JSON di bawah ini. Dilarang mengarang, membulatkan sembarangan, atau menambah angka kasus baru.',
     '- Jangan menimbulkan kepanikan; gunakan nada tenang, edukatif, dan solutif (hindari kata sensasional seperti "darurat mencekam" atau "wabah mengerikan").',
+    '- Jika ada kasus luar wilayah kerja, jelaskan dengan jujur dan hati-hati agar tidak menimbulkan stigma atau kesalahpahaman sebaran lokal.',
     '- Pastikan subtitle mengikuti timestamp file .srt dengan area aman (safe margin) agar tidak terpotong antarmuka Reels/TikTok/YouTube.',
     `- Wajib cantumkan teks kecil di bagian penutup: "${data.pernyataanPrivasi}"`,
     '- Dilarang menampilkan nama pasien, inisial, NIK, alamat rumah, atau data individu dalam bentuk apa pun.',

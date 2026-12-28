@@ -10,8 +10,11 @@ import type {
 } from '../types';
 import { downloadAlertPdf } from '../utils/pdfExport';
 import { formatAlertFullCopyText } from '../utils/surveillanceCopy';
+import { scanTextForPotentialPii } from '../utils/videoBulletin';
+import { generateAiFormNarrative } from '../services/aiService';
 import { CopyButton } from './CopyButton';
 import { PrintAlertForm } from './PrintAlertForm';
+import { StaffAiNarrativePanel } from './StaffAiNarrativePanel';
 
 export interface DetectedAlertItem {
   key: string;
@@ -104,6 +107,57 @@ export function AlertVerificationView({
     } finally {
       setExportingPdf(false);
     }
+  }
+
+  async function handleAiAlertNarrative(officerNote: string) {
+    if (!draft) return;
+    const fieldsToCheck = [
+      draft.payload.gejalaKlinis,
+      draft.payload.kronologiKasus,
+      draft.payload.tindakanSudah,
+      draft.payload.rencanaTindakLanjut,
+    ].join('\n');
+    const piiHits = scanTextForPotentialPii(fieldsToCheck);
+    if (piiHits.length > 0) {
+      const labels = piiHits.map((h) => h.kind).join(', ');
+      throw new Error(
+        `Terdeteksi pola mirip data pribadi (${labels}) di isian narasi alert. Mohon hapus terlebih dahulu sebelum memakai AI.`,
+      );
+    }
+    // Jangan kirim deskripsiKejadian mentah ke AI karena bisa memuat inisial/alamat pasien lokal
+    const result = await generateAiFormNarrative({
+      formType: 'alert',
+      officerNote,
+      contextData: {
+        penyakit: draft.payload.penyakitAlert,
+        mingguLabel: draft.payload.mingguLabel,
+        jumlahKasus: draft.payload.jumlahKasus,
+        jumlahKematian: draft.payload.jumlahKematian,
+        tanggalAlert: draft.payload.tanggalAlert,
+        deskripsiSaatIni: `Tercatat ${draft.payload.jumlahKasus} kasus ${draft.payload.penyakitAlert} pada ${draft.payload.mingguLabel} (identitas pasien tersimpan lokal dan tidak dikirim).`,
+        gejalaSaatIni: draft.payload.gejalaKlinis,
+        kronologiSaatIni: draft.payload.kronologiKasus,
+        tindakanSaatIni: draft.payload.tindakanSudah,
+        rencanaSaatIni: draft.payload.rencanaTindakLanjut,
+        statusKlb: draft.payload.statusKlb,
+        kondisiAkhir: draft.payload.kondisiAkhirKasus,
+      },
+    });
+    onUpdateDraft({
+      ...draft,
+      payload: {
+        ...draft.payload,
+        // Pertahankan deskripsiKejadian lokal yang berisi inisial/alamat arsip petugas kecuali user memang minta lewat catatan
+        gejalaKlinis: result.gejalaKlinis || draft.payload.gejalaKlinis,
+        kronologiKasus: result.kronologiKasus || draft.payload.kronologiKasus,
+        tindakanSudah: result.tindakanSudah || draft.payload.tindakanSudah,
+        rencanaTindakLanjut: result.rencanaTindakLanjut || draft.payload.rencanaTindakLanjut,
+      },
+    });
+    onNotify?.(
+      'Narasi verifikasi alert dirapikan dengan bahasa sederhana ala petugas. Deskripsi lokal pasien tetap terjaga.',
+      'ok',
+    );
   }
 
   return (
@@ -449,6 +503,13 @@ export function AlertVerificationView({
                         />
                       </div>
                     </div>
+
+                    <StaffAiNarrativePanel
+                      title="Rapikan Narasi Verifikasi Alert (Bahasa Sederhana Ala Petugas)"
+                      description="Merapikan gejala, kronologi, tindakan, dan rencana tindak lanjut agar tidak template & tidak terdengar kaku. Deskripsi identitas lokal tetap di perangkat Anda."
+                      placeholder="Masukan opsional (mis: 1 kasus suspek campak berasal dari luar wilayah Kec. Cimaragas, sudah dilakukan PE telepon dan edukasi)"
+                      onGenerate={handleAiAlertNarrative}
+                    />
 
                     {(
                       [

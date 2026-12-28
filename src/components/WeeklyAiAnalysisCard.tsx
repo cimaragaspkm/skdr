@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Loader2, Sparkles, Wand2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clapperboard, Loader2, Sparkles, Wand2 } from 'lucide-react';
 import { useState } from 'react';
 import {
   formatAnalysisAsText,
@@ -13,6 +13,8 @@ interface WeeklyAiAnalysisCardProps {
   onNotify?: (text: string, kind?: 'ok' | 'err' | 'info') => void;
   title?: string;
   compact?: boolean;
+  onAnalysisChange?: (analysis: WeeklyAiAnalysis | null) => void;
+  onUseForVideo?: (analysis: WeeklyAiAnalysis) => void;
 }
 
 export function WeeklyAiAnalysisCard({
@@ -20,6 +22,8 @@ export function WeeklyAiAnalysisCard({
   onNotify,
   title = 'Ringkasan Analisis Tren Mingguan (AI)',
   compact = false,
+  onAnalysisChange,
+  onUseForVideo,
 }: WeeklyAiAnalysisCardProps) {
   const [focus, setFocus] = useState('');
   const [loading, setLoading] = useState(false);
@@ -35,6 +39,7 @@ export function WeeklyAiAnalysisCard({
     try {
       const result = await generateAiWeeklyAnalysis(dataset, focus.trim() || undefined);
       setAnalysis(result);
+      onAnalysisChange?.(result);
       onNotify?.('Analisis tren mingguan AI berhasil dibuat dari data agregat.', 'ok');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal membuat analisis AI.';
@@ -139,9 +144,21 @@ export function WeeklyAiAnalysisCard({
                 <div className="font-semibold text-[#92400e] mb-1">Catatan Kewaspadaan Dini</div>
                 <p className="text-slate-700">{analysis.sinyalKewaspadaan}</p>
               </div>
-              <div className="p-3.5 rounded-md bg-[#f0fdf4]/80 border border-[#bbf7d0]">
-                <div className="font-semibold text-[#15803d] mb-1">Ide Sudut Cerita Video</div>
-                <p className="text-slate-700">{analysis.sudutCeritaVideo}</p>
+              <div className="p-3.5 rounded-md bg-[#f0fdf4]/80 border border-[#bbf7d0] space-y-2.5">
+                <div>
+                  <div className="font-semibold text-[#15803d] mb-1">Ide Sudut Cerita Video</div>
+                  <p className="text-slate-700">{analysis.sudutCeritaVideo}</p>
+                </div>
+                {onUseForVideo && (
+                  <button
+                    type="button"
+                    onClick={() => onUseForVideo(analysis)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#15803d] rounded-md hover:bg-[#166534] transition-colors"
+                  >
+                    <Clapperboard className="w-3.5 h-3.5" />
+                    <span>Pakai ke Narasi Video &amp; Prompt</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>

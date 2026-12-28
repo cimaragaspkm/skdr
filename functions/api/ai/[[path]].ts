@@ -1,10 +1,14 @@
 import {
+  ALERT_NARRATIVE_SCHEMA,
   ANALYSIS_RESPONSE_SCHEMA,
   ANALYSIS_SYSTEM_INSTRUCTION,
+  EBS_NARRATIVE_SCHEMA,
   GEMINI_TEXT_MODEL,
   GEMINI_TTS_MODEL,
   NARRATION_SYSTEM_INSTRUCTION,
+  STAFF_FORM_NARRATIVE_SYSTEM_INSTRUCTION,
   buildAnalysisUserPrompt,
+  buildFormNarrativePrompt,
   buildNarrationUserPrompt,
   cleanOptionalText,
   formatGeminiErrorMessage,
@@ -312,6 +316,95 @@ export async function onRequest(context: PagesFunctionContext): Promise<Response
         audioBase64: audio.data,
         mimeType: audio.mimeType,
       });
+    }
+
+    if (path === '/api/ai/form-narrative') {
+      const formType: 'ebs' | 'alert' = body.formType === 'alert' ? 'alert' : 'ebs';
+      const officerNote = cleanOptionalText(body.officerNote, 800);
+      const rawContext =
+        body.contextData && typeof body.contextData === 'object' && !Array.isArray(body.contextData)
+          ? (body.contextData as Record<string, unknown>)
+          : {};
+
+      const allowedKeys =
+        formType === 'ebs'
+          ? [
+              'penyakit',
+              'jumlahKasus',
+              'jumlahKematian',
+              'statusKejadian',
+              'tanggalMulaiBergejala',
+              'tanggalDatangFaskes',
+              'ringkasanUmurJk',
+              'gejalaSaatIni',
+              'kronologiSaatIni',
+              'dataPendukungSaatIni',
+              'pengendalianSaatIni',
+              'jenisTatalaksana',
+              'hasilLab',
+            ]
+          : [
+              'penyakit',
+              'mingguLabel',
+              'jumlahKasus',
+              'jumlahKematian',
+              'tanggalAlert',
+              'deskripsiSaatIni',
+              'gejalaSaatIni',
+              'kronologiSaatIni',
+              'tindakanSaatIni',
+              'rencanaSaatIni',
+              'statusKlb',
+              'kondisiAkhir',
+            ];
+
+      const contextData: Record<string, string | number> = {};
+      const textToScan: string[] = [officerNote];
+      for (const k of allowedKeys) {
+        const v = rawContext[k];
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          contextData[k] = v;
+        } else if (typeof v === 'string') {
+          const cleaned = cleanOptionalText(v, 1200);
+          contextData[k] = cleaned;
+          textToScan.push(cleaned);
+        }
+      }
+
+      const piiHits = scanPotentialPiiServer(textToScan.join('\n'));
+      if (piiHits.length > 0) {
+        return jsonResponse(
+          {
+            error: `Isian mengandung pola mirip data pribadi (${piiHits.map((h) => h.kind).join(', ')}). Hapus terlebih dahulu sebelum dikirim ke AI.`,
+          },
+          400,
+        );
+      }
+
+      const data = await callGeminiInteractions(apiKey, 'v1beta', {
+        model: GEMINI_TEXT_MODEL,
+        system_instruction: STAFF_FORM_NARRATIVE_SYSTEM_INSTRUCTION,
+        input: buildFormNarrativePrompt({
+          formType,
+          contextData,
+          officerNote: officerNote || undefined,
+        }),
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: formType === 'ebs' ? EBS_NARRATIVE_SCHEMA : ALERT_NARRATIVE_SCHEMA,
+        },
+        generation_config: {
+          thinking_level: 'low',
+        },
+        store: false,
+      });
+
+      const rawJson = extractOutputText(data);
+      if (!rawJson) {
+        return jsonResponse({ error: 'Model AI mengembalikan hasil kosong. Silakan coba ulang.' }, 502);
+      }
+      return jsonResponse({ narrative: JSON.parse(rawJson) });
     }
 
     return jsonResponse({ error: 'Endpoint AI tidak ditemukan.' }, 404);
