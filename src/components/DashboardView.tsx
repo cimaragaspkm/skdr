@@ -14,28 +14,39 @@ import type {
   AlertVerificationDoc,
   EbsReportDoc,
   SkdrCaseRecord,
+  UnitProfile,
+  W2ReportDoc,
 } from '../types';
 import { titleCasePlace } from '../utils/fileParser';
+import { buildSafeBulletinDataset } from '../utils/videoBulletin';
+import { getEpiWeekFromDmy, getEpiWeekFromYearWeek } from '../utils/w2Report';
 import type { DetectedAlertItem } from './AlertVerificationView';
+import { WeeklyAiAnalysisCard } from './WeeklyAiAnalysisCard';
 
 interface DashboardViewProps {
   cases: SkdrCaseRecord[];
+  w2Reports: W2ReportDoc[];
+  profile: UnitProfile;
   ebsReports: EbsReportDoc[];
   alertVerifications: AlertVerificationDoc[];
   detectedAlerts: DetectedAlertItem[];
   onGoToUpload: () => void;
   onGoToEbs: (report?: EbsReportDoc) => void;
   onGoToAlert: (item?: DetectedAlertItem) => void;
+  onNotify?: (text: string, kind?: 'ok' | 'err' | 'info') => void;
 }
 
 export function DashboardView({
   cases,
+  w2Reports,
+  profile,
   ebsReports,
   alertVerifications,
   detectedAlerts,
   onGoToUpload,
   onGoToEbs,
   onGoToAlert,
+  onNotify,
 }: DashboardViewProps) {
   const ebsBelum = ebsReports.filter((r) => r.skdrStatus === 'belum_diinput');
   const alertBelum = alertVerifications.filter((v) => v.skdrStatus === 'belum_diinput');
@@ -89,6 +100,33 @@ export function DashboardView({
       .slice(0, 7)
       .map(([desa, jumlah]) => ({ desa, jumlah }));
   }, [cases]);
+
+  const latestSafeDataset = useMemo(() => {
+    let latestKey = 'ALL';
+    let latestStart = '';
+    for (const c of cases) {
+      const wk = getEpiWeekFromDmy(c.tglPeriksa) || getEpiWeekFromYearWeek(c.tahun, c.minggu);
+      if (wk.startIso > latestStart) {
+        latestStart = wk.startIso;
+        latestKey = wk.key;
+      }
+    }
+    for (const r of w2Reports) {
+      const wk = getEpiWeekFromYearWeek(r.tahun, r.minggu);
+      if (wk.startIso > latestStart) {
+        latestStart = wk.startIso;
+        latestKey = wk.key;
+      }
+    }
+    return buildSafeBulletinDataset(cases, w2Reports, profile, {
+      targetWeekKey: latestKey,
+      includeDesaAggregate: false,
+      includeW2Visits: true,
+      tone: 'resmi',
+      aspectRatio: '9:16',
+      fps: 30,
+    });
+  }, [cases, w2Reports, profile]);
 
   return (
     <div className="space-y-6">
@@ -161,6 +199,13 @@ export function DashboardView({
         </section>
       ) : (
         <>
+          <WeeklyAiAnalysisCard
+            dataset={latestSafeDataset}
+            onNotify={onNotify}
+            title="Ringkasan Analisis Tren Minggu Terbaru (AI)"
+            compact
+          />
+
           {/* Charts Grid */}
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-white border border-slate-200 rounded-lg p-5">

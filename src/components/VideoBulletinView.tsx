@@ -1,10 +1,14 @@
 import {
+  AlertCircle,
   AlertTriangle,
   Clapperboard,
   Download,
+  Loader2,
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Volume2,
+  Wand2,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -18,6 +22,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import {
+  TTS_STYLE_PRESETS,
+  TTS_VOICE_OPTIONS,
+  downloadBlobFile,
+  generateAiNarration,
+  generateAiTtsAudio,
+  type TtsVoiceName,
+} from '../services/aiService';
 import type { SkdrCaseRecord, UnitProfile, W2ReportDoc } from '../types';
 import {
   buildSafeBulletinDataset,
@@ -32,6 +44,7 @@ import {
 } from '../utils/videoBulletin';
 import { getEpiWeekFromDmy, getEpiWeekFromYearWeek } from '../utils/w2Report';
 import { CopyButton } from './CopyButton';
+import { WeeklyAiAnalysisCard } from './WeeklyAiAnalysisCard';
 
 interface VideoBulletinViewProps {
   cases: SkdrCaseRecord[];
@@ -98,11 +111,32 @@ export function VideoBulletinView({
   const [narrationText, setNarrationText] = useState(autoNarration);
   const [isCustomEdited, setIsCustomEdited] = useState(false);
 
+  // AI Narration states
+  const [aiInstruction, setAiInstruction] = useState('');
+  const [aiNarrationLoading, setAiNarrationLoading] = useState<'generate' | 'polish' | null>(null);
+  const [aiNarrationError, setAiNarrationError] = useState('');
+
+  // AI TTS Audio states
+  const [ttsVoice, setTtsVoice] = useState<TtsVoiceName>('Kore');
+  const [ttsStyleId, setTtsStyleId] = useState<string>('edukatif');
+  const [ttsLoading, setTtsLoading] = useState(false);
+  const [ttsError, setTtsError] = useState('');
+  const [ttsAudioBlob, setTtsAudioBlob] = useState<Blob | null>(null);
+  const [ttsAudioUrl, setTtsAudioUrl] = useState<string>('');
+
   useEffect(() => {
     if (!isCustomEdited) {
       setNarrationText(autoNarration);
     }
   }, [autoNarration, isCustomEdited]);
+
+  useEffect(() => {
+    return () => {
+      if (ttsAudioUrl) {
+        URL.revokeObjectURL(ttsAudioUrl);
+      }
+    };
+  }, [ttsAudioUrl]);
 
   const claudePrompt = useMemo(
     () => generateClaudeVideoPrompt(dataset, narrationText, options),
@@ -125,7 +159,81 @@ export function VideoBulletinView({
   function handleResetNarration() {
     setIsCustomEdited(false);
     setNarrationText(autoNarration);
+    setAiNarrationError('');
     onNotify('Narasi dikembalikan ke teks otomatis aman publik.', 'ok');
+  }
+
+  async function handleAiNarration(mode: 'generate' | 'polish') {
+    if (piiWarnings.length > 0 && mode === 'polish') {
+      setAiNarrationError('Hapus pola mirip data pribadi pada narasi sebelum memproses dengan AI.');
+      return;
+    }
+    setAiNarrationError('');
+    setAiNarrationLoading(mode);
+    try {
+      const nextText = await generateAiNarration({
+        dataset,
+        tone,
+        mode,
+        currentDraft: mode === 'polish' ? narrationText : undefined,
+        instruction: aiInstruction.trim() || undefined,
+      });
+      setNarrationText(nextText);
+      setIsCustomEdited(true);
+      onNotify(
+        mode === 'polish'
+          ? 'Draf narasi berhasil dipoles ulang dengan AI.'
+          : 'Narasi baru siap pakai berhasil dibuat oleh AI.',
+        'ok',
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal membuat narasi AI.';
+      setAiNarrationError(msg);
+      onNotify(msg, 'err');
+    } finally {
+      setAiNarrationLoading(null);
+    }
+  }
+
+  async function handleGenerateTts() {
+    if (!narrationText.trim()) {
+      setTtsError('Naskah narasi masih kosong.');
+      return;
+    }
+    if (piiWarnings.length > 0) {
+      setTtsError('Hapus pola mirip data pribadi sebelum membuat audio TTS.');
+      return;
+    }
+    setTtsError('');
+    setTtsLoading(true);
+    try {
+      const preset = TTS_STYLE_PRESETS.find((s) => s.id === ttsStyleId) || TTS_STYLE_PRESETS[0];
+      const { blob } = await generateAiTtsAudio({
+        text: narrationText,
+        voice: ttsVoice,
+        style: preset.prompt,
+      });
+      if (ttsAudioUrl) {
+        URL.revokeObjectURL(ttsAudioUrl);
+      }
+      const nextUrl = URL.createObjectURL(blob);
+      setTtsAudioBlob(blob);
+      setTtsAudioUrl(nextUrl);
+      onNotify('Audio suara TTS (.wav) berhasil dibuat dan siap diputar atau diunduh.', 'ok');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal membuat audio suara AI.';
+      setTtsError(msg);
+      onNotify(msg, 'err');
+    } finally {
+      setTtsLoading(false);
+    }
+  }
+
+  function handleDownloadTtsAudio() {
+    if (!ttsAudioBlob) return;
+    const slug = (targetWeekKey === 'ALL' ? 'semua-minggu' : targetWeekKey).toLowerCase();
+    downloadBlobFile(`suara-buletin-${slug}.wav`, ttsAudioBlob);
+    onNotify('File audio suara (.wav) berhasil diunduh.', 'ok');
   }
 
   function handleDownloadNarration() {
@@ -172,7 +280,7 @@ export function VideoBulletinView({
             </span>
           </div>
           <span className="text-[11px] text-slate-500 tabular-nums">
-            1. Salin Narasi → TTS (.mp3) · 2. TurboScribe → (.srt) · 3. Salin Prompt → claude.ai
+            1. Buat Narasi AI → 2. Buat Audio (.wav) atau salin ke TTS → 3. TurboScribe (.srt) → 4. Prompt claude.ai
           </span>
         </div>
       </section>
@@ -380,6 +488,60 @@ export function VideoBulletinView({
                 </div>
               )}
 
+              {/* Panel Buat / Poles Narasi dengan AI */}
+              <div className="p-3.5 rounded-md bg-[#eef5f7]/70 border border-[#d1e3e8] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0f4c5c]">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span>Tulis &amp; Poles Narasi Orisinal dengan AI (Biar Tidak Template)</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleAiNarration('polish')}
+                      disabled={aiNarrationLoading !== null || !narrationText.trim()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0f4c5c] bg-white border border-[#9fc4ce] rounded-md hover:bg-slate-50 transition-colors disabled:opacity-50"
+                    >
+                      {aiNarrationLoading === 'polish' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Wand2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>{aiNarrationLoading === 'polish' ? 'Memoles...' : 'Poles Ulang AI'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAiNarration('generate')}
+                      disabled={aiNarrationLoading !== null}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors disabled:opacity-50"
+                    >
+                      {aiNarrationLoading === 'generate' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {aiNarrationLoading === 'generate' ? 'Menulis AI...' : 'Buat Narasi AI'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  value={aiInstruction}
+                  onChange={(e) => setAiInstruction(e.target.value)}
+                  maxLength={500}
+                  placeholder="Arahan tambahan opsional (mis: awali dengan pertanyaan tentang musim hujan, selipkan ajakan 3M plus)"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+                />
+                {aiNarrationError && (
+                  <div className="px-3 py-2 bg-[#fef2f2] border border-[#fecaca] rounded text-xs text-[#b91c1c] flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{aiNarrationError}</span>
+                  </div>
+                )}
+              </div>
+
               <textarea
                 value={narrationText}
                 onChange={(e) => {
@@ -390,10 +552,99 @@ export function VideoBulletinView({
                 className="w-full p-4 text-sm leading-relaxed text-slate-800 bg-slate-50/70 border border-slate-300 rounded-md focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
               />
 
+              {/* Panel Generate Suara / Audio TTS Langsung */}
+              <div className="p-4 rounded-md border border-slate-200 bg-slate-50/60 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                      <Volume2 className="w-4 h-4 text-[#0f4c5c] shrink-0" />
+                      <span>Generate Suara Langsung (TTS AI → .wav)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Tidak perlu salin ke luar — buat audio langsung di sini, putar pratinjau, lalu
+                      unduh file <strong>.wav</strong> untuk diunggah ke TurboScribe.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {ttsAudioBlob && (
+                      <button
+                        type="button"
+                        onClick={handleDownloadTtsAudio}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Unduh Audio .wav</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleGenerateTts}
+                      disabled={ttsLoading || !narrationText.trim()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors disabled:opacity-50"
+                    >
+                      {ttsLoading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>{ttsLoading ? 'Membuat suara...' : 'Buat Suara AI (.wav)'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      Pilihan Suara
+                    </label>
+                    <select
+                      value={ttsVoice}
+                      onChange={(e) => setTtsVoice(e.target.value as TtsVoiceName)}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md"
+                    >
+                      {TTS_VOICE_OPTIONS.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.label} — {v.desc}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      Karakter Pembawaan
+                    </label>
+                    <select
+                      value={ttsStyleId}
+                      onChange={(e) => setTtsStyleId(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md"
+                    >
+                      {TTS_STYLE_PRESETS.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {ttsError && (
+                  <div className="px-3 py-2 bg-[#fef2f2] border border-[#fecaca] rounded text-xs text-[#b91c1c] flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{ttsError}</span>
+                  </div>
+                )}
+
+                {ttsAudioUrl && (
+                  <div className="pt-1">
+                    <audio controls src={ttsAudioUrl} className="w-full h-10" />
+                  </div>
+                )}
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                 <span>
-                  Lanjutkan: tempel narasi ini ke generator TTS → unduh <strong>.mp3</strong> →
-                  ubah jadi <strong>.srt</strong> di TurboScribe → buka tab{' '}
+                  Lanjutkan: unduh audio <strong>.wav</strong> (atau tempel ke TTS eksternal) → ubah
+                  jadi <strong>.srt</strong> di TurboScribe → buka tab{' '}
                   <strong>2. Prompt claude.ai</strong>.
                 </span>
                 <button
@@ -563,6 +814,12 @@ export function VideoBulletinView({
                   )}
                 </div>
               )}
+
+              <WeeklyAiAnalysisCard
+                dataset={dataset}
+                onNotify={onNotify}
+                title="Analisis Tren Mingguan AI (Bahan Evaluasi & Ide Konten)"
+              />
 
               <div className="border border-slate-200 rounded-md p-4 bg-[#f0fdf4]/70">
                 <h3 className="text-xs font-semibold text-[#15803d] mb-1.5">

@@ -1034,6 +1034,8 @@ function AppShell() {
           ) : activeTab === 'ringkasan' ? (
             <DashboardView
               cases={cases}
+              w2Reports={w2Reports}
+              profile={profile}
               ebsReports={ebsReports}
               alertVerifications={alertVerifications}
               detectedAlerts={detectedAlerts}
@@ -1056,6 +1058,7 @@ function AppShell() {
                   setActiveTab('alert');
                 }
               }}
+              onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
             />
           ) : activeTab === 'upload' ? (
             <UploadCasesView
