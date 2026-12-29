@@ -378,6 +378,7 @@ export function buildBnbaSnapshot(cases: SkdrCaseRecord[]): BnbaCaseItem[] {
       triage: c.triage || '',
       terapi: obat || (c.terapi && c.terapi !== '-' ? c.terapi.trim() : ''),
       matchedErm: Boolean(c.matchedErm),
+      namaFaskes: (c.namaFaskes || '').trim(),
     };
   });
 }
@@ -394,6 +395,7 @@ const BNBA_HEADERS = [
   'Tgl Periksa',
   'Minggu',
   'Tahun',
+  'Faskes',
   'Penyakit',
   'ICD-X',
   'Alamat Lengkap',
@@ -420,6 +422,7 @@ function bnbaRowValues(item: BnbaCaseItem): string[] {
     item.tglPeriksa,
     `W${item.minggu}`,
     String(item.tahun),
+    item.namaFaskes || '',
     item.kasus,
     item.icdX,
     item.alamatLengkap,

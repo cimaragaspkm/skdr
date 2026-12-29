@@ -456,11 +456,11 @@ export function PrintEbsForm({
             <thead>
               <tr>
                 <th className="text-center font-bold w-[4%]">No</th>
-                <th className="text-left font-bold w-[9%]">Tgl / Mgg</th>
-                <th className="text-left font-bold w-[16%]">Nama Lengkap / eRM</th>
-                <th className="text-center font-bold w-[5%]">L/P</th>
+                <th className="text-left font-bold w-[12%]">Tgl / Mgg / Faskes</th>
+                <th className="text-left font-bold w-[15%]">Nama Lengkap / eRM</th>
+                <th className="text-center font-bold w-[4%]">L/P</th>
                 <th className="text-center font-bold w-[7%]">Umur</th>
-                <th className="text-left font-bold w-[22%]">Alamat Lengkap / Telp</th>
+                <th className="text-left font-bold w-[21%]">Alamat Lengkap / Telp</th>
                 <th className="text-left font-bold w-[13%]">Penyakit / ICD-X</th>
                 <th className="text-left font-bold w-[24%]">Keluhan / Vital / Terapi</th>
               </tr>
@@ -469,9 +469,10 @@ export function PrintEbsForm({
               {payload.bnbaSnapshot.map((b) => (
                 <tr key={`${b.idSkdr}-${b.no}`}>
                   <td className="text-center align-top">{b.no}</td>
-                  <td className="align-top whitespace-nowrap">
-                    <div>{b.tglPeriksa}</div>
-                    <div>W{b.minggu}/{b.tahun}</div>
+                  <td className="align-top">
+                    <div className="whitespace-nowrap">{b.tglPeriksa}</div>
+                    <div className="whitespace-nowrap">W{b.minggu}/{b.tahun}</div>
+                    {b.namaFaskes && <div className="font-bold mt-0.5 leading-tight">{b.namaFaskes}</div>}
                   </td>
                   <td className="align-top">
                     <div className="font-bold">{b.namaPasien}</div>

@@ -651,10 +651,12 @@ export async function downloadEbsPdf(
         fontSize: 6.9,
         cellPadding: 1.5,
       },
-      head: [['No', 'Tgl / Mgg', 'Nama Lengkap / eRM', 'L/P', 'Umur', 'Alamat / Telp', 'Penyakit / ICD', 'Keluhan / Vital / Terapi']],
+      head: [['No', 'Tgl / Mgg / Faskes', 'Nama Lengkap / eRM', 'L/P', 'Umur', 'Alamat / Telp', 'Penyakit / ICD', 'Keluhan / Vital / Terapi']],
       body: list.map((b) => [
         String(b.no),
-        sanitizePdfText(`${b.tglPeriksa}\nW${b.minggu}/${b.tahun}`),
+        sanitizePdfText(
+          [b.tglPeriksa, `W${b.minggu}/${b.tahun}`, b.namaFaskes || ''].filter(Boolean).join('\n'),
+        ),
         sanitizePdfText(
           [b.namaPasien, b.noErm ? `eRM: ${b.noErm}` : '', b.nikMasked ? `NIK: ${b.nikMasked}` : '']
             .filter(Boolean)
@@ -674,12 +676,12 @@ export async function downloadEbsPdf(
       ]),
       columnStyles: {
         0: { cellWidth: 7, halign: 'center' },
-        1: { cellWidth: 16 },
-        2: { cellWidth: 28 },
+        1: { cellWidth: 22 },
+        2: { cellWidth: 26 },
         3: { cellWidth: 8, halign: 'center' },
         4: { cellWidth: 11, halign: 'center' },
-        5: { cellWidth: 38 },
-        6: { cellWidth: 24 },
+        5: { cellWidth: 36 },
+        6: { cellWidth: 23 },
         7: { cellWidth: 'auto' },
       },
     });

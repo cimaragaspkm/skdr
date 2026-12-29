@@ -238,8 +238,50 @@ export function EbsView({
   const totalGrid = totalPria + totalWanita;
   const ageMismatch = draft ? totalGrid !== Number(draft.payload.jumlahKasus) : false;
 
+  const caseFaskesMap = useMemo(() => {
+    const byId = new Map<string, string>();
+    const byNameDate = new Map<string, string>();
+    for (const c of cases) {
+      const f = (c.namaFaskes || '').trim();
+      if (!f) continue;
+      if (c.idSkdr) byId.set(c.idSkdr, f);
+      if (c.namaPasien && c.tglPeriksa) {
+        byNameDate.set(`${c.namaPasien.trim().toLowerCase()}|${c.tglPeriksa}`, f);
+      }
+    }
+    return { byId, byNameDate };
+  }, [cases]);
+
   const fullCopyText = draft ? formatEbsFullCopyText(draft.payload, draft.nomorEbsResmi) : '';
-  const bnbaList = draft?.payload.bnbaSnapshot || [];
+  const bnbaList = useMemo(() => {
+    const raw = draft?.payload.bnbaSnapshot || [];
+    return raw.map((item) => {
+      if (item.namaFaskes?.trim()) return item;
+      const fromId = item.idSkdr ? caseFaskesMap.byId.get(item.idSkdr) : undefined;
+      const fromKey =
+        item.namaPasien && item.tglPeriksa
+          ? caseFaskesMap.byNameDate.get(`${item.namaPasien.trim().toLowerCase()}|${item.tglPeriksa}`)
+          : undefined;
+      const resolved = fromId || fromKey || '';
+      return resolved ? { ...item, namaFaskes: resolved } : item;
+    });
+  }, [draft?.payload.bnbaSnapshot, caseFaskesMap]);
+
+  const bnbaFaskesSummary = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of bnbaList) {
+      const label = (item.namaFaskes || '').trim() || 'Belum tercatat';
+      counts.set(label, (counts.get(label) || 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  }, [bnbaList]);
+
+  const payloadWithEnrichedBnba = useMemo(() => {
+    if (!draft) return null;
+    if (!draft.payload.bnbaSnapshot || draft.payload.bnbaSnapshot.length === 0) return draft.payload;
+    return { ...draft.payload, bnbaSnapshot: bnbaList };
+  }, [draft, bnbaList]);
+
   const staleKronologiCount = draft ? detectStaleEbsKronologiCount(draft.payload) : null;
   const bnbaTsvText = useMemo(
     () => (bnbaList.length > 0 ? formatBnbaAsTsv(bnbaList) : ''),
@@ -258,11 +300,11 @@ export function EbsView({
   }
 
   async function handleDownloadPdf() {
-    if (!draft || exportingPdf) return;
+    if (!draft || !payloadWithEnrichedBnba || exportingPdf) return;
     setExportingPdf(true);
     try {
       const filename = await downloadEbsPdf(
-        draft.payload,
+        payloadWithEnrichedBnba,
         profile,
         draft.nomorEbsResmi,
         includeBnbaPrint,
@@ -847,7 +889,7 @@ export function EbsView({
                   </div>
                   <div className="max-w-[780px] mx-auto bg-white border border-black p-8 shadow-xs">
                     <PrintEbsForm
-                      payload={draft.payload}
+                      payload={payloadWithEnrichedBnba || draft.payload}
                       profile={profile}
                       nomorEbsResmi={draft.nomorEbsResmi}
                       includeBnba={includeBnbaPrint}
@@ -866,6 +908,28 @@ export function EbsView({
                           ? `${bnbaList.length} kasus ikut tersimpan rapi di arsip EBS ini saat disimpan.`
                           : 'Belum ada lampiran BNBA pada formulir EBS lama ini. Buat ulang dari menu Upload & Kasus agar BNBA otomatis terlampir.'}
                       </p>
+                      {bnbaList.length > 0 && bnbaFaskesSummary.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                          {bnbaFaskesSummary.map(([faskes, count]) => {
+                            const isPuskesmas = /^pkm|puskesmas/i.test(faskes);
+                            return (
+                              <span
+                                key={faskes}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded border tabular-nums ${
+                                  isPuskesmas
+                                    ? 'bg-[#eef5f7] text-[#0f4c5c] border-[#d1e3e8]'
+                                    : faskes === 'Belum tercatat'
+                                      ? 'bg-slate-50 text-slate-500 border-slate-200'
+                                      : 'bg-[#fffbeb] text-[#92400e] border-[#fde68a]'
+                                }`}
+                              >
+                                <span>{faskes}</span>
+                                <span className="font-mono font-semibold">{count}</span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                     {bnbaList.length > 0 && (
                       <div className="flex flex-wrap items-center gap-2">
@@ -897,7 +961,7 @@ export function EbsView({
                         <thead className="bg-slate-50 text-slate-600">
                           <tr className="border-b border-slate-200">
                             <th className="py-2 px-2.5 font-medium text-center">No</th>
-                            <th className="py-2 px-2.5 font-medium whitespace-nowrap">Tgl / Mgg</th>
+                            <th className="py-2 px-2.5 font-medium whitespace-nowrap">Tgl / Mgg / Faskes</th>
                             <th className="py-2 px-2.5 font-medium">Nama Lengkap / eRM</th>
                             <th className="py-2 px-2.5 font-medium text-center">L/P</th>
                             <th className="py-2 px-2.5 font-medium text-center">Umur</th>
@@ -912,9 +976,22 @@ export function EbsView({
                               <td className="py-2 px-2.5 text-center font-mono tabular-nums align-top text-slate-500">
                                 {b.no}
                               </td>
-                              <td className="py-2 px-2.5 font-mono tabular-nums align-top whitespace-nowrap text-slate-700">
-                                <div>{b.tglPeriksa}</div>
-                                <div className="text-slate-400">W{b.minggu}/{b.tahun}</div>
+                              <td className="py-2 px-2.5 align-top whitespace-nowrap text-slate-700">
+                                <div className="font-mono tabular-nums">{b.tglPeriksa}</div>
+                                <div className="font-mono tabular-nums text-slate-400">W{b.minggu}/{b.tahun}</div>
+                                {b.namaFaskes ? (
+                                  <div
+                                    className={`mt-1 text-[11px] font-medium leading-tight whitespace-normal max-w-[140px] ${
+                                      /^pkm|puskesmas/i.test(b.namaFaskes)
+                                        ? 'text-[#0f4c5c]'
+                                        : 'text-[#b45309]'
+                                    }`}
+                                  >
+                                    {b.namaFaskes}
+                                  </div>
+                                ) : (
+                                  <div className="mt-1 text-[10px] text-slate-400">Faskes -</div>
+                                )}
                               </td>
                               <td className="py-2 px-2.5 align-top">
                                 <div className="font-medium text-slate-900">{b.namaPasien}</div>
@@ -1434,7 +1511,7 @@ export function EbsView({
       {draft && (
         <div className="print-only">
           <PrintEbsForm
-            payload={draft.payload}
+            payload={payloadWithEnrichedBnba || draft.payload}
             profile={profile}
             nomorEbsResmi={draft.nomorEbsResmi}
             includeBnba={includeBnbaPrint}

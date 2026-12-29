@@ -165,6 +165,7 @@ export interface BnbaCaseItem {
   triage: string;
   terapi: string;
   matchedErm: boolean;
+  namaFaskes?: string;
 }
 
 export interface EbsFormPayload {
