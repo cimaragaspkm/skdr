@@ -234,8 +234,14 @@ export function UploadCasesView({
 
   const previewMerged = useMemo(() => {
     if (skdrInRange.length === 0) return [];
-    return matchSkdrWithErm(skdrInRange, ermBuffer, uid, skdrFileName || 'upload-skdr');
-  }, [skdrInRange, ermBuffer, uid, skdrFileName]);
+    return matchSkdrWithErm(
+      skdrInRange,
+      ermBuffer,
+      uid,
+      skdrFileName || 'upload-skdr',
+      ermFaskes,
+    );
+  }, [skdrInRange, ermBuffer, uid, skdrFileName, ermFaskes]);
 
   const previewMatchedCount = useMemo(
     () => previewMerged.filter((m) => m.matchedErm).length,
@@ -758,6 +764,16 @@ export function UploadCasesView({
                       </>
                     ) : null}
                     ) · <strong className="text-[#15803d]">{previewMatchedCount}</strong> cocok eRM
+                    {previewMatchedCount > 0 && ermFaskes ? (
+                      <span
+                        className={`font-medium ${
+                          /^pkm|puskesmas/i.test(ermFaskes) ? 'text-[#0f4c5c]' : 'text-[#b45309]'
+                        }`}
+                      >
+                        {' '}
+                        ({ermFaskes})
+                      </span>
+                    ) : null}
                     {discardedUploadCount > 0 ? (
                       <>
                         {' '}
@@ -1269,9 +1285,20 @@ export function UploadCasesView({
                         className="mt-1 rounded border-slate-300 text-[#0f4c5c] focus:ring-[#0f4c5c]"
                       />
                     </td>
-                    <td className="py-2.5 px-3 align-top whitespace-nowrap font-mono text-xs tabular-nums text-slate-700">
-                      <div>{c.tglPeriksa}</div>
-                      <div className="text-slate-400">W{c.minggu} · {c.tahun}</div>
+                    <td className="py-2.5 px-3 align-top whitespace-nowrap text-xs tabular-nums text-slate-700">
+                      <div className="font-mono">{c.tglPeriksa}</div>
+                      <div className="font-mono text-slate-400">W{c.minggu} · {c.tahun}</div>
+                      {c.namaFaskes && (
+                        <div
+                          className={`mt-0.5 text-[11px] font-medium whitespace-normal max-w-[140px] leading-tight ${
+                            /^pkm|puskesmas/i.test(c.namaFaskes)
+                              ? 'text-[#0f4c5c]'
+                              : 'text-[#b45309]'
+                          }`}
+                        >
+                          {c.namaFaskes}
+                        </div>
+                      )}
                     </td>
                     <td className="py-2.5 px-3 align-top">
                       <div className="font-medium text-slate-900">{c.namaPasien}</div>

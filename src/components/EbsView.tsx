@@ -256,14 +256,14 @@ export function EbsView({
   const bnbaList = useMemo(() => {
     const raw = draft?.payload.bnbaSnapshot || [];
     return raw.map((item) => {
-      if (item.namaFaskes?.trim()) return item;
       const fromId = item.idSkdr ? caseFaskesMap.byId.get(item.idSkdr) : undefined;
       const fromKey =
         item.namaPasien && item.tglPeriksa
           ? caseFaskesMap.byNameDate.get(`${item.namaPasien.trim().toLowerCase()}|${item.tglPeriksa}`)
           : undefined;
-      const resolved = fromId || fromKey || '';
-      return resolved ? { ...item, namaFaskes: resolved } : item;
+      const liveFaskes = fromId || fromKey || '';
+      const nextFaskes = liveFaskes || (item.namaFaskes || '').trim();
+      return nextFaskes ? { ...item, namaFaskes: nextFaskes } : item;
     });
   }, [draft?.payload.bnbaSnapshot, caseFaskesMap]);
 

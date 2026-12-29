@@ -243,7 +243,12 @@ function buildSanitizedUpdateFields(
     umurBulan: clampInt(item.umurBulan || existing?.umurBulan, 0, 120, 0),
     umurHari: clampInt(item.umurHari || existing?.umurHari, 0, 366, 0),
     sourceFile: clampUtf8(item.sourceFile, 160),
-    namaFaskes: clampUtf8(item.namaFaskes || existing?.namaFaskes, 120),
+    namaFaskes: clampUtf8(
+      item.matchedErm
+        ? item.namaFaskes || existing?.namaFaskes
+        : existing?.namaFaskes || item.namaFaskes,
+      120,
+    ),
     ebsStatus: (
       existing?.ebsStatus === 'dibuat' || existing?.ebsStatus === 'sudah_diinput'
         ? existing.ebsStatus

@@ -536,6 +536,7 @@ export function matchSkdrWithErm(
   ermRows: ErmRow[],
   ownerId: string,
   sourceFile: string,
+  ermFaskes?: string,
 ): Omit<SkdrCaseRecord, 'ebsStatus'>[] {
   const byNik = new Map<string, ErmRow[]>();
   const byNameDate = new Map<string, ErmRow[]>();
@@ -623,7 +624,10 @@ export function matchSkdrWithErm(
       noErm: match?.noErm || '',
       nikMasked: maskNik(row.nik || match?.nik || ''),
       sourceFile: cleanText(sourceFile, 160),
-      namaFaskes: cleanText(row.puskesmas, 120),
+      namaFaskes:
+        match && ermFaskes?.trim()
+          ? cleanText(ermFaskes, 120)
+          : cleanText(row.puskesmas, 120),
     };
   });
 }
