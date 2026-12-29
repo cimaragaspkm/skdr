@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   CheckCircle2,
   Database,
   Download,
@@ -8,7 +9,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import type { ErmRow, SkdrCaseRecord } from '../types';
+import type { EbsReportDoc, ErmRow, SkdrCaseRecord } from '../types';
 import type { ParsedSkdrRow } from '../utils/fileParser';
 import {
   dmySortKey,
@@ -34,12 +35,15 @@ import {
   summarizeErmVisitsByWeek,
   type ErmWeekVisitSummary,
 } from '../utils/w2Report';
+import { getEbsReportsNeedingAttention } from '../utils/ebsSyncCheck';
 import { CopyButton } from './CopyButton';
 
 interface UploadCasesViewProps {
   uid: string;
   defaultFaskes: string;
   cases: SkdrCaseRecord[];
+  ebsReports: EbsReportDoc[];
+  onGoToEbsReport: (report: EbsReportDoc) => void;
   onSaveMergedCases: (
     merged: Omit<SkdrCaseRecord, 'ebsStatus'>[],
     label: string,
@@ -74,6 +78,8 @@ export function UploadCasesView({
   uid,
   defaultFaskes,
   cases,
+  ebsReports,
+  onGoToEbsReport,
   onSaveMergedCases,
   onSyncErmVisitsOnly,
   onCreateEbsFromCases,
@@ -81,6 +87,10 @@ export function UploadCasesView({
   onDeleteCasesBulk,
   saving,
 }: UploadCasesViewProps) {
+  const ebsAttentionList = useMemo(
+    () => getEbsReportsNeedingAttention(ebsReports, cases),
+    [ebsReports, cases],
+  );
   const skdrInputRef = useRef<HTMLInputElement>(null);
   const ermInputRef = useRef<HTMLInputElement>(null);
 
@@ -911,6 +921,39 @@ export function UploadCasesView({
         {infoNotice && !parseError && (
           <div className="mt-4 px-3.5 py-2.5 text-sm text-[#0f4c5c] bg-[#eef5f7] border border-[#cbdce1] rounded-md">
             {infoNotice}
+          </div>
+        )}
+        {ebsAttentionList.length > 0 && (
+          <div className="mt-4 p-3.5 bg-[#fffbeb] border border-[#fde68a] rounded-md space-y-2">
+            <div className="flex items-start gap-2 text-xs text-[#92400e]">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#b45309]" />
+              <div>
+                <div className="font-semibold">
+                  {ebsAttentionList.length} Formulir EBS perlu dicek / diperbarui di
+                  skdr.kemenkes.go.id
+                </div>
+                <p className="mt-0.5 text-[#92400e]/90">
+                  Ditemukan kasus susulan pada tanggal/minggu yang sama dengan laporan EBS
+                  tersimpan, atau ada EBS yang menunggu penyesuaian ulang di web SKDR.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 pl-6">
+              {ebsAttentionList.map((item) => (
+                <button
+                  key={item.report.id}
+                  type="button"
+                  onClick={() => onGoToEbsReport(item.report)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#92400e] bg-white border border-[#f59e0b]/70 rounded hover:bg-[#fef3c7] transition-colors"
+                >
+                  <span>
+                    {item.report.penyakitRumor} ({item.report.tanggalLaporan})
+                    {item.report.nomorEbsResmi ? ` · ${item.report.nomorEbsResmi}` : ''}
+                    {item.unlinkedTotalCount > 0 ? ` · +${item.unlinkedTotalCount} baru` : ' · Perlu update'}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </section>

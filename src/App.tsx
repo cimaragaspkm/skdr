@@ -4,6 +4,7 @@
  */
 
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
+import { stripUpdateSkdrTag } from './utils/ebsSyncCheck';
 import {
   AlertTriangle,
   BarChart3,
@@ -497,7 +498,7 @@ function AppShell() {
       const id = await saveEbsReport(user.uid, draft);
       const nextCaseStatus =
         draft.skdrStatus === 'belum_diinput' ? 'dibuat' : 'sudah_diinput';
-      for (const caseId of draft.linkedCaseIds.slice(0, 20)) {
+      for (const caseId of draft.linkedCaseIds.slice(0, 50)) {
         await updateCaseEbsStatus(caseId, nextCaseStatus, draft.nomorEbsResmi || undefined);
       }
       const [newReports, newCases] = await Promise.all([
@@ -523,21 +524,37 @@ function AppShell() {
     if (!user) return;
     const today = new Date();
     const dmy = `${String(today.getDate()).padStart(2, '0')}-${String(today.getMonth() + 1).padStart(2, '0')}-${today.getFullYear()}`;
+    const nextNote =
+      nextStatus === 'belum_diinput'
+        ? report.catatanPetugas
+        : stripUpdateSkdrTag(report.catatanPetugas);
+    const nextDate =
+      nextStatus === 'belum_diinput' ? report.skdrInputTanggal : dmy;
     try {
       await updateEbsSkdrStatus(
         report.id,
         nextStatus,
-        report.skdrInputTanggal || dmy,
+        nextDate,
         nomorEbsResmi,
-        report.catatanPetugas,
+        nextNote,
       );
-      const list = await loadEbsReports(user.uid);
+      if (nextStatus !== 'belum_diinput') {
+        for (const caseId of (report.linkedCaseIds || []).slice(0, 50)) {
+          await updateCaseEbsStatus(caseId, 'sudah_diinput', nomorEbsResmi || undefined);
+        }
+      }
+      const [list, newCases] = await Promise.all([
+        loadEbsReports(user.uid),
+        loadSkdrCases(user.uid),
+      ]);
       setEbsReports(list);
+      setCases(newCases);
       if (ebsDraft?.id === report.id) {
         setEbsDraft({
           ...ebsDraft,
           skdrStatus: nextStatus,
-          skdrInputTanggal: ebsDraft.skdrInputTanggal || dmy,
+          skdrInputTanggal: nextDate,
+          catatanPetugas: nextNote,
         });
       }
       flash('Status input SKDR diperbarui.');
@@ -1065,6 +1082,8 @@ function AppShell() {
               uid={user.uid}
               defaultFaskes={profile.unitPelapor}
               cases={cases}
+              ebsReports={ebsReports}
+              onGoToEbsReport={handleSelectEbsReport}
               onSaveMergedCases={handleSaveMergedCases}
               onSyncErmVisitsOnly={handleSyncErmVisitsOnly}
               onCreateEbsFromCases={handleCreateEbsFromCases}
@@ -1075,6 +1094,7 @@ function AppShell() {
           ) : activeTab === 'ebs' ? (
             <EbsView
               reports={ebsReports}
+              cases={cases}
               draft={ebsDraft}
               profile={profile}
               onSelectReport={handleSelectEbsReport}
