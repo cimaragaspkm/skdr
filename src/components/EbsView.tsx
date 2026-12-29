@@ -35,14 +35,18 @@ import {
   formatBnbaAsCsv,
   formatBnbaAsTsv,
   formatEbsFullCopyText,
+  formatFaskesBreakdown,
   sumBuckets,
 } from '../utils/surveillanceCopy';
 import {
   collectUniqueDesaFromBnba,
+  detectMissingFaskesInKronologi,
   detectStaleEbsKronologiCount,
   findUnlinkedNewCasesForEbs,
+  getEbsReportFaskesScope,
   hasPendingSkdrUpdateFlag,
   mergeCasesIntoEbsDraft,
+  normalizeFaskesKey,
   rebuildEbsSummaryFromBnba,
   stripUpdateSkdrTag,
 } from '../utils/ebsSyncCheck';
@@ -132,6 +136,7 @@ export function EbsView({
   saving,
 }: EbsViewProps) {
   const [filterStatus, setFilterStatus] = useState<'semua' | 'perlu_update' | SkdrSyncStatus>('semua');
+  const [filterFaskes, setFilterFaskes] = useState('semua');
   const [archiveSearch, setArchiveSearch] = useState('');
   const [archiveOpen, setArchiveOpen] = useState(true);
   const [viewMode, setViewMode] = useState<'edit' | 'bnba' | 'preview'>('edit');
@@ -141,15 +146,47 @@ export function EbsView({
   const editorRef = useRef<HTMLElement>(null);
 
   const reportCheckMap = useMemo(() => {
-    const m = new Map<string, { unlinkedExact: number; hasFlag: boolean }>();
+    const m = new Map<
+      string,
+      {
+        unlinkedExact: number;
+        hasFlag: boolean;
+        faskesLabel: string;
+        faskesKeys: Set<string>;
+        isPuskesmas: boolean;
+        isMultiFaskes: boolean;
+      }
+    >();
     for (const r of reports) {
       const check = findUnlinkedNewCasesForEbs(r, cases);
+      const scope = getEbsReportFaskesScope(r, cases);
       m.set(r.id, {
         unlinkedExact: check.exactDateCases.length,
         hasFlag: hasPendingSkdrUpdateFlag(r),
+        faskesLabel: scope.label,
+        faskesKeys: scope.keys,
+        isPuskesmas: scope.isPuskesmas,
+        isMultiFaskes: scope.isMultiFaskes,
       });
     }
     return m;
+  }, [reports, cases]);
+
+  const reportFaskesOptions = useMemo(() => {
+    const map = new Map<string, { key: string; label: string; count: number }>();
+    for (const r of reports) {
+      const scope = getEbsReportFaskesScope(r, cases);
+      for (const name of scope.names) {
+        const key = normalizeFaskesKey(name);
+        if (!key) continue;
+        const prev = map.get(key) || { key, label: name, count: 0 };
+        prev.count += 1;
+        map.set(key, prev);
+      }
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => b.count - a.count || a.label.localeCompare(b.label),
+    );
   }, [reports, cases]);
 
   const needUpdateCount = useMemo(() => {
@@ -176,6 +213,14 @@ export function EbsView({
     );
   }, [draft, cases]);
 
+  const draftFaskesScope = useMemo(() => {
+    if (!draft) return null;
+    return getEbsReportFaskesScope(
+      { linkedCaseIds: draft.linkedCaseIds, payload: draft.payload },
+      cases,
+    );
+  }, [draft, cases]);
+
   const draftNeedsUpdateFlag = useMemo(() => {
     if (!draft) return false;
     return hasPendingSkdrUpdateFlag({
@@ -188,14 +233,17 @@ export function EbsView({
   const filteredReports = useMemo(() => {
     const q = archiveSearch.trim().toLowerCase();
     const list = reports.filter((r) => {
+      const info = reportCheckMap.get(r.id);
       if (filterStatus === 'perlu_update') {
-        const info = reportCheckMap.get(r.id);
         if (!info || (info.unlinkedExact === 0 && !info.hasFlag)) return false;
       } else if (filterStatus !== 'semua' && r.skdrStatus !== filterStatus) {
         return false;
       }
+      if (filterFaskes !== 'semua') {
+        if (!info || !info.faskesKeys.has(filterFaskes)) return false;
+      }
       if (q) {
-        const hay = `${r.penyakitRumor} ${r.tanggalLaporan} ${r.nomorEbsResmi || ''} w${r.minggu}`.toLowerCase();
+        const hay = `${r.penyakitRumor} ${r.tanggalLaporan} ${r.nomorEbsResmi || ''} w${r.minggu} ${info?.faskesLabel || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -205,7 +253,7 @@ export function EbsView({
         dmySortKey(b.tanggalLaporan) - dmySortKey(a.tanggalLaporan) ||
         b.minggu - a.minggu,
     );
-  }, [reports, filterStatus, archiveSearch, reportCheckMap]);
+  }, [reports, filterStatus, filterFaskes, archiveSearch, reportCheckMap]);
 
   function updatePayload<K extends keyof EbsFormPayload>(key: K, value: EbsFormPayload[K]) {
     if (!draft) return;
@@ -282,7 +330,13 @@ export function EbsView({
     return { ...draft.payload, bnbaSnapshot: bnbaList };
   }, [draft, bnbaList]);
 
-  const staleKronologiCount = draft ? detectStaleEbsKronologiCount(draft.payload) : null;
+  const effectivePayload = draft ? payloadWithEnrichedBnba || draft.payload : null;
+  const staleKronologiCount = effectivePayload
+    ? detectStaleEbsKronologiCount(effectivePayload)
+    : null;
+  const missingFaskesInKronologi = effectivePayload
+    ? detectMissingFaskesInKronologi(effectivePayload)
+    : false;
   const bnbaTsvText = useMemo(
     () => (bnbaList.length > 0 ? formatBnbaAsTsv(bnbaList) : ''),
     [bnbaList],
@@ -321,11 +375,13 @@ export function EbsView({
   }
 
   async function handleAiEbsNarrative(officerNote: string) {
-    if (!draft) return;
-    const syncedPayload = staleKronologiCount !== null
-      ? rebuildEbsSummaryFromBnba(draft.payload)
-      : draft.payload;
+    if (!draft || !effectivePayload) return;
+    const syncedPayload =
+      staleKronologiCount !== null || missingFaskesInKronologi
+        ? rebuildEbsSummaryFromBnba(effectivePayload)
+        : effectivePayload;
     const desaUnik = collectUniqueDesaFromBnba(syncedPayload.bnbaSnapshot || []);
+    const sumberFaskes = formatFaskesBreakdown(syncedPayload.bnbaSnapshot || []);
     const syncedPria = sumBuckets(syncedPayload.pria);
     const syncedWanita = sumBuckets(syncedPayload.wanita);
     const effectiveTotal = Math.max(
@@ -358,6 +414,7 @@ export function EbsView({
         tanggalMulaiBergejala: syncedPayload.tanggalMulaiBergejala,
         tanggalDatangFaskes: syncedPayload.tanggalDatangFaskes,
         ringkasanUmurJk: `Laki-laki: ${syncedPria}, Perempuan: ${syncedWanita}`,
+        sumberFaskes,
         desaTersebar: desaUnik.join(', '),
         gejalaSaatIni: syncedPayload.gejala,
         kronologiSaatIni: syncedPayload.informasiKronologi,
@@ -382,14 +439,14 @@ export function EbsView({
   }
 
   function handleRefreshEbsSummary() {
-    if (!draft) return;
-    const refreshed = rebuildEbsSummaryFromBnba(draft.payload);
+    if (!draft || !effectivePayload) return;
+    const refreshed = rebuildEbsSummaryFromBnba(effectivePayload);
     onUpdateDraft({
       ...draft,
       payload: refreshed,
     });
     onNotify?.(
-      `Ringkasan gejala & kronologi diperbarui ke ${refreshed.jumlahKasus} kasus terbaru. Jangan lupa klik Simpan.`,
+      `Ringkasan gejala, kronologi & sumber faskes diperbarui ke ${refreshed.jumlahKasus} kasus terbaru. Jangan lupa klik Simpan.`,
       'ok',
     );
   }
@@ -467,6 +524,22 @@ export function EbsView({
                   </button>
                 ))}
               </div>
+
+              {reportFaskesOptions.length > 1 && (
+                <select
+                  value={filterFaskes}
+                  onChange={(e) => setFilterFaskes(e.target.value)}
+                  aria-label="Filter arsip EBS per faskes"
+                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+                >
+                  <option value="semua">Semua Faskes ({reports.length})</option>
+                  {reportFaskesOptions.map((opt) => (
+                    <option key={opt.key} value={opt.key}>
+                      {opt.label} ({opt.count})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
 
@@ -493,6 +566,7 @@ export function EbsView({
               <ul className="divide-y divide-slate-200 max-h-[240px] lg:max-h-[calc(100vh-290px)] overflow-y-auto">
                 {filteredReports.map((r) => {
                   const isSelected = draft?.id === r.id;
+                  const info = reportCheckMap.get(r.id);
                   return (
                     <li key={r.id}>
                       <button
@@ -526,10 +600,23 @@ export function EbsView({
                           {r.tanggalLaporan} · W{r.minggu}
                           {r.nomorEbsResmi ? ` · ${r.nomorEbsResmi}` : ''}
                         </div>
+                        {info?.faskesLabel && (
+                          <div className="mt-1">
+                            <span
+                              className={`inline-block px-1.5 py-0.5 text-[10px] font-medium rounded border leading-tight ${
+                                info.isPuskesmas
+                                  ? 'bg-[#eef5f7] text-[#0f4c5c] border-[#cbdce1]'
+                                  : 'bg-[#fffbeb] text-[#92400e] border-[#fde68a]'
+                              }`}
+                            >
+                              {info.faskesLabel}
+                            </span>
+                          </div>
+                        )}
                         <div className="mt-1 flex items-center justify-between gap-2">
                           <StatusBadge
                             status={r.skdrStatus}
-                            needsUpdate={Boolean(reportCheckMap.get(r.id)?.hasFlag)}
+                            needsUpdate={Boolean(info?.hasFlag)}
                           />
                           {r.skdrStatus === 'belum_diinput' && (
                             <span
@@ -759,9 +846,15 @@ export function EbsView({
                           {draft.payload.tanggalLaporan}
                         </div>
                         <p className="text-[#92400e]/90">
-                          Kasus berikut berada pada <strong>tanggal yang sama</strong> tetapi belum
-                          masuk formulir EBS ini (kasus tanggal lain tidak ikut digabung agar tetap
-                          sesuai pelaporan harian). Total akan berubah dari{' '}
+                          Kasus berikut berada pada <strong>tanggal yang sama</strong>
+                          {draftFaskesScope?.label ? (
+                            <>
+                              {' '}
+                              untuk faskes <strong>{draftFaskesScope.label}</strong>
+                            </>
+                          ) : null}{' '}
+                          tetapi belum masuk formulir EBS ini (kasus dari tanggal atau faskes lain
+                          tidak ikut digabung). Total akan berubah dari{' '}
                           <strong>{draft.payload.jumlahKasus}</strong> menjadi{' '}
                           <strong>
                             {draft.payload.jumlahKasus + draftUnlinked.exactDateCases.length}
@@ -805,6 +898,7 @@ export function EbsView({
                         <strong>{c.inisial}</strong> · {formatAgeLabel(c)}/{c.jenisKelamin || '-'}{' '}
                         · {c.tglPeriksa}
                         {c.kelurahan ? ` · ${titleCasePlace(c.kelurahan)}` : ''}
+                        {c.namaFaskes ? ` · ${c.namaFaskes}` : ''}
                       </span>
                     ))}
                     {draftUnlinked.exactDateCases.length > 10 && (
@@ -1322,15 +1416,33 @@ export function EbsView({
                         placeholder="Masukan opsional (mis: 1 kasus suspek campak warga luar Kecamatan Cimaragas, pasien rawat jalan dan sudah diberi edukasi)"
                         onGenerate={handleAiEbsNarrative}
                       />
-                      {staleKronologiCount !== null && (
+                      {(staleKronologiCount !== null || missingFaskesInKronologi) && (
                         <div className="px-3.5 py-2.5 bg-[#fffbeb] border border-[#fde68a] rounded-md flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-start gap-2 text-xs text-[#92400e] min-w-0">
                             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                             <span>
-                              Teks kronologi masih menyebut{' '}
-                              <strong>{staleKronologiCount} kasus</strong>, sedangkan data terbaru
-                              sudah <strong>{Math.max(draft.payload.jumlahKasus, totalGrid, bnbaList.length)} kasus</strong>{' '}
-                              (L: {totalPria}, P: {totalWanita}).
+                              {staleKronologiCount !== null && missingFaskesInKronologi ? (
+                                <>
+                                  Teks kronologi masih menyebut{' '}
+                                  <strong>{staleKronologiCount} kasus</strong> dan belum mencantumkan{' '}
+                                  <strong>sumber faskes</strong> (data terbaru:{' '}
+                                  <strong>{Math.max(draft.payload.jumlahKasus, totalGrid, bnbaList.length)} kasus</strong>
+                                  , L: {totalPria}, P: {totalWanita}).
+                                </>
+                              ) : staleKronologiCount !== null ? (
+                                <>
+                                  Teks kronologi masih menyebut{' '}
+                                  <strong>{staleKronologiCount} kasus</strong>, sedangkan data terbaru
+                                  sudah <strong>{Math.max(draft.payload.jumlahKasus, totalGrid, bnbaList.length)} kasus</strong>{' '}
+                                  (L: {totalPria}, P: {totalWanita}).
+                                </>
+                              ) : (
+                                <>
+                                  Teks kronologi belum mencantumkan <strong>sumber faskes</strong>{' '}
+                                  ({formatFaskesBreakdown(bnbaList)}). Klik tombol di kanan agar asal
+                                  rekap terlihat jelas.
+                                </>
+                              )}
                             </span>
                           </div>
                           <button
@@ -1339,7 +1451,9 @@ export function EbsView({
                             className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-white bg-[#b45309] rounded-md hover:bg-[#92400e] transition-colors whitespace-nowrap shrink-0"
                           >
                             <RefreshCw className="w-3.5 h-3.5" />
-                            <span>Perbarui Ringkasan ({Math.max(draft.payload.jumlahKasus, totalGrid, bnbaList.length)} kasus)</span>
+                            <span>
+                              Perbarui Ringkasan ({Math.max(draft.payload.jumlahKasus, totalGrid, bnbaList.length)} kasus)
+                            </span>
                           </button>
                         </div>
                       )}

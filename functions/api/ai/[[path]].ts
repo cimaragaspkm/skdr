@@ -388,6 +388,7 @@ export async function onRequest(context: PagesFunctionContext): Promise<Response
               'tanggalMulaiBergejala',
               'tanggalDatangFaskes',
               'ringkasanUmurJk',
+              'sumberFaskes',
               'desaTersebar',
               'gejalaSaatIni',
               'kronologiSaatIni',

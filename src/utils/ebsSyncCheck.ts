@@ -14,7 +14,12 @@ import {
   subtractDaysDmy,
   titleCasePlace,
 } from './fileParser';
-import { bucketForCase, buildBnbaSnapshot, sumBuckets } from './surveillanceCopy';
+import {
+  bucketForCase,
+  buildBnbaSnapshot,
+  formatFaskesBreakdown,
+  sumBuckets,
+} from './surveillanceCopy';
 
 export const UPDATE_SKDR_TAG = '[PERLU UPDATE SKDR]';
 
@@ -52,9 +57,94 @@ export function hasPendingSkdrUpdateFlag(
   return Boolean((report.nomorEbsResmi || '').trim());
 }
 
+export function normalizeFaskesKey(raw?: string): string {
+  return (raw || '')
+    .toLowerCase()
+    .replace(/^uptd\s+/i, '')
+    .replace(/\bpuskesmas\b/gi, 'pkm')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+export interface EbsFaskesScope {
+  /** Daftar kunci faskes ternormalisasi yang tercakup pada formulir EBS ini. */
+  keys: Set<string>;
+  /** Label tampilan ringkas (mis. "PKM. CIMARAGAS", "Klinik Assyifa", atau "Gabungan (2 faskes)"). */
+  label: string;
+  /** True bila 1 formulir EBS berisi lebih dari 1 faskes (mis. arsip lama). */
+  isMultiFaskes: boolean;
+  /** True bila label mewakili faskes puskesmas tunggal. */
+  isPuskesmas: boolean;
+  /** Daftar nama faskes unik yang terbaca. */
+  names: string[];
+}
+
+export function getEbsReportFaskesScope(
+  report: Pick<EbsReportDoc, 'linkedCaseIds' | 'payload'>,
+  allCases?: SkdrCaseRecord[],
+): EbsFaskesScope {
+  const byDocId = new Map<string, string>();
+  const bySkdrId = new Map<string, string>();
+  const byNameDate = new Map<string, string>();
+  if (allCases && allCases.length > 0) {
+    for (const c of allCases) {
+      const f = (c.namaFaskes || '').trim();
+      if (!f) continue;
+      byDocId.set(c.id, f);
+      if (c.idSkdr) bySkdrId.set(c.idSkdr, f);
+      if (c.namaPasien && c.tglPeriksa) {
+        byNameDate.set(`${c.namaPasien.trim().toLowerCase()}|${c.tglPeriksa}`, f);
+      }
+    }
+  }
+
+  const keyToDisplay = new Map<string, string>();
+  const register = (raw?: string) => {
+    const clean = (raw || '').trim();
+    if (!clean) return;
+    const key = normalizeFaskesKey(clean);
+    if (!key) return;
+    if (!keyToDisplay.has(key)) keyToDisplay.set(key, clean);
+  };
+
+  for (const item of report.payload?.bnbaSnapshot || []) {
+    const live =
+      (item.idSkdr ? bySkdrId.get(item.idSkdr) : undefined) ||
+      (item.namaPasien && item.tglPeriksa
+        ? byNameDate.get(`${item.namaPasien.trim().toLowerCase()}|${item.tglPeriksa}`)
+        : undefined);
+    register(live || item.namaFaskes);
+  }
+
+  if (keyToDisplay.size === 0 && report.linkedCaseIds && report.linkedCaseIds.length > 0) {
+    for (const cid of report.linkedCaseIds) {
+      register(byDocId.get(cid));
+    }
+  }
+
+  if (keyToDisplay.size === 0 && report.payload?.unitPelapor) {
+    register(report.payload.unitPelapor);
+  }
+
+  const names = Array.from(keyToDisplay.values());
+  const keys = new Set(keyToDisplay.keys());
+  const isMultiFaskes = names.length > 1;
+  const label =
+    names.length === 0
+      ? ''
+      : names.length === 1
+        ? names[0]
+        : `Gabungan (${names.length} faskes)`;
+  const isPuskesmas =
+    names.length === 1 && /^pkm|puskesmas/i.test(names[0]);
+
+  return { keys, label, isMultiFaskes, isPuskesmas, names };
+}
+
 /**
  * Mencari kasus SKDR tersimpan yang BELUM masuk ke dalam formulir EBS tertentu,
- * tetapi cocok berdasarkan penyakit serta tanggal laporan atau minggu epidemiologi yang sama.
+ * cocok berdasarkan penyakit, tanggal laporan (atau minggu epidemiologi),
+ * DAN faskes yang sama agar data klinik / faskes lain tidak tercampur ke EBS yang sudah disetor.
  */
 export function findUnlinkedNewCasesForEbs(
   report: Pick<
@@ -67,6 +157,7 @@ export function findUnlinkedNewCasesForEbs(
   const linkedSkdrIdSet = new Set(
     (report.payload?.bnbaSnapshot || []).map((b) => b.idSkdr).filter(Boolean),
   );
+  const faskesScope = getEbsReportFaskesScope(report, allCases);
   const reportDates = new Set<string>();
   if (report.tanggalLaporan) reportDates.add(report.tanggalLaporan);
   for (const b of report.payload?.bnbaSnapshot || []) {
@@ -90,6 +181,12 @@ export function findUnlinkedNewCasesForEbs(
     const rawLower = (c.kasus || '').trim().toLowerCase();
     if (!targetDiseases.has(mapped) && !targetDiseases.has(rawLower)) continue;
 
+    // Pisahkan per faskes: bila kasus punya label faskes yang berbeda dari cakupan EBS ini, lewati
+    const caseFaskesKey = normalizeFaskesKey(c.namaFaskes);
+    if (faskesScope.keys.size > 0 && caseFaskesKey && !faskesScope.keys.has(caseFaskesKey)) {
+      continue;
+    }
+
     if (reportDates.has(c.tglPeriksa)) {
       exactDateCases.push(c);
     } else if (c.tahun === report.tahun && c.minggu === report.minggu) {
@@ -99,7 +196,7 @@ export function findUnlinkedNewCasesForEbs(
 
   const sorter = (a: SkdrCaseRecord, b: SkdrCaseRecord) =>
     dmySortKey(a.tglPeriksa) - dmySortKey(b.tglPeriksa) ||
-    a.namaPasien.localeCompare(b.namaPasien);
+    (a.namaPasien || '').localeCompare(b.namaPasien || '');
 
   exactDateCases.sort(sorter);
   sameWeekOtherCases.sort(sorter);
@@ -116,6 +213,8 @@ export interface EbsAttentionItem {
   unlinkedExactCount: number;
   unlinkedTotalCount: number;
   hasUpdateFlag: boolean;
+  faskesLabel: string;
+  isPuskesmas: boolean;
 }
 
 export function getEbsReportsNeedingAttention(
@@ -127,11 +226,14 @@ export function getEbsReportsNeedingAttention(
     const check = findUnlinkedNewCasesForEbs(report, allCases);
     const hasFlag = hasPendingSkdrUpdateFlag(report);
     if (check.exactDateCases.length > 0 || hasFlag) {
+      const scope = getEbsReportFaskesScope(report, allCases);
       items.push({
         report,
         unlinkedExactCount: check.exactDateCases.length,
         unlinkedTotalCount: check.exactDateCases.length,
         hasUpdateFlag: hasFlag,
+        faskesLabel: scope.label,
+        isPuskesmas: scope.isPuskesmas,
       });
     }
   }
@@ -199,10 +301,10 @@ function mergeUniqueSymptoms(existingText: string, bnba: BnbaCaseItem[], maxItem
 }
 
 const MULTI_KRONO_RE =
-  /^(Pada\s+\S+\s+[^\n.]+?\s+merekap\s+)(\d+)(\s+kasus\s+[^\n.(]+?)\s*\(laki-laki\s+(\d+),\s*perempuan\s+(\d+)\)(?:\s+yang\s+tersebar\s+di\s+Desa\s+[^\n.]+)?\./i;
+  /^(Pada\s+\S+\s+[^\n]+?\s+merekap\s+)(\d+)(\s+kasus\s+[^\n(]+?)\s*\(laki-laki\s+(\d+),\s*perempuan\s+(\d+)\)(?:\s+dari\s+(?:[^\n]+?\(\d+\s*kasus\)(?:\s*,?\s*(?:dan\s+)?[^\n]+?\(\d+\s*kasus\))*|[^\n.]+?))?(?:\s+yang\s+tersebar\s+di\s+Desa\s+[^\n.]+)?\./i;
 
 const SINGLE_KRONO_RE =
-  /^Pada\s+(\S+)\s+([^\n.]+?)\s+menemukan\s+1\s+kasus\s+baru\s+([^\n(]+?)(?:\s*\([^)]+\))?\s+pada\s+[^\n.]+\./i;
+  /^Pada\s+(\S+)\s+([^\n.]+?)\s+menemukan\s+1\s+kasus\s+baru\s+([^\n(]+?)((?:\s*\([^)]+\))*)\s+pada\s+([^\n.]+\.)/i;
 
 /**
  * Mendeteksi bila teks pembuka "10. Informasi dan Kronologi Kejadian" masih menyebut
@@ -236,11 +338,47 @@ export function detectStaleEbsKronologiCount(payload: EbsFormPayload): number | 
   return null;
 }
 
+/**
+ * Mendeteksi bila data BNBA sudah memiliki info faskes (misalnya Klinik Assyifa),
+ * namun teks "10. Informasi dan Kronologi Kejadian" belum menyebut sumber faskes tersebut.
+ */
+export function detectMissingFaskesInKronologi(payload: EbsFormPayload): boolean {
+  const bnba = payload.bnbaSnapshot || [];
+  if (bnba.length === 0) return false;
+  const text = (payload.informasiKronologi || '').trim();
+  if (!text) return false;
+  const faskesSet = new Set(bnba.map((b) => (b.namaFaskes || '').trim()).filter(Boolean));
+  if (faskesSet.size === 0) return false;
+
+  const multiMatch = text.match(MULTI_KRONO_RE);
+  if (multiMatch) {
+    const openingSentence = multiMatch[0].toLowerCase();
+    for (const name of faskesSet) {
+      if (!openingSentence.includes(name.toLowerCase())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  const singleMatch = text.match(SINGLE_KRONO_RE);
+  if (singleMatch) {
+    const openingSentence = singleMatch[0].toLowerCase();
+    for (const name of faskesSet) {
+      if (!openingSentence.includes(name.toLowerCase())) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function buildCompactBnbaSummaryList(bnba: BnbaCaseItem[]): string {
   const lines = bnba.slice(0, 15).map((b, idx) => {
     const jk = b.jenisKelamin || '-';
     const desa = b.kelurahan ? `, Desa ${titleCasePlace(b.kelurahan)}` : '';
-    return `${idx + 1}. ${b.inisial}, ${b.umur}, ${jk}${desa} (${b.tglPeriksa})`;
+    const faskes = b.namaFaskes?.trim() ? ` [${b.namaFaskes.trim()}]` : '';
+    return `${idx + 1}. ${b.inisial}, ${b.umur}, ${jk}${desa} (${b.tglPeriksa})${faskes}`;
   });
   if (bnba.length > 15) {
     lines.push(`...dan ${bnba.length - 15} kasus lainnya (lihat tab BNBA).`);
@@ -250,7 +388,7 @@ function buildCompactBnbaSummaryList(bnba: BnbaCaseItem[]): string {
 
 /**
  * Memperbarui ringkasan Gejala, Tanggal Mulai/Datang, dan paragraf pembuka Kronologi
- * agar selalu sinkron dengan total kasus, L/P, dan sebaran desa terbaru.
+ * agar selalu sinkron dengan total kasus, L/P, sumber faskes, dan sebaran desa terbaru.
  * Kalimat khusus tambahan dari petugas tetap dipertahankan.
  */
 export function rebuildEbsSummaryFromBnba(payload: EbsFormPayload): EbsFormPayload {
@@ -263,6 +401,8 @@ export function rebuildEbsSummaryFromBnba(payload: EbsFormPayload): EbsFormPaylo
     totalPria + totalWanita > 0 ? totalWanita : bnba.filter((b) => b.jenisKelamin === 'P').length;
   const totalKasus = Math.max(Number(payload.jumlahKasus) || 0, totalPria + totalWanita, bnba.length);
 
+  const faskesSummary = formatFaskesBreakdown(bnba);
+  const faskesPhrase = faskesSummary ? ` dari ${faskesSummary}` : '';
   const desaList = collectUniqueDesaFromBnba(bnba);
   const desaPhrase = desaList.length > 0 ? ` yang tersebar di Desa ${desaList.join(', ')}` : '';
 
@@ -293,7 +433,7 @@ export function rebuildEbsSummaryFromBnba(payload: EbsFormPayload): EbsFormPaylo
     rawKrono = rawKrono.replace(
       MULTI_KRONO_RE,
       (_m, prefix: string, _oldN: string, middle: string) =>
-        `${prefix}${totalKasus}${middle} (laki-laki ${lakiCount}, perempuan ${prCount})${desaPhrase}.`,
+        `${prefix}${totalKasus}${middle} (laki-laki ${lakiCount}, perempuan ${prCount})${faskesPhrase}${desaPhrase}.`,
     );
   } else if (SINGLE_KRONO_RE.test(rawKrono) && totalKasus > 1) {
     const restParagraphs = rawKrono
@@ -301,10 +441,21 @@ export function rebuildEbsSummaryFromBnba(payload: EbsFormPayload): EbsFormPaylo
       .slice(1)
       .join('\n\n')
       .trim();
-    const opening = `Pada ${payload.tanggalLaporan} ${unitLabel} merekap ${totalKasus} kasus ${penyakitLower} (laki-laki ${lakiCount}, perempuan ${prCount})${desaPhrase}. Tanggal mulai bergejala antara ${earliestOnset} s.d. ${latestVisit}. Tidak ada kematian dan belum ada pengambilan spesimen. Belum dinyatakan KLB; pemantauan harian tetap berjalan.`;
+    const opening = `Pada ${payload.tanggalLaporan} ${unitLabel} merekap ${totalKasus} kasus ${penyakitLower} (laki-laki ${lakiCount}, perempuan ${prCount})${faskesPhrase}${desaPhrase}. Tanggal mulai bergejala antara ${earliestOnset} s.d. ${latestVisit}. Tidak ada kematian dan belum ada pengambilan spesimen. Belum dinyatakan KLB; pemantauan harian tetap berjalan.`;
     rawKrono = restParagraphs ? `${opening}\n\n${restParagraphs}` : opening;
+  } else if (SINGLE_KRONO_RE.test(rawKrono) && totalKasus === 1 && bnba.length === 1) {
+    const singleFaskes = (bnba[0].namaFaskes || '').trim();
+    if (singleFaskes) {
+      rawKrono = rawKrono.replace(
+        SINGLE_KRONO_RE,
+        (match, tgl: string, unit: string, penyakit: string, parens: string, rest: string) => {
+          if (match.toLowerCase().includes(singleFaskes.toLowerCase())) return match;
+          return `Pada ${tgl} ${unit} menemukan 1 kasus baru ${penyakit.trim()}${parens} (faskes: ${singleFaskes}) pada ${rest}`;
+        },
+      );
+    }
   } else if (!rawKrono) {
-    rawKrono = `Pada ${payload.tanggalLaporan} ${unitLabel} merekap ${totalKasus} kasus ${penyakitLower} (laki-laki ${lakiCount}, perempuan ${prCount})${desaPhrase}. Tanggal mulai bergejala antara ${earliestOnset} s.d. ${latestVisit}.`;
+    rawKrono = `Pada ${payload.tanggalLaporan} ${unitLabel} merekap ${totalKasus} kasus ${penyakitLower} (laki-laki ${lakiCount}, perempuan ${prCount})${faskesPhrase}${desaPhrase}. Tanggal mulai bergejala antara ${earliestOnset} s.d. ${latestVisit}.`;
   }
 
   // Sinkronkan rentang tanggal mulai bergejala jika memakai kalimat standar

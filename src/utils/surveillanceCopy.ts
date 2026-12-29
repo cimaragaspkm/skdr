@@ -148,6 +148,23 @@ function buildClinicalSymptoms(c: SkdrCaseRecord): string {
   return parts.join('. ').replace(/\.\./g, '.').trim();
 }
 
+export function formatFaskesBreakdown(
+  items: Array<{ namaFaskes?: string }>,
+): string {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const label = (item.namaFaskes || '').trim();
+    if (!label) continue;
+    counts.set(label, (counts.get(label) || 0) + 1);
+  }
+  const entries = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  if (entries.length === 0) return '';
+  const parts = entries.map(([name, n]) => `${name} (${n} kasus)`);
+  if (parts.length === 1) return parts[0];
+  if (parts.length === 2) return `${parts[0]} dan ${parts[1]}`;
+  return `${parts.slice(0, -1).join(', ')}, dan ${parts[parts.length - 1]}`;
+}
+
 export function generateEbsPayloadFromCases(
   cases: SkdrCaseRecord[],
   profile: UnitProfile,
@@ -213,8 +230,11 @@ export function generateEbsPayloadFromCases(
         ? `Pada tanggal yang sama tercatat total ${sameDaySameDiseaseCount} kunjungan ${primaryDiseaseRaw.toLowerCase()} dalam laporan harian.`
         : `Tidak tercatat kasus ${primaryDiseaseRaw.toLowerCase()} lain pada lingkungan yang sama dalam laporan harian tanggal tersebut; belum memenuhi kriteria KLB.`;
 
+    const faskesName = (c.namaFaskes || '').trim();
+    const faskesPhrase = faskesName ? ` (faskes: ${faskesName})` : '';
+
     informasiKronologi = [
-      `Pada ${tanggalLaporan} ${profile.unitPelapor.replace(/^PKM\.?\s*/i, 'UPTD Puskesmas ')} menemukan 1 kasus baru ${primaryDiseaseRaw.toLowerCase()}${icdNote} pada ${sexWord} ${umurText}, ${alamatLengkap}.`,
+      `Pada ${tanggalLaporan} ${profile.unitPelapor.replace(/^PKM\.?\s*/i, 'UPTD Puskesmas ')} menemukan 1 kasus baru ${primaryDiseaseRaw.toLowerCase()}${icdNote}${faskesPhrase} pada ${sexWord} ${umurText}, ${alamatLengkap}.`,
       `Keluhan ${keluhan.replace(/\.+$/, '')}${lamaSuffix}${triageNote}.`,
       `Tidak ada pengambilan spesimen.`,
       obat ? `${layanan} dan diberi ${obat}.` : `${layanan}.`,
@@ -246,6 +266,8 @@ export function generateEbsPayloadFromCases(
         ? `${gejalaList.join('; ')}.`
         : `Keluhan klinis utama sesuai kasus ${primaryDiseaseRaw}.`;
 
+    const faskesSummary = formatFaskesBreakdown(sorted);
+    const faskesPhrase = faskesSummary ? ` dari ${faskesSummary}` : '';
     const desaPhrase =
       desaSet.length > 0 ? ` yang tersebar di Desa ${desaSet.join(', ')}` : '';
     const riPhrase =
@@ -256,12 +278,13 @@ export function generateEbsPayloadFromCases(
       .map((c, idx) => {
         const jk = c.jenisKelamin || '-';
         const desa = c.kelurahan ? `, Desa ${titleCasePlace(c.kelurahan)}` : '';
-        return `${idx + 1}. ${c.inisial}, ${formatAgeLabel(c)}, ${jk}${desa} (${c.tglPeriksa})`;
+        const faskes = c.namaFaskes?.trim() ? ` [${c.namaFaskes.trim()}]` : '';
+        return `${idx + 1}. ${c.inisial}, ${formatAgeLabel(c)}, ${jk}${desa} (${c.tglPeriksa})${faskes}`;
       })
       .join('\n');
 
     informasiKronologi = [
-      `Pada ${tanggalLaporan} ${profile.unitPelapor.replace(/^PKM\.?\s*/i, 'UPTD Puskesmas ')} merekap ${sorted.length} kasus ${primaryDiseaseRaw.toLowerCase()} (laki-laki ${lakiCount}, perempuan ${prCount})${desaPhrase}. Tanggal mulai bergejala antara ${onsetMin} s.d. ${onsetMax}.${riPhrase} Tidak ada kematian dan belum ada pengambilan spesimen. Belum dinyatakan KLB; pemantauan harian tetap berjalan.`,
+      `Pada ${tanggalLaporan} ${profile.unitPelapor.replace(/^PKM\.?\s*/i, 'UPTD Puskesmas ')} merekap ${sorted.length} kasus ${primaryDiseaseRaw.toLowerCase()} (laki-laki ${lakiCount}, perempuan ${prCount})${faskesPhrase}${desaPhrase}. Tanggal mulai bergejala antara ${onsetMin} s.d. ${onsetMax}.${riPhrase} Tidak ada kematian dan belum ada pengambilan spesimen. Belum dinyatakan KLB; pemantauan harian tetap berjalan.`,
       sorted.length > 1 ? `Daftar ringkas kasus:\n${shortList}` : '',
     ]
       .filter(Boolean)
@@ -299,7 +322,7 @@ export function generateEbsPayloadFromCases(
     tanggalMeninggal: '',
     tanggalDatangFaskes: sorted[sorted.length - 1]?.tglPeriksa || tanggalLaporan,
     informasiKronologi,
-    dataPendukung: `Laporan Harian - Pelayanan Pasien ${profile.unitPelapor.replace(/^PKM\.?\s*/i, 'UPTD Puskesmas ')} tanggal ${tanggalLaporan} (data eRM) & rekapan SKDR`,
+    dataPendukung: `Laporan Harian eRM/Klinik (${Array.from(new Set(sorted.map((c) => (c.namaFaskes || '').trim()).filter(Boolean))).join(', ') || profile.unitPelapor.replace(/^PKM\.?\s*/i, 'UPTD Puskesmas ')}) tanggal ${tanggalLaporan} & rekapan SKDR`,
 
     pengambilanSpesimen: 'Tidak',
     jumlahOrangDiperiksa: '',

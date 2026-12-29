@@ -35,7 +35,7 @@ import {
   summarizeErmVisitsByWeek,
   type ErmWeekVisitSummary,
 } from '../utils/w2Report';
-import { getEbsReportsNeedingAttention } from '../utils/ebsSyncCheck';
+import { getEbsReportsNeedingAttention, normalizeFaskesKey } from '../utils/ebsSyncCheck';
 import { CopyButton } from './CopyButton';
 
 interface UploadCasesViewProps {
@@ -110,14 +110,16 @@ export function UploadCasesView({
   const [filterWeek, setFilterWeek] = useState('semua');
   const [filterDisease, setFilterDisease] = useState('semua');
   const [filterMatch, setFilterMatch] = useState<'semua' | 'cocok' | 'belum'>('semua');
+  const [filterFaskes, setFilterFaskes] = useState('semua');
   const [savedStartDate, setSavedStartDate] = useState('');
   const [savedEndDate, setSavedEndDate] = useState('');
   const [confirmPruneSaved, setConfirmPruneSaved] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // Smart auto-selection for EBS Gabungan (pick date + disease -> auto-marks cases)
+  // Smart auto-selection for EBS per Faskes (pick date + disease + faskes -> auto-marks cases)
   const [smartDate, setSmartDate] = useState('');
   const [smartDisease, setSmartDisease] = useState('');
+  const [smartFaskes, setSmartFaskes] = useState('');
   const [skipAlreadyInput, setSkipAlreadyInput] = useState(true);
 
   const skdrDateBounds = useMemo(
@@ -390,6 +392,20 @@ export function UploadCasesView({
     return Array.from(new Set(cases.map((c) => c.kasus))).sort();
   }, [cases]);
 
+  const availableFaskes = useMemo(() => {
+    const map = new Map<string, { key: string; label: string; count: number }>();
+    for (const c of cases) {
+      const label = (c.namaFaskes || '').trim() || defaultFaskes || 'Belum tercatat';
+      const key = normalizeFaskesKey(label) || '__blank__';
+      const prev = map.get(key) || { key, label, count: 0 };
+      prev.count += 1;
+      map.set(key, prev);
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => b.count - a.count || a.label.localeCompare(b.label),
+    );
+  }, [cases, defaultFaskes]);
+
   const savedRangeActive = Boolean(savedStartDate || savedEndDate);
 
   const savedOutsideRangeIds = useMemo(() => {
@@ -408,14 +424,19 @@ export function UploadCasesView({
         if (filterDisease !== 'semua' && c.kasus !== filterDisease) return false;
         if (filterMatch === 'cocok' && !c.matchedErm) return false;
         if (filterMatch === 'belum' && c.matchedErm) return false;
+        if (filterFaskes !== 'semua') {
+          const label = (c.namaFaskes || '').trim() || defaultFaskes || 'Belum tercatat';
+          const key = normalizeFaskesKey(label) || '__blank__';
+          if (key !== filterFaskes) return false;
+        }
         if (q) {
-          const hay = `${c.namaPasien} ${c.kasus} ${c.icdX} ${c.kelurahan} ${c.tglPeriksa}`.toLowerCase();
+          const hay = `${c.namaPasien} ${c.kasus} ${c.icdX} ${c.kelurahan} ${c.tglPeriksa} ${c.namaFaskes || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       })
       .sort((a, b) => dmySortKey(b.tglPeriksa) - dmySortKey(a.tglPeriksa));
-  }, [cases, search, filterWeek, filterDisease, filterMatch, savedStartDate, savedEndDate]);
+  }, [cases, search, filterWeek, filterDisease, filterMatch, filterFaskes, defaultFaskes, savedStartDate, savedEndDate]);
 
   async function handleConfirmPruneSaved() {
     if (savedOutsideRangeIds.length === 0) return;
@@ -428,35 +449,59 @@ export function UploadCasesView({
     const map = new Map<string, number>();
     for (const c of cases) {
       if (!c.tglPeriksa) continue;
+      if (smartFaskes) {
+        const label = (c.namaFaskes || '').trim() || defaultFaskes || 'Belum tercatat';
+        const fKey = normalizeFaskesKey(label) || '__blank__';
+        if (fKey !== smartFaskes) continue;
+      }
       map.set(c.tglPeriksa, (map.get(c.tglPeriksa) || 0) + 1);
     }
     return Array.from(map.entries())
       .sort(([a], [b]) => dmySortKey(b) - dmySortKey(a))
       .map(([date, count]) => ({ date, count }));
-  }, [cases]);
+  }, [cases, smartFaskes, defaultFaskes]);
 
   const diseasesForSmartDate = useMemo(() => {
     const map = new Map<string, number>();
     for (const c of cases) {
       if (smartDate && c.tglPeriksa !== smartDate) continue;
+      if (smartFaskes) {
+        const label = (c.namaFaskes || '').trim() || defaultFaskes || 'Belum tercatat';
+        const fKey = normalizeFaskesKey(label) || '__blank__';
+        if (fKey !== smartFaskes) continue;
+      }
       if (skipAlreadyInput && c.ebsStatus === 'sudah_diinput') continue;
       map.set(c.kasus, (map.get(c.kasus) || 0) + 1);
     }
     return Array.from(map.entries())
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([disease, count]) => ({ disease, count }));
-  }, [cases, smartDate, skipAlreadyInput]);
+  }, [cases, smartDate, smartFaskes, defaultFaskes, skipAlreadyInput]);
 
   const quickGroups = useMemo(() => {
     const map = new Map<
       string,
-      { tglPeriksa: string; kasus: string; ids: string[]; matchedCount: number; alreadyInput: number }
+      {
+        tglPeriksa: string;
+        kasus: string;
+        faskesKey: string;
+        faskesLabel: string;
+        isPuskesmas: boolean;
+        ids: string[];
+        matchedCount: number;
+        alreadyInput: number;
+      }
     >();
     for (const c of cases) {
-      const key = `${c.tglPeriksa}|${c.kasus}`;
+      const faskesLabel = (c.namaFaskes || '').trim() || defaultFaskes || 'Belum tercatat';
+      const faskesKey = normalizeFaskesKey(faskesLabel) || '__blank__';
+      const key = `${c.tglPeriksa}|${c.kasus}|${faskesKey}`;
       const existing = map.get(key) || {
         tglPeriksa: c.tglPeriksa,
         kasus: c.kasus,
+        faskesKey,
+        faskesLabel,
+        isPuskesmas: /^pkm|puskesmas/i.test(faskesLabel),
         ids: [],
         matchedCount: 0,
         alreadyInput: 0,
@@ -475,17 +520,24 @@ export function UploadCasesView({
       .sort(
         (a, b) =>
           dmySortKey(b.tglPeriksa) - dmySortKey(a.tglPeriksa) ||
+          a.faskesLabel.localeCompare(b.faskesLabel) ||
           b.ids.length - a.ids.length,
       )
-      .slice(0, 12);
-  }, [cases, skipAlreadyInput]);
+      .slice(0, 16);
+  }, [cases, defaultFaskes, skipAlreadyInput]);
 
-  function applySmartSelection(nextDate: string, nextDisease: string, nextSkip = skipAlreadyInput) {
+  function applySmartSelection(
+    nextDate: string,
+    nextDisease: string,
+    nextSkip = skipAlreadyInput,
+    nextFaskes = smartFaskes,
+  ) {
     setSmartDate(nextDate);
     setSmartDisease(nextDisease);
+    setSmartFaskes(nextFaskes);
     setSkipAlreadyInput(nextSkip);
 
-    if (!nextDate && !nextDisease) {
+    if (!nextDate && !nextDisease && !nextFaskes) {
       setSelectedIds(new Set());
       return;
     }
@@ -493,6 +545,11 @@ export function UploadCasesView({
     const matched = cases.filter((c) => {
       if (nextDate && c.tglPeriksa !== nextDate) return false;
       if (nextDisease && c.kasus !== nextDisease) return false;
+      if (nextFaskes) {
+        const label = (c.namaFaskes || '').trim() || defaultFaskes || 'Belum tercatat';
+        const fKey = normalizeFaskesKey(label) || '__blank__';
+        if (fKey !== nextFaskes) return false;
+      }
       if (nextSkip && c.ebsStatus === 'sudah_diinput') return false;
       return true;
     });
@@ -502,6 +559,7 @@ export function UploadCasesView({
     setSavedStartDate(iso);
     setSavedEndDate(iso);
     setFilterDisease(nextDisease || 'semua');
+    setFilterFaskes(nextFaskes || 'semua');
     setFilterWeek('semua');
   }
 
@@ -964,6 +1022,7 @@ export function UploadCasesView({
                 >
                   <span>
                     {item.report.penyakitRumor} ({item.report.tanggalLaporan})
+                    {item.faskesLabel ? ` · ${item.faskesLabel}` : ''}
                     {item.report.nomorEbsResmi ? ` · ${item.report.nomorEbsResmi}` : ''}
                     {item.unlinkedTotalCount > 0 ? ` · +${item.unlinkedTotalCount} baru` : ' · Perlu update'}
                   </span>
@@ -1040,7 +1099,9 @@ export function UploadCasesView({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors whitespace-nowrap"
                 >
                   <FilePlus2 className="w-3.5 h-3.5" />
-                  <span>Buat EBS Gabungan ({selectedIds.size})</span>
+                  <span>
+                    Buat EBS ({selectedIds.size})
+                  </span>
                 </button>
               </>
             )}
@@ -1054,7 +1115,7 @@ export function UploadCasesView({
               <div className="flex flex-wrap items-end gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Pilih Cepat Tanggal (EBS Gabungan)
+                    Pilih Cepat Tanggal (EBS per Faskes)
                   </label>
                   <select
                     value={smartDate}
@@ -1068,7 +1129,7 @@ export function UploadCasesView({
                             c.kasus === smartDisease &&
                             (!skipAlreadyInput || c.ebsStatus !== 'sudah_diinput'),
                         );
-                      applySmartSelection(d, stillExists ? smartDisease : '', skipAlreadyInput);
+                      applySmartSelection(d, stillExists ? smartDisease : '', skipAlreadyInput, smartFaskes);
                     }}
                     className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
                   >
@@ -1082,11 +1143,28 @@ export function UploadCasesView({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Faskes
+                  </label>
+                  <select
+                    value={smartFaskes}
+                    onChange={(e) => applySmartSelection(smartDate, smartDisease, skipAlreadyInput, e.target.value)}
+                    className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+                  >
+                    <option value="">Semua faskes</option>
+                    {availableFaskes.map((f) => (
+                      <option key={f.key} value={f.key}>
+                        {f.label} ({f.count})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
                     Penyakit (otomatis menandai)
                   </label>
                   <select
                     value={smartDisease}
-                    onChange={(e) => applySmartSelection(smartDate, e.target.value, skipAlreadyInput)}
+                    onChange={(e) => applySmartSelection(smartDate, e.target.value, skipAlreadyInput, smartFaskes)}
                     className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
                   >
                     <option value="">Semua penyakit pada tanggal ini</option>
@@ -1104,8 +1182,8 @@ export function UploadCasesView({
                     onChange={(e) => {
                       const checked = e.target.checked;
                       setSkipAlreadyInput(checked);
-                      if (smartDate || smartDisease) {
-                        applySmartSelection(smartDate, smartDisease, checked);
+                      if (smartDate || smartDisease || smartFaskes) {
+                        applySmartSelection(smartDate, smartDisease, checked, smartFaskes);
                       }
                     }}
                     className="rounded border-slate-300 text-[#0f4c5c] focus:ring-[#0f4c5c]"
@@ -1113,16 +1191,18 @@ export function UploadCasesView({
                   <span>Lewati yg sudah diinput EBS</span>
                 </label>
               </div>
-              {(smartDate || smartDisease || selectedIds.size > 0) && (
+              {(smartDate || smartDisease || smartFaskes || selectedIds.size > 0) && (
                 <button
                   type="button"
                   onClick={() => {
                     setSmartDate('');
                     setSmartDisease('');
+                    setSmartFaskes('');
                     setSelectedIds(new Set());
                     setSavedStartDate('');
                     setSavedEndDate('');
                     setFilterDisease('semua');
+                    setFilterFaskes('semua');
                   }}
                   className="text-xs text-slate-600 hover:text-slate-900 hover:underline whitespace-nowrap pb-1.5"
                 >
@@ -1133,24 +1213,28 @@ export function UploadCasesView({
 
             {quickGroups.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-xs text-slate-500 mr-1">Klik cepat kelompok:</span>
+                <span className="text-xs text-slate-500 mr-1">Klik cepat per faskes:</span>
                 {quickGroups.map((g) => {
                   const isActive =
-                    smartDate === g.tglPeriksa && smartDisease === g.kasus;
+                    smartDate === g.tglPeriksa &&
+                    smartDisease === g.kasus &&
+                    smartFaskes === g.faskesKey;
                   return (
                     <button
-                      key={`${g.tglPeriksa}|${g.kasus}`}
+                      key={`${g.tglPeriksa}|${g.kasus}|${g.faskesKey}`}
                       type="button"
                       onClick={() =>
-                        applySmartSelection(g.tglPeriksa, g.kasus, skipAlreadyInput)
+                        applySmartSelection(g.tglPeriksa, g.kasus, skipAlreadyInput, g.faskesKey)
                       }
                       className={`px-2.5 py-1 text-xs rounded-md border transition-colors whitespace-nowrap tabular-nums ${
                         isActive
                           ? 'bg-[#0f4c5c] text-white border-[#0f4c5c]'
-                          : 'bg-white text-slate-700 border-slate-300 hover:border-[#0f4c5c] hover:text-[#0f4c5c]'
+                          : g.isPuskesmas
+                            ? 'bg-white text-slate-700 border-slate-300 hover:border-[#0f4c5c] hover:text-[#0f4c5c]'
+                            : 'bg-[#fffbeb] text-[#92400e] border-[#fde68a] hover:border-[#b45309]'
                       }`}
                     >
-                      {g.tglPeriksa} · {g.kasus} ({g.ids.length})
+                      {g.tglPeriksa} · {g.kasus} · {g.faskesLabel} ({g.ids.length})
                     </button>
                   );
                 })}
@@ -1161,14 +1245,14 @@ export function UploadCasesView({
 
         {/* Filter Bar */}
         <div className="p-4 bg-slate-50 border-b border-slate-200 space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama, penyakit, desa..."
+                placeholder="Cari nama, penyakit, faskes, desa..."
                 className="w-full pl-9 pr-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
               />
             </div>
@@ -1192,6 +1276,18 @@ export function UploadCasesView({
               <option value="semua">Semua Penyakit</option>
               {diseases.map((d) => (
                 <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
+            <select
+              value={filterFaskes}
+              onChange={(e) => setFilterFaskes(e.target.value)}
+              className="px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md"
+            >
+              <option value="semua">Semua Faskes</option>
+              {availableFaskes.map((f) => (
+                <option key={f.key} value={f.key}>
+                  {f.label} ({f.count})
+                </option>
               ))}
             </select>
             <select

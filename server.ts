@@ -326,6 +326,7 @@ async function startServer() {
             'tanggalMulaiBergejala',
             'tanggalDatangFaskes',
             'ringkasanUmurJk',
+            'sumberFaskes',
             'desaTersebar',
             'gejalaSaatIni',
             'kronologiSaatIni',

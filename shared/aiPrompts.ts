@@ -361,7 +361,7 @@ export const EBS_NARRATIVE_SCHEMA = {
     gejala: { type: 'string', description: 'Ringkasan gejala yang dialami pasien secara singkat dan jelas.' },
     informasiKronologi: {
       type: 'string',
-      description: 'Kronologi singkat kejadian (1 paragraf pendek/natural khas ketikan petugas Puskesmas).',
+      description: 'Kronologi singkat kejadian (1 paragraf pendek/natural khas ketikan petugas Puskesmas). Jika data memuat sumberFaskes, wajib sebutkan asal faskes dan jumlah kasusnya secara jelas.',
     },
     dataPendukung: {
       type: 'string',
