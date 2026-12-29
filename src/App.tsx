@@ -4,7 +4,7 @@
  */
 
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
-import { stripUpdateSkdrTag } from './utils/ebsSyncCheck';
+import { splitEbsDraftByFaskes, stripUpdateSkdrTag } from './utils/ebsSyncCheck';
 import {
   AlertTriangle,
   BarChart3,
@@ -563,6 +563,54 @@ function AppShell() {
     }
   }
 
+  async function handleSplitEbsByFaskes(draft: EbsDraftState) {
+    if (!user) return;
+    const parts = splitEbsDraftByFaskes(draft, cases, profile);
+    if (parts.length < 2) {
+      flash('Formulir EBS ini hanya memiliki 1 faskes, tidak perlu dipisahkan.', 'err');
+      return;
+    }
+    setSaving(true);
+    try {
+      // Simpan seluruh formulir hasil pemisahan terlebih dahulu sebelum menghapus arsip gabungan
+      const savedIds: string[] = [];
+      for (const part of parts) {
+        const newId = await saveEbsReport(user.uid, part.draft);
+        savedIds.push(newId);
+      }
+      for (const part of parts) {
+        const nextCaseStatus =
+          part.draft.skdrStatus === 'belum_diinput' ? 'dibuat' : 'sudah_diinput';
+        for (const caseId of part.draft.linkedCaseIds.slice(0, 50)) {
+          await updateCaseEbsStatus(
+            caseId,
+            nextCaseStatus,
+            part.draft.nomorEbsResmi || undefined,
+          );
+        }
+      }
+      if (draft.id) {
+        await deleteEbsReport(draft.id);
+      }
+      const [newReports, newCases] = await Promise.all([
+        loadEbsReports(user.uid),
+        loadSkdrCases(user.uid),
+      ]);
+      setEbsReports(newReports);
+      setCases(newCases);
+      const firstPart = parts[0];
+      setEbsDraft({ ...firstPart.draft, id: savedIds[0] });
+      const summary = parts
+        .map((p) => `${p.faskesLabel} (${p.draft.payload.jumlahKasus})`)
+        .join(', ');
+      flash(`Berhasil dipisahkan menjadi ${parts.length} formulir EBS: ${summary}.`);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Gagal memisahkan formulir EBS.', 'err');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleDeleteEbsReport(id: string) {
     if (!user) return;
     try {
@@ -1102,6 +1150,7 @@ function AppShell() {
               onSaveDraft={handleSaveEbsDraft}
               onQuickStatus={handleQuickEbsStatus}
               onDeleteReport={handleDeleteEbsReport}
+              onSplitByFaskes={handleSplitEbsByFaskes}
               onPrint={handlePrint}
               onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
               onGoToUpload={() => setActiveTab('upload')}

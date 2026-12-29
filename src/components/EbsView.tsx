@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Save,
   Search,
+  Split,
   Trash2,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -47,6 +48,7 @@ import {
   hasPendingSkdrUpdateFlag,
   mergeCasesIntoEbsDraft,
   normalizeFaskesKey,
+  previewEbsFaskesSplit,
   rebuildEbsSummaryFromBnba,
   stripUpdateSkdrTag,
 } from '../utils/ebsSyncCheck';
@@ -84,6 +86,7 @@ interface EbsViewProps {
     nomorEbsResmi: string,
   ) => Promise<void>;
   onDeleteReport: (id: string) => Promise<void>;
+  onSplitByFaskes: (draft: EbsDraft) => Promise<void>;
   onPrint: () => void;
   onNotify?: (text: string, kind?: 'ok' | 'err') => void;
   onGoToUpload: () => void;
@@ -130,6 +133,7 @@ export function EbsView({
   onSaveDraft,
   onQuickStatus,
   onDeleteReport,
+  onSplitByFaskes,
   onPrint,
   onNotify,
   onGoToUpload,
@@ -142,6 +146,7 @@ export function EbsView({
   const [viewMode, setViewMode] = useState<'edit' | 'bnba' | 'preview'>('edit');
   const [includeBnbaPrint, setIncludeBnbaPrint] = useState(true);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [confirmSplit, setConfirmSplit] = useState(false);
   const [statusInputNo, setStatusInputNo] = useState('');
   const editorRef = useRef<HTMLElement>(null);
 
@@ -220,6 +225,11 @@ export function EbsView({
       cases,
     );
   }, [draft, cases]);
+
+  const splitPreviewGroups = useMemo(() => {
+    if (!draft || !draftFaskesScope?.isMultiFaskes) return [];
+    return previewEbsFaskesSplit(draft, cases);
+  }, [draft, draftFaskesScope?.isMultiFaskes, cases]);
 
   const draftNeedsUpdateFlag = useMemo(() => {
     if (!draft) return false;
@@ -574,6 +584,7 @@ export function EbsView({
                         onClick={() => {
                           onSelectReport(r);
                           setStatusInputNo(r.nomorEbsResmi || '');
+                          setConfirmSplit(false);
                           if (window.innerWidth < 1024) {
                             setArchiveOpen(false);
                             window.setTimeout(() => {
@@ -948,6 +959,58 @@ export function EbsView({
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>Tandai Sudah Diperbarui</span>
                   </button>
+                </div>
+              )}
+
+              {splitPreviewGroups.length > 1 && (
+                <div className="px-5 py-3 bg-[#eef5f7] border-b border-[#cbdce1] flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-xs text-slate-800 min-w-0">
+                    <Split className="w-4 h-4 text-[#0f4c5c] shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <div className="font-semibold text-[#0f4c5c]">
+                        Arsip gabungan ({splitPreviewGroups.length} faskes):{' '}
+                        {splitPreviewGroups.map((g) => `${g.faskesLabel} (${g.count})`).join(' · ')}
+                      </div>
+                      <p className="text-slate-600">
+                        Bisa dipisahkan jadi {splitPreviewGroups.length} formulir EBS terpisah.
+                        Status &amp; No. EBS lama tetap terjaga pada formulir Puskesmas, sedangkan
+                        klinik lain dibuat terpisah berstatus <em>Belum diinput</em>.
+                      </p>
+                    </div>
+                  </div>
+                  {!confirmSplit ? (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => setConfirmSplit(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+                    >
+                      <Split className="w-3.5 h-3.5" />
+                      <span>Pisahkan jadi {splitPreviewGroups.length} Formulir</span>
+                    </button>
+                  ) : (
+                    <div className="inline-flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => {
+                          setConfirmSplit(false);
+                          void onSplitByFaskes(draft);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors whitespace-nowrap disabled:opacity-60"
+                      >
+                        <span>{saving ? 'Memisahkan...' : 'Ya, Pisahkan Sekarang'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => setConfirmSplit(false)}
+                        className="px-2.5 py-1.5 text-xs text-slate-600 bg-white border border-slate-300 rounded-md hover:bg-slate-50 whitespace-nowrap"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 

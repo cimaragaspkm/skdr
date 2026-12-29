@@ -6,6 +6,7 @@ import type {
   EbsReportDoc,
   SkdrCaseRecord,
   SkdrSyncStatus,
+  UnitProfile,
 } from '../types';
 import {
   cleanNumberFromText,
@@ -17,7 +18,9 @@ import {
 import {
   bucketForCase,
   buildBnbaSnapshot,
+  emptyAgeBuckets,
   formatFaskesBreakdown,
+  generateEbsPayloadFromCases,
   sumBuckets,
 } from './surveillanceCopy';
 
@@ -625,4 +628,188 @@ export function mergeCasesIntoEbsDraft(
     addedCount: toAdd.length,
     wasAlreadySubmitted,
   };
+}
+
+function parseAgeBucketFromBnbaItem(item: BnbaCaseItem): keyof AgeSexBuckets {
+  const txt = (item.umur || '').toLowerCase();
+  const num = parseInt(txt.replace(/[^\d]/g, ''), 10) || 0;
+  if (txt.includes('hr') || txt.includes('hari')) {
+    return bucketForCase({ umurTahun: 0, umurBulan: 0, umurHari: num });
+  }
+  if (txt.includes('bln') || txt.includes('bulan')) {
+    return bucketForCase({ umurTahun: 0, umurBulan: num, umurHari: 0 });
+  }
+  return bucketForCase({ umurTahun: num, umurBulan: 0, umurHari: 0 });
+}
+
+export interface SplitEbsPreviewGroup {
+  faskesKey: string;
+  faskesLabel: string;
+  isPuskesmas: boolean;
+  count: number;
+}
+
+export function previewEbsFaskesSplit(
+  draft: Pick<MergeableEbsDraft, 'payload'>,
+  allCases: SkdrCaseRecord[],
+): SplitEbsPreviewGroup[] {
+  const bySkdrId = new Map<string, string>();
+  const byNameDate = new Map<string, string>();
+  for (const c of allCases) {
+    const f = (c.namaFaskes || '').trim();
+    if (!f) continue;
+    if (c.idSkdr) bySkdrId.set(c.idSkdr, f);
+    if (c.namaPasien && c.tglPeriksa) {
+      byNameDate.set(`${c.namaPasien.trim().toLowerCase()}|${c.tglPeriksa}`, f);
+    }
+  }
+  const groups = new Map<string, SplitEbsPreviewGroup>();
+  for (const item of draft.payload.bnbaSnapshot || []) {
+    const live =
+      (item.idSkdr ? bySkdrId.get(item.idSkdr) : undefined) ||
+      (item.namaPasien && item.tglPeriksa
+        ? byNameDate.get(`${item.namaPasien.trim().toLowerCase()}|${item.tglPeriksa}`)
+        : undefined);
+    const label = (live || item.namaFaskes || '').trim() || 'Belum tercatat';
+    const key = normalizeFaskesKey(label) || '__blank__';
+    const existing = groups.get(key) || {
+      faskesKey: key,
+      faskesLabel: label,
+      isPuskesmas: /^pkm|puskesmas/i.test(label),
+      count: 0,
+    };
+    existing.count += 1;
+    groups.set(key, existing);
+  }
+  return Array.from(groups.values()).sort(
+    (a, b) => Number(b.isPuskesmas) - Number(a.isPuskesmas) || b.count - a.count,
+  );
+}
+
+/**
+ * Memecah 1 formulir EBS gabungan menjadi beberapa formulir terpisah (1 per faskes).
+ * Status/No. EBS lama tetap dipertahankan pada bagian Puskesmas, sedangkan faskes klinik lain
+ * dibuat terpisah dengan status "belum_diinput" agar aman dicek & dilaporkan ke skdr.kemenkes.go.id.
+ */
+export function splitEbsDraftByFaskes(
+  draft: MergeableEbsDraft,
+  allCases: SkdrCaseRecord[],
+  profile: UnitProfile,
+): Array<{ faskesLabel: string; isPuskesmas: boolean; draft: MergeableEbsDraft }> {
+  const bnba = draft.payload.bnbaSnapshot || [];
+  if (bnba.length < 2) return [];
+
+  const caseBySkdrId = new Map<string, SkdrCaseRecord>();
+  const caseByNameDate = new Map<string, SkdrCaseRecord>();
+  for (const c of allCases) {
+    if (c.idSkdr) caseBySkdrId.set(c.idSkdr, c);
+    if (c.namaPasien && c.tglPeriksa) {
+      caseByNameDate.set(`${c.namaPasien.trim().toLowerCase()}|${c.tglPeriksa}`, c);
+    }
+  }
+
+  const grouped = new Map<
+    string,
+    { label: string; isPuskesmas: boolean; bnbaItems: BnbaCaseItem[]; matchedCases: SkdrCaseRecord[] }
+  >();
+
+  for (const item of bnba) {
+    const matched =
+      (item.idSkdr ? caseBySkdrId.get(item.idSkdr) : undefined) ||
+      (item.namaPasien && item.tglPeriksa
+        ? caseByNameDate.get(`${item.namaPasien.trim().toLowerCase()}|${item.tglPeriksa}`)
+        : undefined);
+    const label = ((matched?.namaFaskes || item.namaFaskes) || '').trim() || 'Belum tercatat';
+    const key = normalizeFaskesKey(label) || '__blank__';
+    const entry = grouped.get(key) || {
+      label,
+      isPuskesmas: /^pkm|puskesmas/i.test(label),
+      bnbaItems: [],
+      matchedCases: [],
+    };
+    const enrichedItem: BnbaCaseItem = { ...item, namaFaskes: label };
+    entry.bnbaItems.push(enrichedItem);
+    if (matched) entry.matchedCases.push(matched);
+    grouped.set(key, entry);
+  }
+
+  if (grouped.size < 2) return [];
+
+  const ordered = Array.from(grouped.values()).sort(
+    (a, b) =>
+      Number(b.isPuskesmas) - Number(a.isPuskesmas) ||
+      b.bnbaItems.length - a.bnbaItems.length,
+  );
+  const unitKey = normalizeFaskesKey(draft.payload.unitPelapor || profile.unitPelapor);
+  const hasExplicitPuskesmas = ordered.some(
+    (g) => g.isPuskesmas || normalizeFaskesKey(g.label) === unitKey,
+  );
+
+  return ordered.map((group, idx) => {
+    const reindexedBnba = group.bnbaItems.map((it, i) => ({ ...it, no: i + 1 }));
+    let payload: EbsFormPayload;
+
+    if (group.matchedCases.length === group.bnbaItems.length && group.matchedCases.length > 0) {
+      const generated = generateEbsPayloadFromCases(group.matchedCases, profile, allCases);
+      payload = {
+        ...generated,
+        tanggalLaporan: draft.payload.tanggalLaporan || generated.tanggalLaporan,
+        tanggalRumorDiketahui:
+          draft.payload.tanggalRumorDiketahui || generated.tanggalRumorDiketahui,
+        statusKejadian: draft.payload.statusKejadian || generated.statusKejadian,
+        namaInstitusiPelapor:
+          draft.payload.namaInstitusiPelapor || generated.namaInstitusiPelapor,
+        noHpPelapor: draft.payload.noHpPelapor || generated.noHpPelapor,
+        unitPelapor: draft.payload.unitPelapor || generated.unitPelapor,
+        penyakitRumor: draft.payload.penyakitRumor || generated.penyakitRumor,
+        penyakitTerverifikasi:
+          draft.payload.penyakitTerverifikasi || generated.penyakitTerverifikasi,
+        bnbaSnapshot: (generated.bnbaSnapshot || []).map((it) => ({
+          ...it,
+          namaFaskes: group.label,
+        })),
+      };
+    } else {
+      const pria = emptyAgeBuckets();
+      const wanita = emptyAgeBuckets();
+      for (const item of reindexedBnba) {
+        const bucket = parseAgeBucketFromBnbaItem(item);
+        if (item.jenisKelamin === 'L') pria[bucket] += 1;
+        else wanita[bucket] += 1;
+      }
+      payload = rebuildEbsSummaryFromBnba({
+        ...draft.payload,
+        jumlahKasus: reindexedBnba.length,
+        pria,
+        wanita,
+        gejala: '',
+        informasiKronologi: '',
+        dataPendukung: `Laporan Harian eRM/Klinik (${group.label}) tanggal ${draft.payload.tanggalLaporan} & rekapan SKDR`,
+        bnbaSnapshot: reindexedBnba,
+      });
+    }
+
+    const keepOriginalMeta = hasExplicitPuskesmas
+      ? group.isPuskesmas || normalizeFaskesKey(group.label) === unitKey
+      : idx === 0;
+    const baseNote = stripUpdateSkdrTag(draft.catatanPetugas);
+    const splitNote = keepOriginalMeta
+      ? `Dipisahkan dari arsip gabungan (${bnba.length} -> ${reindexedBnba.length} kasus ${group.label}).`
+      : `Hasil pemisahan dari arsip gabungan tgl ${draft.payload.tanggalLaporan} (${reindexedBnba.length} kasus ${group.label}).`;
+
+    return {
+      faskesLabel: group.label,
+      isPuskesmas: group.isPuskesmas,
+      draft: {
+        nomorEbsResmi: keepOriginalMeta ? draft.nomorEbsResmi : '',
+        tahun: draft.tahun,
+        minggu: draft.minggu,
+        skdrStatus: keepOriginalMeta ? draft.skdrStatus : 'belum_diinput',
+        skdrInputTanggal: keepOriginalMeta ? draft.skdrInputTanggal : '',
+        catatanPetugas: [splitNote, baseNote].filter(Boolean).join(' | ').slice(0, 900),
+        payload,
+        linkedCaseIds: Array.from(new Set(group.matchedCases.map((c) => c.id))),
+      },
+    };
+  });
 }
