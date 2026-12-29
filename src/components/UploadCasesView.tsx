@@ -933,8 +933,8 @@ export function UploadCasesView({
                   skdr.kemenkes.go.id
                 </div>
                 <p className="mt-0.5 text-[#92400e]/90">
-                  Ditemukan kasus susulan pada tanggal/minggu yang sama dengan laporan EBS
-                  tersimpan, atau ada EBS yang menunggu penyesuaian ulang di web SKDR.
+                  Ditemukan kasus susulan pada tanggal yang sama dengan laporan EBS tersimpan, atau
+                  ada EBS yang menunggu penyesuaian ulang di web SKDR.
                 </p>
               </div>
             </div>

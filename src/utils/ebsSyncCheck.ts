@@ -120,11 +120,11 @@ export function getEbsReportsNeedingAttention(
   for (const report of reports) {
     const check = findUnlinkedNewCasesForEbs(report, allCases);
     const hasFlag = hasPendingSkdrUpdateFlag(report);
-    if (check.allCandidates.length > 0 || hasFlag) {
+    if (check.exactDateCases.length > 0 || hasFlag) {
       items.push({
         report,
         unlinkedExactCount: check.exactDateCases.length,
-        unlinkedTotalCount: check.allCandidates.length,
+        unlinkedTotalCount: check.exactDateCases.length,
         hasUpdateFlag: hasFlag,
       });
     }
@@ -132,7 +132,6 @@ export function getEbsReportsNeedingAttention(
   return items.sort(
     (a, b) =>
       b.unlinkedExactCount - a.unlinkedExactCount ||
-      b.unlinkedTotalCount - a.unlinkedTotalCount ||
       dmySortKey(b.report.tanggalLaporan) - dmySortKey(a.report.tanggalLaporan),
   );
 }
@@ -242,10 +241,30 @@ export function mergeCasesIntoEbsDraft(
     draft.skdrStatus === 'sudah_diverifikasi' ||
     Boolean((draft.nomorEbsResmi || '').trim());
 
+  const prevJumlahKasus = Number(draft.payload.jumlahKasus) || 0;
+  const bucketDeltas: string[] = [];
+  const addedPriaCounts = new Map<string, number>();
+  const addedWanitaCounts = new Map<string, number>();
+  for (const c of toAdd) {
+    const b = bucketForCase(c);
+    if (c.jenisKelamin === 'P') {
+      addedWanitaCounts.set(b, (addedWanitaCounts.get(b) || 0) + 1);
+    } else if (c.jenisKelamin === 'L') {
+      addedPriaCounts.set(b, (addedPriaCounts.get(b) || 0) + 1);
+    }
+  }
+  for (const [b, n] of addedPriaCounts.entries()) {
+    bucketDeltas.push(`L ${b} +${n}`);
+  }
+  for (const [b, n] of addedWanitaCounts.entries()) {
+    bucketDeltas.push(`P ${b} +${n}`);
+  }
+  const bucketNote = bucketDeltas.length > 0 ? ` (${bucketDeltas.join(', ')})` : '';
+
   const nextStatus: SkdrSyncStatus = wasAlreadySubmitted ? 'belum_diinput' : draft.skdrStatus;
-  const noteLine = `Penambahan +${toAdd.length} kasus susulan pada ${updateDate} (total sekarang ${nextJumlahKasus} kasus). Sesuaikan data terbaru di skdr.kemenkes.go.id${
-    draft.nomorEbsResmi ? ` untuk No. EBS ${draft.nomorEbsResmi}` : ''
-  }.`;
+  const noteLine = `Sebelumnya ${prevJumlahKasus} kasus -> sekarang ${nextJumlahKasus} kasus (+${toAdd.length} susulan${bucketNote}, update ${updateDate}).${
+    draft.nomorEbsResmi ? ` No. EBS: ${draft.nomorEbsResmi}.` : ''
+  }`;
   const nextCatatan = wasAlreadySubmitted
     ? addUpdateSkdrTag(draft.catatanPetugas, noteLine)
     : draft.catatanPetugas;

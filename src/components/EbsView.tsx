@@ -138,12 +138,11 @@ export function EbsView({
   const editorRef = useRef<HTMLElement>(null);
 
   const reportCheckMap = useMemo(() => {
-    const m = new Map<string, { unlinkedExact: number; unlinkedTotal: number; hasFlag: boolean }>();
+    const m = new Map<string, { unlinkedExact: number; hasFlag: boolean }>();
     for (const r of reports) {
       const check = findUnlinkedNewCasesForEbs(r, cases);
       m.set(r.id, {
         unlinkedExact: check.exactDateCases.length,
-        unlinkedTotal: check.allCandidates.length,
         hasFlag: hasPendingSkdrUpdateFlag(r),
       });
     }
@@ -153,7 +152,7 @@ export function EbsView({
   const needUpdateCount = useMemo(() => {
     let n = 0;
     for (const info of reportCheckMap.values()) {
-      if (info.unlinkedTotal > 0 || info.hasFlag) n += 1;
+      if (info.unlinkedExact > 0 || info.hasFlag) n += 1;
     }
     return n;
   }, [reportCheckMap]);
@@ -188,7 +187,7 @@ export function EbsView({
     const list = reports.filter((r) => {
       if (filterStatus === 'perlu_update') {
         const info = reportCheckMap.get(r.id);
-        if (!info || (info.unlinkedTotal === 0 && !info.hasFlag)) return false;
+        if (!info || (info.unlinkedExact === 0 && !info.hasFlag)) return false;
       } else if (filterStatus !== 'semua' && r.skdrStatus !== filterStatus) {
         return false;
       }
@@ -482,11 +481,11 @@ export function EbsView({
                             </span>
                           )}
                         </div>
-                        {(reportCheckMap.get(r.id)?.unlinkedTotal || 0) > 0 && (
+                        {(reportCheckMap.get(r.id)?.unlinkedExact || 0) > 0 && (
                           <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-[#b45309] bg-[#fffbeb] border border-[#fde68a] rounded">
                             <AlertTriangle className="w-3 h-3 shrink-0" />
                             <span>
-                              Ada +{reportCheckMap.get(r.id)?.unlinkedTotal} kasus baru susulan
+                              Ada +{reportCheckMap.get(r.id)?.unlinkedExact} kasus tgl ini
                             </span>
                           </div>
                         )}
@@ -675,91 +674,58 @@ export function EbsView({
                 </div>
               </div>
 
-              {/* Peringatan Kasus Baru Susulan / Penanda Perlu Update di skdr.kemenkes.go.id */}
-              {draftUnlinked.allCandidates.length > 0 && (
+              {/* Peringatan Kasus Baru Susulan (khusus tanggal laporan yang sama) */}
+              {draftUnlinked.exactDateCases.length > 0 && (
                 <div className="px-5 py-3.5 bg-[#fffbeb] border-b border-[#fde68a] space-y-2.5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5 min-w-0">
                       <AlertTriangle className="w-4 h-4 text-[#b45309] shrink-0 mt-0.5" />
                       <div className="text-xs text-slate-800 space-y-0.5">
                         <div className="font-semibold text-[#92400e]">
-                          Terdeteksi +{draftUnlinked.allCandidates.length} kasus{' '}
-                          {draft.payload.penyakitRumor} susulan yang belum masuk formulir EBS ini
+                          Ada +{draftUnlinked.exactDateCases.length} kasus{' '}
+                          {draft.payload.penyakitRumor} baru di tanggal{' '}
+                          {draft.payload.tanggalLaporan}
                         </div>
                         <p className="text-[#92400e]/90">
-                          {draftUnlinked.exactDateCases.length > 0 && (
-                            <span>
-                              {draftUnlinked.exactDateCases.length} kasus di tanggal yang sama
-                            </span>
-                          )}
-                          {draftUnlinked.exactDateCases.length > 0 &&
-                            draftUnlinked.sameWeekOtherCases.length > 0 &&
-                            ' · '}
-                          {draftUnlinked.sameWeekOtherCases.length > 0 && (
-                            <span>
-                              {draftUnlinked.sameWeekOtherCases.length} kasus di minggu W
-                              {draft.minggu} tanggal lain
-                            </span>
-                          )}
-                          . Klik tombol di kanan untuk menggabungkan tanpa menghapus data lama dan
-                          menandai formulir ini agar disesuaikan di skdr.kemenkes.go.id.
+                          Kasus berikut berada pada <strong>tanggal yang sama</strong> tetapi belum
+                          masuk formulir EBS ini (kasus tanggal lain tidak ikut digabung agar tetap
+                          sesuai pelaporan harian). Total akan berubah dari{' '}
+                          <strong>{draft.payload.jumlahKasus}</strong> menjadi{' '}
+                          <strong>
+                            {draft.payload.jumlahKasus + draftUnlinked.exactDateCases.length}
+                          </strong>{' '}
+                          kasus.
                         </p>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {draftUnlinked.exactDateCases.length > 0 &&
-                        draftUnlinked.sameWeekOtherCases.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const { updatedDraft, addedCount, wasAlreadySubmitted } =
-                                mergeCasesIntoEbsDraft(draft, draftUnlinked.exactDateCases);
-                              if (addedCount > 0) {
-                                onUpdateDraft(updatedDraft);
-                                onNotify?.(
-                                  `+${addedCount} kasus tanggal sama digabungkan.${
-                                    wasAlreadySubmitted
-                                      ? ' Formulir ditandai Perlu Update di SKDR — jangan lupa klik Simpan lalu sesuaikan di skdr.kemenkes.go.id.'
-                                      : ' Jangan lupa klik Simpan.'
-                                  }`,
-                                  'ok',
-                                );
-                              }
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#92400e] bg-white border border-[#f59e0b] rounded-md hover:bg-[#fef3c7] transition-colors whitespace-nowrap"
-                          >
-                            <RefreshCw className="w-3.5 h-3.5" />
-                            <span>Tambah Tgl Sama ({draftUnlinked.exactDateCases.length})</span>
-                          </button>
-                        )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const { updatedDraft, addedCount, wasAlreadySubmitted } =
-                            mergeCasesIntoEbsDraft(draft, draftUnlinked.allCandidates);
-                          if (addedCount > 0) {
-                            onUpdateDraft(updatedDraft);
-                            onNotify?.(
-                              `+${addedCount} kasus susulan digabungkan.${
-                                wasAlreadySubmitted
-                                  ? ' Formulir ditandai Perlu Update di SKDR — jangan lupa klik Simpan lalu sesuaikan di skdr.kemenkes.go.id.'
-                                  : ' Jangan lupa klik Simpan.'
-                              }`,
-                              'ok',
-                            );
-                          }
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#b45309] rounded-md hover:bg-[#92400e] transition-colors whitespace-nowrap"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        <span>
-                          Tambahkan Semua ({draftUnlinked.allCandidates.length}) ke EBS Ini
-                        </span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const { updatedDraft, addedCount, wasAlreadySubmitted } =
+                          mergeCasesIntoEbsDraft(draft, draftUnlinked.exactDateCases);
+                        if (addedCount > 0) {
+                          onUpdateDraft(updatedDraft);
+                          onNotify?.(
+                            `+${addedCount} kasus tgl ${draft.payload.tanggalLaporan} digabungkan.${
+                              wasAlreadySubmitted
+                                ? ' Formulir ditandai Perlu Update di SKDR — klik Simpan lalu sesuaikan di skdr.kemenkes.go.id.'
+                                : ' Jangan lupa klik Simpan.'
+                            }`,
+                            'ok',
+                          );
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-[#b45309] rounded-md hover:bg-[#92400e] transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>
+                        Tambahkan {draftUnlinked.exactDateCases.length} Kasus Tgl{' '}
+                        {draft.payload.tanggalLaporan}
+                      </span>
+                    </button>
                   </div>
                   <div className="flex flex-wrap gap-1.5 pl-6">
-                    {draftUnlinked.allCandidates.slice(0, 8).map((c) => (
+                    {draftUnlinked.exactDateCases.slice(0, 10).map((c) => (
                       <span
                         key={c.id}
                         className="px-2 py-0.5 text-[11px] bg-white border border-[#fde68a] text-slate-700 rounded tabular-nums"
@@ -767,12 +733,11 @@ export function EbsView({
                         <strong>{c.inisial}</strong> · {formatAgeLabel(c)}/{c.jenisKelamin || '-'}{' '}
                         · {c.tglPeriksa}
                         {c.kelurahan ? ` · ${titleCasePlace(c.kelurahan)}` : ''}
-                        {c.namaFaskes ? ` · ${c.namaFaskes}` : ''}
                       </span>
                     ))}
-                    {draftUnlinked.allCandidates.length > 8 && (
+                    {draftUnlinked.exactDateCases.length > 10 && (
                       <span className="px-2 py-0.5 text-[11px] text-[#92400e]">
-                        +{draftUnlinked.allCandidates.length - 8} lainnya
+                        +{draftUnlinked.exactDateCases.length - 10} lainnya
                       </span>
                     )}
                   </div>
@@ -781,13 +746,20 @@ export function EbsView({
 
               {draftNeedsUpdateFlag && (
                 <div className="px-5 py-2.5 bg-[#fffbeb] border-b border-[#fde68a] flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs text-[#92400e]">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span>
-                      <strong>Perlu disesuaikan di skdr.kemenkes.go.id</strong>
-                      {draft.nomorEbsResmi ? ` (No. EBS: ${draft.nomorEbsResmi})` : ''}. Setelah
-                      selesai memperbarui data di web SKDR, klik tombol di kanan.
-                    </span>
+                  <div className="flex items-start gap-2 text-xs text-[#92400e] min-w-0">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <div>
+                        <strong>Perlu disesuaikan di skdr.kemenkes.go.id</strong>
+                        {draft.nomorEbsResmi ? ` (No. EBS: ${draft.nomorEbsResmi})` : ''}. Setelah
+                        selesai memperbarui data di web SKDR, klik tombol di kanan.
+                      </div>
+                      {stripUpdateSkdrTag(draft.catatanPetugas) && (
+                        <div className="text-[11px] font-medium text-slate-800">
+                          {stripUpdateSkdrTag(draft.catatanPetugas)}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <button
                     type="button"
