@@ -15,6 +15,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { SearchSelect } from './SearchSelect';
 import {
   Bar,
   BarChart,
@@ -414,7 +415,7 @@ export function VideoBulletinView({
             <label className="block text-xs font-medium text-slate-600 mb-1">
               Periode Surveilans (Minggu–Sabtu)
             </label>
-            <select
+            <SearchSelect
               value={targetWeekKey}
               onChange={(e) => {
                 setTargetWeekKey(e.target.value);
@@ -429,14 +430,14 @@ export function VideoBulletinView({
                   Minggu ke-{wk.minggu}/{wk.tahun} ({wk.startDmy} s.d. {wk.endDmy})
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </div>
 
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">
               Gaya Narasi TTS
             </label>
-            <select
+            <SearchSelect
               value={tone}
               onChange={(e) => {
                 setTone(e.target.value as NarrationTone);
@@ -447,35 +448,35 @@ export function VideoBulletinView({
               <option value="edukatif">Edukatif Ramah Masyarakat</option>
               <option value="resmi">Resmi Ringkas Buletin</option>
               <option value="ringkas">Singkat Padat (Reels / TikTok)</option>
-            </select>
+            </SearchSelect>
           </div>
 
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">
               Format Video claude.ai
             </label>
-            <select
+            <SearchSelect
               value={aspectRatio}
               onChange={(e) => setAspectRatio(e.target.value as VideoAspectRatio)}
               className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md"
             >
               <option value="9:16">9:16 Vertikal (Reels / TikTok / Shorts)</option>
               <option value="16:9">16:9 Mendatar (YouTube / TV Puskesmas)</option>
-            </select>
+            </SearchSelect>
           </div>
 
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">
               Kehalusan Gerak (FPS)
             </label>
-            <select
+            <SearchSelect
               value={fps}
               onChange={(e) => setFps(Number(e.target.value) === 60 ? 60 : 30)}
               className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md"
             >
               <option value={30}>30 fps (Standar halus &amp; ringan)</option>
               <option value={60}>60 fps (Ekstra lembut / silky smooth)</option>
-            </select>
+            </SearchSelect>
           </div>
         </div>
 
@@ -645,7 +646,7 @@ export function VideoBulletinView({
                               {row.reason}
                             </td>
                             <td className="py-2 px-3 align-top">
-                              <select
+                              <SearchSelect
                                 value={row.finalStatus}
                                 onChange={(e) =>
                                   handleCaseRegionOverride(row.caseId, e.target.value as RegionCategory)
@@ -663,7 +664,7 @@ export function VideoBulletinView({
                                     {opt}
                                   </option>
                                 ))}
-                              </select>
+                              </SearchSelect>
                             </td>
                           </tr>
                         ))}
@@ -893,7 +894,7 @@ export function VideoBulletinView({
                     <label className="block text-[11px] font-medium text-slate-600 mb-1">
                       Pilihan Suara
                     </label>
-                    <select
+                    <SearchSelect
                       value={ttsVoice}
                       onChange={(e) => setTtsVoice(e.target.value as TtsVoiceName)}
                       className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md"
@@ -903,13 +904,13 @@ export function VideoBulletinView({
                           {v.label} — {v.desc}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                   </div>
                   <div>
                     <label className="block text-[11px] font-medium text-slate-600 mb-1">
                       Karakter Pembawaan
                     </label>
-                    <select
+                    <SearchSelect
                       value={ttsStyleId}
                       onChange={(e) => setTtsStyleId(e.target.value)}
                       className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md"
@@ -919,7 +920,7 @@ export function VideoBulletinView({
                           {s.label}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                   </div>
                 </div>
 

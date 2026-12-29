@@ -36,6 +36,7 @@ import {
   type BatchEntryRow,
 } from '../utils/pmbHelpers';
 import type { ErmWeekVisitSummary } from '../utils/w2Report';
+import { SearchSelect } from './SearchSelect';
 
 const FASKES_HISTORY_KEY = 'pmb_faskes_history_v1';
 const QUICK_CHIP_DISEASES = [
@@ -339,7 +340,7 @@ export function PmbQuickEntryView({
 
   // Navigasi ala Excel: tekan Enter / Panah Atas-Bawah pindah lurus ke kolom yang sama di baris bawah/atas
   function handleGridKeyDown(
-    e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>,
+    e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>,
     rowIndex: number,
     colIndex: number,
   ) {
@@ -570,7 +571,7 @@ export function PmbQuickEntryView({
                 >
                   Desa Default (opsional)
                 </label>
-                <select
+                <SearchSelect
                   id="batch-desa"
                   value={defaultDesa}
                   onChange={(e) => setDefaultDesa(e.target.value)}
@@ -582,7 +583,7 @@ export function PmbQuickEntryView({
                       {d}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </div>
 
               <div>
@@ -873,28 +874,28 @@ export function PmbQuickEntryView({
                       {name}
                     </button>
                   ))}
-                  <select
+                  <SearchSelect
                     aria-label="Isi massal jenis kelamin"
                     defaultValue=""
+                    resetAfterSelect
                     onChange={(e) => {
                       const val = e.target.value as 'L' | 'P' | '';
                       if (val) applyBulkToSelected({ jk: val });
-                      e.target.value = '';
                     }}
-                    className="px-2 py-1 text-[11px] bg-white border border-slate-300 rounded"
+                    className="px-2 py-1 text-[11px] bg-white border border-slate-300 rounded min-w-[78px]"
                   >
                     <option value="">JK...</option>
                     <option value="L">Laki-laki (L)</option>
                     <option value="P">Perempuan (P)</option>
-                  </select>
-                  <select
+                  </SearchSelect>
+                  <SearchSelect
                     aria-label="Isi massal desa"
                     defaultValue=""
+                    resetAfterSelect
                     onChange={(e) => {
                       if (e.target.value) applyBulkToSelected({ desa: e.target.value });
-                      e.target.value = '';
                     }}
-                    className="px-2 py-1 text-[11px] bg-white border border-slate-300 rounded"
+                    className="px-2 py-1 text-[11px] bg-white border border-slate-300 rounded min-w-[92px]"
                   >
                     <option value="">Desa...</option>
                     {desaOptions.map((d) => (
@@ -902,7 +903,7 @@ export function PmbQuickEntryView({
                         {d}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </div>
               </div>
             </div>
@@ -973,7 +974,7 @@ export function PmbQuickEntryView({
                         />
                       </td>
                       <td className="py-1 px-1">
-                        <select
+                        <SearchSelect
                           data-grid-row={rowIdx}
                           data-grid-col={1}
                           value={r.jk}
@@ -986,7 +987,7 @@ export function PmbQuickEntryView({
                           <option value="">-</option>
                           <option value="L">L</option>
                           <option value="P">P</option>
-                        </select>
+                        </SearchSelect>
                       </td>
                       <td className="py-1 px-1">
                         <input
@@ -1017,7 +1018,7 @@ export function PmbQuickEntryView({
                         />
                       </td>
                       <td className="py-1 px-1.5">
-                        <select
+                        <SearchSelect
                           data-grid-row={rowIdx}
                           data-grid-col={4}
                           value={r.penyakit}
@@ -1036,7 +1037,7 @@ export function PmbQuickEntryView({
                               {name}
                             </option>
                           ))}
-                        </select>
+                        </SearchSelect>
                       </td>
                       <td className="py-1 px-1.5">
                         <input

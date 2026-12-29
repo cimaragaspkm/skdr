@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { SearchSelect } from './SearchSelect';
 import {
   AGE_BUCKET_KEYS,
   HASIL_LAB_OPTIONS,
@@ -538,7 +539,7 @@ export function EbsView({
               </div>
 
               {reportFaskesOptions.length > 1 && (
-                <select
+                <SearchSelect
                   value={filterFaskes}
                   onChange={(e) => setFilterFaskes(e.target.value)}
                   aria-label="Filter arsip EBS per faskes"
@@ -550,7 +551,7 @@ export function EbsView({
                       {opt.label} ({opt.count})
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               )}
             </div>
           </div>
@@ -789,7 +790,7 @@ export function EbsView({
                   <label className="block text-xs font-medium text-slate-600 mb-1">
                     Penanda Input Web SKDR
                   </label>
-                  <select
+                  <SearchSelect
                     value={draft.skdrStatus}
                     onChange={(e) => {
                       const next = e.target.value as SkdrSyncStatus;
@@ -813,7 +814,7 @@ export function EbsView({
                     <option value="belum_diinput">Belum diinput ke SKDR</option>
                     <option value="sudah_diinput">Sudah diinput ke SKDR</option>
                     <option value="sudah_diverifikasi">Sudah diverifikasi SKDR</option>
-                  </select>
+                  </SearchSelect>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">
@@ -1230,7 +1231,7 @@ export function EbsView({
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Status Kejadian</label>
-                        <select
+                        <SearchSelect
                           value={draft.payload.statusKejadian}
                           onChange={(e) => updatePayload('statusKejadian', e.target.value)}
                           className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
@@ -1238,7 +1239,7 @@ export function EbsView({
                           {STATUS_KEJADIAN_OPTIONS.map((opt) => (
                             <option key={opt} value={opt}>{opt}</option>
                           ))}
-                        </select>
+                        </SearchSelect>
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Nama &amp; Institusi Pelapor *</label>
@@ -1277,7 +1278,7 @@ export function EbsView({
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Sumber Informasi</label>
-                        <select
+                        <SearchSelect
                           value={draft.payload.sumberInformasi}
                           onChange={(e) => updatePayload('sumberInformasi', e.target.value)}
                           className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
@@ -1285,11 +1286,11 @@ export function EbsView({
                           {SUMBER_INFORMASI_OPTIONS.map((opt) => (
                             <option key={opt} value={opt}>{opt}</option>
                           ))}
-                        </select>
+                        </SearchSelect>
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Sumber Verifikasi</label>
-                        <select
+                        <SearchSelect
                           value={draft.payload.sumberVerifikasi}
                           onChange={(e) => updatePayload('sumberVerifikasi', e.target.value)}
                           className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
@@ -1297,12 +1298,12 @@ export function EbsView({
                           {SUMBER_INFORMASI_OPTIONS.map((opt) => (
                             <option key={opt} value={opt}>{opt}</option>
                           ))}
-                        </select>
+                        </SearchSelect>
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label className="block text-xs text-slate-600 mb-1">Provinsi Domisili</label>
-                          <select
+                          <SearchSelect
                             value={draft.payload.provinsiDomisili}
                             onChange={(e) => updatePayload('provinsiDomisili', e.target.value)}
                             className="w-full px-2 py-2 text-xs border border-slate-300 rounded-md bg-white"
@@ -1310,11 +1311,11 @@ export function EbsView({
                             {PROVINSI_OPTIONS.map((opt) => (
                               <option key={opt} value={opt}>{opt}</option>
                             ))}
-                          </select>
+                          </SearchSelect>
                         </div>
                         <div>
                           <label className="block text-xs text-slate-600 mb-1">Kab/Kota Domisili</label>
-                          <select
+                          <SearchSelect
                             value={draft.payload.kabKotaDomisili}
                             onChange={(e) => updatePayload('kabKotaDomisili', e.target.value)}
                             className="w-full px-2 py-2 text-xs border border-slate-300 rounded-md bg-white"
@@ -1322,7 +1323,7 @@ export function EbsView({
                             {KAB_KOTA_OPTIONS.map((opt) => (
                               <option key={opt} value={opt}>{opt}</option>
                             ))}
-                          </select>
+                          </SearchSelect>
                         </div>
                       </div>
                     </div>
@@ -1336,7 +1337,7 @@ export function EbsView({
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4">
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Penyakit Rumor *</label>
-                        <select
+                        <SearchSelect
                           value={draft.payload.penyakitRumor}
                           onChange={(e) => updatePayload('penyakitRumor', e.target.value)}
                           className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
@@ -1344,11 +1345,11 @@ export function EbsView({
                           {PENYAKIT_EBS_OPTIONS.map((opt) => (
                             <option key={opt} value={opt}>{opt}</option>
                           ))}
-                        </select>
+                        </SearchSelect>
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Penyakit Terverifikasi</label>
-                        <select
+                        <SearchSelect
                           value={draft.payload.penyakitTerverifikasi}
                           onChange={(e) => updatePayload('penyakitTerverifikasi', e.target.value)}
                           className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
@@ -1356,7 +1357,7 @@ export function EbsView({
                           {PENYAKIT_EBS_OPTIONS.map((opt) => (
                             <option key={opt} value={opt}>{opt}</option>
                           ))}
-                        </select>
+                        </SearchSelect>
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Jumlah Kasus *</label>
@@ -1593,7 +1594,7 @@ export function EbsView({
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 pt-4 border-t border-slate-200">
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Pengambilan Spesimen</label>
-                        <select
+                        <SearchSelect
                           value={draft.payload.pengambilanSpesimen}
                           onChange={(e) =>
                             updatePayload('pengambilanSpesimen', e.target.value as '' | 'Tidak' | 'Ya')
@@ -1602,11 +1603,11 @@ export function EbsView({
                         >
                           <option value="Tidak">Tidak</option>
                           <option value="Ya">Ya</option>
-                        </select>
+                        </SearchSelect>
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Hasil Laboratorium</label>
-                        <select
+                        <SearchSelect
                           value={draft.payload.hasilLaboratorium}
                           onChange={(e) => updatePayload('hasilLaboratorium', e.target.value)}
                           className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
@@ -1614,11 +1615,11 @@ export function EbsView({
                           {HASIL_LAB_OPTIONS.map((opt) => (
                             <option key={opt} value={opt}>{opt}</option>
                           ))}
-                        </select>
+                        </SearchSelect>
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Jenis Tata Laksana</label>
-                        <select
+                        <SearchSelect
                           value={draft.payload.jenisTatalaksana}
                           onChange={(e) =>
                             updatePayload(
@@ -1632,11 +1633,11 @@ export function EbsView({
                           <option value="Isolasi">Isolasi</option>
                           <option value="Karantina">Karantina</option>
                           <option value="Rujukan">Rujukan</option>
-                        </select>
+                        </SearchSelect>
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Memenuhi Kriteria KLB?</label>
-                        <select
+                        <SearchSelect
                           value={draft.payload.memenuhiKriteriaKlb}
                           onChange={(e) =>
                             updatePayload('memenuhiKriteriaKlb', e.target.value as '' | 'Tidak' | 'Ya')
@@ -1645,7 +1646,7 @@ export function EbsView({
                         >
                           <option value="Tidak">Tidak</option>
                           <option value="Ya">Ya</option>
-                        </select>
+                        </SearchSelect>
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Tanggal Tatalaksana</label>

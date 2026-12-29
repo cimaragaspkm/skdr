@@ -17,6 +17,7 @@ import { CIMARAGAS_VILLAGE_DIRECTORY, SBM_EXTRA_DESA_OPTIONS } from '../data/sbm
 import { submitPublicPmbReport } from '../services/pmbService';
 import { isoDateToDmy } from '../utils/fileParser';
 import { SearchableSelect } from './SearchableSelect';
+import { SearchSelect } from './SearchSelect';
 
 const PMB_PROFILE_KEY = 'pmb_last_profile_v1';
 const LAST_SUBMIT_KEY = 'pmb_last_submit_ms';
@@ -633,7 +634,7 @@ export function PublicPmbPage() {
                           className="w-1/2 px-3 py-2 text-sm bg-white border border-slate-300 rounded-md"
                         />
                       </div>
-                      <select
+                      <SearchSelect
                         value={p.penyakit}
                         onChange={(e) => updatePatient(p.id, { penyakit: e.target.value })}
                         className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md"
@@ -643,7 +644,7 @@ export function PublicPmbPage() {
                             {name}
                           </option>
                         ))}
-                      </select>
+                      </SearchSelect>
                     </div>
                   </div>
                 ))}

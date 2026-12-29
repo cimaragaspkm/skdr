@@ -14,6 +14,7 @@ import { scanTextForPotentialPii } from '../utils/videoBulletin';
 import { generateAiFormNarrative } from '../services/aiService';
 import { CopyButton } from './CopyButton';
 import { PrintAlertForm } from './PrintAlertForm';
+import { SearchSelect } from './SearchSelect';
 import { StaffAiNarrativePanel } from './StaffAiNarrativePanel';
 
 export interface DetectedAlertItem {
@@ -376,7 +377,7 @@ export function AlertVerificationView({
                     <label className="block text-xs font-medium text-slate-600 mb-1">
                       Penanda Input Web SKDR
                     </label>
-                    <select
+                    <SearchSelect
                       value={draft.skdrStatus}
                       onChange={(e) => {
                         const next = e.target.value as SkdrSyncStatus;
@@ -396,7 +397,7 @@ export function AlertVerificationView({
                       <option value="belum_diinput">Belum diinput ke SKDR</option>
                       <option value="sudah_diinput">Sudah diinput ke SKDR</option>
                       <option value="sudah_diverifikasi">Sudah diverifikasi SKDR</option>
-                    </select>
+                    </SearchSelect>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-600 mb-1">
@@ -537,7 +538,7 @@ export function AlertVerificationView({
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-200">
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Diperiksa Lab</label>
-                        <select
+                        <SearchSelect
                           value={draft.payload.diperiksaLab}
                           onChange={(e) =>
                             updatePayload('diperiksaLab', e.target.value as 'Tidak' | 'Ya')
@@ -546,11 +547,11 @@ export function AlertVerificationView({
                         >
                           <option value="Tidak">Tidak</option>
                           <option value="Ya">Ya</option>
-                        </select>
+                        </SearchSelect>
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Respon &lt; 24 Jam</label>
-                        <select
+                        <SearchSelect
                           value={draft.payload.respon24Jam}
                           onChange={(e) =>
                             updatePayload('respon24Jam', e.target.value as 'Ya' | 'Tidak')
@@ -559,11 +560,11 @@ export function AlertVerificationView({
                         >
                           <option value="Ya">Ya</option>
                           <option value="Tidak">Tidak</option>
-                        </select>
+                        </SearchSelect>
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Status KLB</label>
-                        <select
+                        <SearchSelect
                           value={draft.payload.statusKlb}
                           onChange={(e) =>
                             updatePayload('statusKlb', e.target.value as 'Tidak' | 'Ya')
@@ -572,7 +573,7 @@ export function AlertVerificationView({
                         >
                           <option value="Tidak">Tidak</option>
                           <option value="Ya">Ya</option>
-                        </select>
+                        </SearchSelect>
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Kondisi Akhir Kasus</label>

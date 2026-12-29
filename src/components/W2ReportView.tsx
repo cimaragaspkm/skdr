@@ -15,6 +15,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { SearchSelect } from './SearchSelect';
 import { SKDR_STATUS_LABELS } from '../data/skdrCatalog';
 import type {
   SkdrCaseRecord,
@@ -850,7 +851,7 @@ export function W2ReportView({
               <label className="block text-xs font-medium text-slate-600 mb-1">
                 Filter Nama Faskes
               </label>
-              <select
+              <SearchSelect
                 value={filterFaskes}
                 onChange={(e) => setFilterFaskes(e.target.value)}
                 className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md min-w-[200px]"
@@ -859,13 +860,13 @@ export function W2ReportView({
                 {faskesOptions.map((f) => (
                   <option key={f} value={f}>{f}</option>
                 ))}
-              </select>
+              </SearchSelect>
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
                 Minggu Surveilans (Minggu–Sabtu)
               </label>
-              <select
+              <SearchSelect
                 value={filterWeekKey}
                 onChange={(e) => setFilterWeekKey(e.target.value)}
                 className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md min-w-[215px]"
@@ -876,13 +877,13 @@ export function W2ReportView({
                     Minggu ke-{wk.minggu}/{wk.tahun} ({wk.startDmy} s.d. {wk.endDmy})
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
                 Urutkan (Sort)
               </label>
-              <select
+              <SearchSelect
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortKey)}
                 className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md"
@@ -892,7 +893,7 @@ export function W2ReportView({
                 <option value="faskes_az">Nama Faskes (A–Z)</option>
                 <option value="kunjungan_desc">Total Kunjungan Tertinggi</option>
                 <option value="kasus_desc">Jumlah Kasus Tertinggi</option>
-              </select>
+              </SearchSelect>
             </div>
           </div>
 
@@ -1400,7 +1401,7 @@ export function W2ReportView({
                     <label className="block text-xs font-medium text-slate-700 mb-1">
                       Status Input Web SKDR
                     </label>
-                    <select
+                    <SearchSelect
                       value={draft.skdrStatus}
                       onChange={(e) => {
                         const next = e.target.value as SkdrSyncStatus;
@@ -1420,7 +1421,7 @@ export function W2ReportView({
                       <option value="belum_diinput">Belum diinput ke SKDR</option>
                       <option value="sudah_diinput">Sudah diinput ke SKDR</option>
                       <option value="sudah_diverifikasi">Sudah diverifikasi SKDR</option>
-                    </select>
+                    </SearchSelect>
                   </div>
 
                   <div className="md:col-span-2">

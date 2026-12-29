@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { AlertMode, AlertRuleDoc, SkdrCaseRecord } from '../types';
+import { SearchSelect } from './SearchSelect';
 
 interface AlertRulesViewProps {
   rules: AlertRuleDoc[];
@@ -95,7 +96,7 @@ export function AlertRulesView({
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">Mode Alert</label>
-            <select
+            <SearchSelect
               value={newMode}
               onChange={(e) => setNewMode(e.target.value as AlertMode)}
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
@@ -103,7 +104,7 @@ export function AlertRulesView({
               <option value="threshold">Batas kasus / minggu</option>
               <option value="always">Selalu alert (&gt;= 1 kasus)</option>
               <option value="manual">Manual per minggu</option>
-            </select>
+            </SearchSelect>
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">Min. Kasus / Mgg</label>
@@ -175,7 +176,7 @@ export function AlertRulesView({
                       )}
                     </td>
                     <td className="py-3 px-4 align-top">
-                      <select
+                      <SearchSelect
                         value={rule.mode}
                         onChange={(e) =>
                           onSaveRule({ ...rule, mode: e.target.value as AlertMode })
@@ -185,7 +186,7 @@ export function AlertRulesView({
                         <option value="threshold">Batas kasus / mgg</option>
                         <option value="always">Selalu alert</option>
                         <option value="manual">Manual saja</option>
-                      </select>
+                      </SearchSelect>
                     </td>
                     <td className="py-3 px-4 align-top">
                       <input

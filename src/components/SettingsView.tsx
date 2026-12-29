@@ -9,6 +9,7 @@ import {
   resizeImageFileToDataUrl,
 } from '../utils/printAssets';
 import { OfficialKopSurat, OfficialSignatureBlock } from './OfficialPrintParts';
+import { SearchSelect } from './SearchSelect';
 
 interface SettingsViewProps {
   profile: UnitProfile;
@@ -212,7 +213,7 @@ export function SettingsView({
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Provinsi</label>
-            <select
+            <SearchSelect
               value={form.provinsi}
               onChange={(e) => setForm({ ...form, provinsi: e.target.value })}
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
@@ -220,11 +221,11 @@ export function SettingsView({
               {PROVINSI_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>{opt}</option>
               ))}
-            </select>
+            </SearchSelect>
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Kab/Kota</label>
-            <select
+            <SearchSelect
               value={form.kabKota}
               onChange={(e) => setForm({ ...form, kabKota: e.target.value })}
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
@@ -232,7 +233,7 @@ export function SettingsView({
               {KAB_KOTA_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>{opt}</option>
               ))}
-            </select>
+            </SearchSelect>
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Kecamatan</label>
@@ -443,7 +444,7 @@ export function SettingsView({
           </label>
           <div className="inline-flex items-center gap-2">
             <span className="text-slate-600">Letak Stempel:</span>
-            <select
+            <SearchSelect
               value={cfg.stempelTarget}
               onChange={(e) =>
                 updateCfg('stempelTarget', e.target.value === 'pelapor' ? 'pelapor' : 'kepala')
@@ -452,7 +453,7 @@ export function SettingsView({
             >
               <option value="kepala">Sisi Kepala Puskesmas (Kiri)</option>
               <option value="pelapor">Sisi Petugas Surveilans (Kanan)</option>
-            </select>
+            </SearchSelect>
           </div>
         </div>
 

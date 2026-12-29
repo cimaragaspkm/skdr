@@ -37,6 +37,7 @@ import {
 } from '../utils/w2Report';
 import { getEbsReportsNeedingAttention, normalizeFaskesKey } from '../utils/ebsSyncCheck';
 import { CopyButton } from './CopyButton';
+import { SearchSelect } from './SearchSelect';
 
 interface UploadCasesViewProps {
   uid: string;
@@ -1117,7 +1118,7 @@ export function UploadCasesView({
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     Pilih Cepat Tanggal (EBS per Faskes)
                   </label>
-                  <select
+                  <SearchSelect
                     value={smartDate}
                     onChange={(e) => {
                       const d = e.target.value;
@@ -1131,7 +1132,7 @@ export function UploadCasesView({
                         );
                       applySmartSelection(d, stillExists ? smartDisease : '', skipAlreadyInput, smartFaskes);
                     }}
-                    className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+                    className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c] min-w-[165px]"
                   >
                     <option value="">-- Pilih tanggal --</option>
                     {availableDates.map((d) => (
@@ -1139,16 +1140,16 @@ export function UploadCasesView({
                         {d.date} ({d.count} kasus)
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     Faskes
                   </label>
-                  <select
+                  <SearchSelect
                     value={smartFaskes}
                     onChange={(e) => applySmartSelection(smartDate, smartDisease, skipAlreadyInput, e.target.value)}
-                    className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+                    className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c] min-w-[160px]"
                   >
                     <option value="">Semua faskes</option>
                     {availableFaskes.map((f) => (
@@ -1156,16 +1157,16 @@ export function UploadCasesView({
                         {f.label} ({f.count})
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     Penyakit (otomatis menandai)
                   </label>
-                  <select
+                  <SearchSelect
                     value={smartDisease}
                     onChange={(e) => applySmartSelection(smartDate, e.target.value, skipAlreadyInput, smartFaskes)}
-                    className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+                    className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c] min-w-[200px]"
                   >
                     <option value="">Semua penyakit pada tanggal ini</option>
                     {diseasesForSmartDate.map((item) => (
@@ -1173,7 +1174,7 @@ export function UploadCasesView({
                         {item.disease} ({item.count} kasus)
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </div>
                 <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 pb-1.5 cursor-pointer select-none">
                   <input
@@ -1256,10 +1257,10 @@ export function UploadCasesView({
                 className="w-full pl-9 pr-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
               />
             </div>
-            <select
+            <SearchSelect
               value={filterWeek}
               onChange={(e) => setFilterWeek(e.target.value)}
-              className="px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md"
+              className="px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md min-w-[155px]"
             >
               <option value="semua">Semua Minggu</option>
               {weeks.map((w) => (
@@ -1267,21 +1268,21 @@ export function UploadCasesView({
                   {w.replace('-W', ' · Minggu ')}
                 </option>
               ))}
-            </select>
-            <select
+            </SearchSelect>
+            <SearchSelect
               value={filterDisease}
               onChange={(e) => setFilterDisease(e.target.value)}
-              className="px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md"
+              className="px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md min-w-[165px]"
             >
               <option value="semua">Semua Penyakit</option>
               {diseases.map((d) => (
                 <option key={d} value={d}>{d}</option>
               ))}
-            </select>
-            <select
+            </SearchSelect>
+            <SearchSelect
               value={filterFaskes}
               onChange={(e) => setFilterFaskes(e.target.value)}
-              className="px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md"
+              className="px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md min-w-[160px]"
             >
               <option value="semua">Semua Faskes</option>
               {availableFaskes.map((f) => (
@@ -1289,16 +1290,16 @@ export function UploadCasesView({
                   {f.label} ({f.count})
                 </option>
               ))}
-            </select>
-            <select
+            </SearchSelect>
+            <SearchSelect
               value={filterMatch}
               onChange={(e) => setFilterMatch(e.target.value as 'semua' | 'cocok' | 'belum')}
-              className="px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md"
+              className="px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md min-w-[190px]"
             >
               <option value="semua">Semua Data (eRM &amp; SKDR)</option>
               <option value="cocok">Sudah Lengkap (Cocok eRM)</option>
               <option value="belum">Belum Cocok eRM</option>
-            </select>
+            </SearchSelect>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
