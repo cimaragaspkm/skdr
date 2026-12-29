@@ -8,6 +8,7 @@ import {
   ANALYSIS_RESPONSE_SCHEMA,
   ANALYSIS_SYSTEM_INSTRUCTION,
   EBS_NARRATIVE_SCHEMA,
+  GEMINI_TEXT_FALLBACK_MODEL,
   GEMINI_TEXT_MODEL,
   GEMINI_TTS_MODEL,
   NARRATION_SYSTEM_INSTRUCTION,
@@ -19,8 +20,11 @@ import {
   formatGeminiErrorMessage,
   normalizeTone,
   normalizeVoice,
+  parseJsonResponseSafely,
   sanitizeDataset,
   scanPotentialPiiServer,
+  shouldRetryWithFallback,
+  thinkingLevelForModel,
   verifyFirebaseBearerToken,
 } from './shared/aiPrompts';
 
@@ -66,6 +70,51 @@ async function requireAuth(req: Request, res: Response): Promise<boolean> {
     return false;
   }
   return true;
+}
+
+async function createTextInteractionWithFallback(
+  params: Omit<
+    Parameters<typeof ai.interactions.create>[0],
+    'model' | 'generation_config' | 'store' | 'stream'
+  >,
+) {
+  const models = [GEMINI_TEXT_MODEL, GEMINI_TEXT_FALLBACK_MODEL];
+  let lastErr: unknown = null;
+  for (let i = 0; i < models.length; i += 1) {
+    const model = models[i];
+    try {
+      return await Promise.race([
+        ai.interactions.create({
+          ...params,
+          model,
+          stream: false,
+          generation_config: {
+            thinking_level: thinkingLevelForModel(model),
+          },
+          store: false,
+        }),
+        new Promise<never>((_resolve, reject) => {
+          setTimeout(() => {
+            const err = new Error('Permintaan ke layanan AI timeout.') as Error & { status?: number };
+            err.status = 504;
+            reject(err);
+          }, i === 0 ? 22000 : 20000);
+        }),
+      ]);
+    } catch (err) {
+      lastErr = err;
+      const status =
+        typeof (err as { status?: number })?.status === 'number'
+          ? (err as { status: number }).status
+          : 502;
+      const msg = err instanceof Error ? err.message : String(err || '');
+      if (i < models.length - 1 && shouldRetryWithFallback(status, msg)) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr;
 }
 
 function handleUpstreamError(err: unknown, res: Response) {
@@ -115,8 +164,7 @@ async function startServer() {
     }
 
     try {
-      const interaction = await ai.interactions.create({
-        model: GEMINI_TEXT_MODEL,
+      const interaction = await createTextInteractionWithFallback({
         system_instruction: NARRATION_SYSTEM_INSTRUCTION,
         input: buildNarrationUserPrompt({
           dataset,
@@ -125,10 +173,6 @@ async function startServer() {
           currentDraft: mode === 'polish' ? currentDraft : undefined,
           instruction: instruction || undefined,
         }),
-        generation_config: {
-          thinking_level: 'low',
-        },
-        store: false,
       });
 
       const text = (interaction.output_text || '').trim();
@@ -165,8 +209,7 @@ async function startServer() {
     }
 
     try {
-      const interaction = await ai.interactions.create({
-        model: GEMINI_TEXT_MODEL,
+      const interaction = await createTextInteractionWithFallback({
         system_instruction: ANALYSIS_SYSTEM_INSTRUCTION,
         input: buildAnalysisUserPrompt(dataset, focus || undefined),
         response_format: {
@@ -174,10 +217,6 @@ async function startServer() {
           mime_type: 'application/json',
           schema: ANALYSIS_RESPONSE_SCHEMA,
         },
-        generation_config: {
-          thinking_level: 'low',
-        },
-        store: false,
       });
 
       const rawJson = (interaction.output_text || '').trim();
@@ -185,7 +224,7 @@ async function startServer() {
         res.status(502).json({ error: 'Model AI mengembalikan hasil kosong. Silakan coba ulang.' });
         return;
       }
-      const analysis = JSON.parse(rawJson);
+      const analysis = parseJsonResponseSafely(rawJson);
       res.json({ analysis });
     } catch (err) {
       handleUpstreamError(err, res);
@@ -287,6 +326,7 @@ async function startServer() {
             'tanggalMulaiBergejala',
             'tanggalDatangFaskes',
             'ringkasanUmurJk',
+            'desaTersebar',
             'gejalaSaatIni',
             'kronologiSaatIni',
             'dataPendukungSaatIni',
@@ -331,8 +371,7 @@ async function startServer() {
     }
 
     try {
-      const interaction = await ai.interactions.create({
-        model: GEMINI_TEXT_MODEL,
+      const interaction = await createTextInteractionWithFallback({
         system_instruction: STAFF_FORM_NARRATIVE_SYSTEM_INSTRUCTION,
         input: buildFormNarrativePrompt({
           formType,
@@ -344,10 +383,6 @@ async function startServer() {
           mime_type: 'application/json',
           schema: formType === 'ebs' ? EBS_NARRATIVE_SCHEMA : ALERT_NARRATIVE_SCHEMA,
         },
-        generation_config: {
-          thinking_level: 'low',
-        },
-        store: false,
       });
 
       const rawJson = (interaction.output_text || '').trim();
@@ -355,7 +390,7 @@ async function startServer() {
         res.status(502).json({ error: 'Model AI mengembalikan hasil kosong. Silakan coba ulang.' });
         return;
       }
-      res.json({ narrative: JSON.parse(rawJson) });
+      res.json({ narrative: parseJsonResponseSafely(rawJson) });
     } catch (err) {
       handleUpstreamError(err, res);
     }

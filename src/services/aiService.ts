@@ -58,7 +58,14 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
   if (!user) {
     throw new Error('Silakan login terlebih dahulu untuk menggunakan fitur AI.');
   }
-  const token = await user.getIdToken();
+  let token: string;
+  try {
+    token = await user.getIdToken();
+  } catch {
+    throw new Error(
+      'Gagal memperbarui sesi login (periksa koneksi internet). Muat ulang halaman lalu coba lagi.',
+    );
+  }
   return {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${token}`,
@@ -67,16 +74,60 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {
   const headers = await getAuthHeaders();
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-  });
-  const data = (await resp.json().catch(() => ({}))) as { error?: string } & T;
-  if (!resp.ok) {
-    throw new Error(data.error || `Permintaan AI gagal (${resp.status}).`);
+  const payload = JSON.stringify(body);
+  const maxAttempts = 2;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 45000);
+    try {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: payload,
+        signal: controller.signal,
+      });
+      const rawText = await resp.text();
+      let data = {} as { error?: string } & T;
+      try {
+        data = rawText ? (JSON.parse(rawText) as { error?: string } & T) : ({} as { error?: string } & T);
+      } catch {
+        data = {} as { error?: string } & T;
+      }
+      if (!resp.ok) {
+        if (resp.status >= 502 && resp.status <= 504 && attempt < maxAttempts) {
+          await new Promise((r) => window.setTimeout(r, 800));
+          continue;
+        }
+        throw new Error(
+          data.error ||
+            (resp.status === 504 || resp.status === 524
+              ? 'Server AI terlalu lama merespons. Silakan klik ulang.'
+              : `Permintaan AI gagal (${resp.status}). Silakan coba lagi.`),
+        );
+      }
+      return data;
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new Error(
+          'Waktu tunggu AI habis. Periksa koneksi internet lalu klik ulang beberapa saat lagi.',
+        );
+      }
+      if (err instanceof TypeError) {
+        if (attempt < maxAttempts) {
+          await new Promise((r) => window.setTimeout(r, 800));
+          continue;
+        }
+        throw new Error(
+          'Tidak dapat terhubung ke server AI (koneksi terputus atau waktu tunggu habis). Periksa internet lalu coba lagi.',
+        );
+      }
+      throw err;
+    } finally {
+      window.clearTimeout(timer);
+    }
   }
-  return data;
+  throw new Error('Gagal memproses permintaan AI. Silakan coba lagi.');
 }
 
 /**

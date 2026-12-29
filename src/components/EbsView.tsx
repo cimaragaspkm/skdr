@@ -38,9 +38,12 @@ import {
   sumBuckets,
 } from '../utils/surveillanceCopy';
 import {
+  collectUniqueDesaFromBnba,
+  detectStaleEbsKronologiCount,
   findUnlinkedNewCasesForEbs,
   hasPendingSkdrUpdateFlag,
   mergeCasesIntoEbsDraft,
+  rebuildEbsSummaryFromBnba,
   stripUpdateSkdrTag,
 } from '../utils/ebsSyncCheck';
 import { dmySortKey, formatAgeLabel, titleCasePlace } from '../utils/fileParser';
@@ -237,6 +240,7 @@ export function EbsView({
 
   const fullCopyText = draft ? formatEbsFullCopyText(draft.payload, draft.nomorEbsResmi) : '';
   const bnbaList = draft?.payload.bnbaSnapshot || [];
+  const staleKronologiCount = draft ? detectStaleEbsKronologiCount(draft.payload) : null;
   const bnbaTsvText = useMemo(
     () => (bnbaList.length > 0 ? formatBnbaAsTsv(bnbaList) : ''),
     [bnbaList],
@@ -276,11 +280,23 @@ export function EbsView({
 
   async function handleAiEbsNarrative(officerNote: string) {
     if (!draft) return;
+    const syncedPayload = staleKronologiCount !== null
+      ? rebuildEbsSummaryFromBnba(draft.payload)
+      : draft.payload;
+    const desaUnik = collectUniqueDesaFromBnba(syncedPayload.bnbaSnapshot || []);
+    const syncedPria = sumBuckets(syncedPayload.pria);
+    const syncedWanita = sumBuckets(syncedPayload.wanita);
+    const effectiveTotal = Math.max(
+      Number(syncedPayload.jumlahKasus) || 0,
+      syncedPria + syncedWanita,
+      (syncedPayload.bnbaSnapshot || []).length,
+    );
+
     const fieldsToCheck = [
-      draft.payload.gejala,
-      draft.payload.informasiKronologi,
-      draft.payload.dataPendukung,
-      draft.payload.uraianPengendalianRisiko,
+      syncedPayload.gejala,
+      syncedPayload.informasiKronologi,
+      syncedPayload.dataPendukung,
+      syncedPayload.uraianPengendalianRisiko,
     ].join('\n');
     const piiHits = scanTextForPotentialPii(fieldsToCheck);
     if (piiHits.length > 0) {
@@ -293,33 +309,47 @@ export function EbsView({
       formType: 'ebs',
       officerNote,
       contextData: {
-        penyakit: draft.payload.penyakitTerverifikasi || draft.payload.penyakitRumor,
-        jumlahKasus: draft.payload.jumlahKasus,
-        jumlahKematian: draft.payload.jumlahKematian,
-        statusKejadian: draft.payload.statusKejadian,
-        tanggalMulaiBergejala: draft.payload.tanggalMulaiBergejala,
-        tanggalDatangFaskes: draft.payload.tanggalDatangFaskes,
-        ringkasanUmurJk: `Laki-laki: ${totalPria}, Perempuan: ${totalWanita}`,
-        gejalaSaatIni: draft.payload.gejala,
-        kronologiSaatIni: draft.payload.informasiKronologi,
-        dataPendukungSaatIni: draft.payload.dataPendukung,
-        pengendalianSaatIni: draft.payload.uraianPengendalianRisiko,
-        jenisTatalaksana: draft.payload.jenisTatalaksana,
-        hasilLab: draft.payload.hasilLaboratorium,
+        penyakit: syncedPayload.penyakitTerverifikasi || syncedPayload.penyakitRumor,
+        jumlahKasus: effectiveTotal,
+        jumlahKematian: syncedPayload.jumlahKematian,
+        statusKejadian: syncedPayload.statusKejadian,
+        tanggalMulaiBergejala: syncedPayload.tanggalMulaiBergejala,
+        tanggalDatangFaskes: syncedPayload.tanggalDatangFaskes,
+        ringkasanUmurJk: `Laki-laki: ${syncedPria}, Perempuan: ${syncedWanita}`,
+        desaTersebar: desaUnik.join(', '),
+        gejalaSaatIni: syncedPayload.gejala,
+        kronologiSaatIni: syncedPayload.informasiKronologi,
+        dataPendukungSaatIni: syncedPayload.dataPendukung,
+        pengendalianSaatIni: syncedPayload.uraianPengendalianRisiko,
+        jenisTatalaksana: syncedPayload.jenisTatalaksana,
+        hasilLab: syncedPayload.hasilLaboratorium,
       },
     });
     onUpdateDraft({
       ...draft,
       payload: {
-        ...draft.payload,
-        gejala: result.gejala || draft.payload.gejala,
-        informasiKronologi: result.informasiKronologi || draft.payload.informasiKronologi,
-        dataPendukung: result.dataPendukung || draft.payload.dataPendukung,
+        ...syncedPayload,
+        gejala: result.gejala || syncedPayload.gejala,
+        informasiKronologi: result.informasiKronologi || syncedPayload.informasiKronologi,
+        dataPendukung: result.dataPendukung || syncedPayload.dataPendukung,
         uraianPengendalianRisiko:
-          result.uraianPengendalianRisiko || draft.payload.uraianPengendalianRisiko,
+          result.uraianPengendalianRisiko || syncedPayload.uraianPengendalianRisiko,
       },
     });
-    onNotify?.('Isian narasi EBS dirapikan dengan bahasa sederhana ala petugas.', 'ok');
+    onNotify?.('Isian narasi EBS dirapikan sesuai data terbaru dengan bahasa sederhana ala petugas.', 'ok');
+  }
+
+  function handleRefreshEbsSummary() {
+    if (!draft) return;
+    const refreshed = rebuildEbsSummaryFromBnba(draft.payload);
+    onUpdateDraft({
+      ...draft,
+      payload: refreshed,
+    });
+    onNotify?.(
+      `Ringkasan gejala & kronologi diperbarui ke ${refreshed.jumlahKasus} kasus terbaru. Jangan lupa klik Simpan.`,
+      'ok',
+    );
   }
 
   return (
@@ -706,7 +736,7 @@ export function EbsView({
                         if (addedCount > 0) {
                           onUpdateDraft(updatedDraft);
                           onNotify?.(
-                            `+${addedCount} kasus tgl ${draft.payload.tanggalLaporan} digabungkan.${
+                            `+${addedCount} kasus tgl ${draft.payload.tanggalLaporan} digabungkan & ringkasan kronologi/gejala ikut diperbarui.${
                               wasAlreadySubmitted
                                 ? ' Formulir ditandai Perlu Update di SKDR — klik Simpan lalu sesuaikan di skdr.kemenkes.go.id.'
                                 : ' Jangan lupa klik Simpan.'
@@ -1215,6 +1245,27 @@ export function EbsView({
                         placeholder="Masukan opsional (mis: 1 kasus suspek campak warga luar Kecamatan Cimaragas, pasien rawat jalan dan sudah diberi edukasi)"
                         onGenerate={handleAiEbsNarrative}
                       />
+                      {staleKronologiCount !== null && (
+                        <div className="px-3.5 py-2.5 bg-[#fffbeb] border border-[#fde68a] rounded-md flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-start gap-2 text-xs text-[#92400e] min-w-0">
+                            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                            <span>
+                              Teks kronologi masih menyebut{' '}
+                              <strong>{staleKronologiCount} kasus</strong>, sedangkan data terbaru
+                              sudah <strong>{Math.max(draft.payload.jumlahKasus, totalGrid, bnbaList.length)} kasus</strong>{' '}
+                              (L: {totalPria}, P: {totalWanita}).
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleRefreshEbsSummary}
+                            className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-white bg-[#b45309] rounded-md hover:bg-[#92400e] transition-colors whitespace-nowrap shrink-0"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            <span>Perbarui Ringkasan ({Math.max(draft.payload.jumlahKasus, totalGrid, bnbaList.length)} kasus)</span>
+                          </button>
+                        </div>
+                      )}
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="text-xs font-medium text-slate-700">6. Gejala</label>
@@ -1228,15 +1279,27 @@ export function EbsView({
                         />
                       </div>
                       <div>
-                        <div className="flex items-center justify-between mb-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                           <label className="text-xs font-medium text-slate-700">
                             10. Informasi dan Kronologi Kejadian
                           </label>
-                          <CopyButton
-                            compact
-                            label="Salin Kronologi"
-                            text={draft.payload.informasiKronologi}
-                          />
+                          <div className="flex items-center gap-1.5">
+                            {bnbaList.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={handleRefreshEbsSummary}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#0f4c5c] bg-[#eef5f7] border border-[#d1e3e8] rounded hover:bg-[#dcebef] transition-colors whitespace-nowrap"
+                              >
+                                <RefreshCw className="w-3 h-3" />
+                                <span>Segarkan dari Data</span>
+                              </button>
+                            )}
+                            <CopyButton
+                              compact
+                              label="Salin Kronologi"
+                              text={draft.payload.informasiKronologi}
+                            />
+                          </div>
                         </div>
                         <textarea
                           rows={4}

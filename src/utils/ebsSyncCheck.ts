@@ -7,8 +7,14 @@ import type {
   SkdrCaseRecord,
   SkdrSyncStatus,
 } from '../types';
-import { dmySortKey, formatAgeLabel, titleCasePlace } from './fileParser';
-import { bucketForCase, buildBnbaSnapshot } from './surveillanceCopy';
+import {
+  cleanNumberFromText,
+  dmySortKey,
+  formatAgeLabel,
+  subtractDaysDmy,
+  titleCasePlace,
+} from './fileParser';
+import { bucketForCase, buildBnbaSnapshot, sumBuckets } from './surveillanceCopy';
 
 export const UPDATE_SKDR_TAG = '[PERLU UPDATE SKDR]';
 
@@ -153,6 +159,178 @@ function todayDmy(): string {
   return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
 }
 
+export function collectUniqueDesaFromBnba(bnba: BnbaCaseItem[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of bnba) {
+    const clean = titleCasePlace(item.kelurahan || '');
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(clean);
+  }
+  return result;
+}
+
+function mergeUniqueSymptoms(existingText: string, bnba: BnbaCaseItem[], maxItems = 10): string {
+  const seen = new Set<string>();
+  const items: string[] = [];
+  const pushItem = (raw: string) => {
+    const cleaned = raw.replace(/\s+/g, ' ').replace(/^[;\-•,\s]+|[;,\s.]+$/g, '').trim();
+    if (!cleaned || cleaned === '-') return;
+    if (/^keluhan klinis utama sesuai kasus/i.test(cleaned)) return;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    items.push(cleaned);
+  };
+
+  for (const part of (existingText || '').split(/[;\n]+/)) {
+    pushItem(part);
+  }
+  for (const item of bnba) {
+    if (items.length >= maxItems) break;
+    pushItem(item.keluhanUtama || '');
+  }
+
+  if (items.length === 0) return existingText;
+  return `${items.slice(0, maxItems).join('; ')}.`;
+}
+
+const MULTI_KRONO_RE =
+  /^(Pada\s+\S+\s+[^\n.]+?\s+merekap\s+)(\d+)(\s+kasus\s+[^\n.(]+?)\s*\(laki-laki\s+(\d+),\s*perempuan\s+(\d+)\)(?:\s+yang\s+tersebar\s+di\s+Desa\s+[^\n.]+)?\./i;
+
+const SINGLE_KRONO_RE =
+  /^Pada\s+(\S+)\s+([^\n.]+?)\s+menemukan\s+1\s+kasus\s+baru\s+([^\n(]+?)(?:\s*\([^)]+\))?\s+pada\s+[^\n.]+\./i;
+
+/**
+ * Mendeteksi bila teks pembuka "10. Informasi dan Kronologi Kejadian" masih menyebut
+ * jumlah kasus atau L/P lama dibanding angka terbaru pada formulir EBS.
+ */
+export function detectStaleEbsKronologiCount(payload: EbsFormPayload): number | null {
+  const text = (payload.informasiKronologi || '').trim();
+  if (!text) return null;
+  const totalPria = sumBuckets(payload.pria);
+  const totalWanita = sumBuckets(payload.wanita);
+  const targetKasus = Math.max(
+    Number(payload.jumlahKasus) || 0,
+    totalPria + totalWanita,
+    (payload.bnbaSnapshot || []).length,
+  );
+
+  const multiMatch = text.match(MULTI_KRONO_RE);
+  if (multiMatch) {
+    const oldCount = Number(multiMatch[2]);
+    const oldL = Number(multiMatch[4]);
+    const oldP = Number(multiMatch[5]);
+    if (oldCount !== targetKasus || (totalPria + totalWanita > 0 && (oldL !== totalPria || oldP !== totalWanita))) {
+      return oldCount;
+    }
+    return null;
+  }
+
+  if (SINGLE_KRONO_RE.test(text) && targetKasus > 1) {
+    return 1;
+  }
+  return null;
+}
+
+function buildCompactBnbaSummaryList(bnba: BnbaCaseItem[]): string {
+  const lines = bnba.slice(0, 15).map((b, idx) => {
+    const jk = b.jenisKelamin || '-';
+    const desa = b.kelurahan ? `, Desa ${titleCasePlace(b.kelurahan)}` : '';
+    return `${idx + 1}. ${b.inisial}, ${b.umur}, ${jk}${desa} (${b.tglPeriksa})`;
+  });
+  if (bnba.length > 15) {
+    lines.push(`...dan ${bnba.length - 15} kasus lainnya (lihat tab BNBA).`);
+  }
+  return `Daftar ringkas kasus:\n${lines.join('\n')}`;
+}
+
+/**
+ * Memperbarui ringkasan Gejala, Tanggal Mulai/Datang, dan paragraf pembuka Kronologi
+ * agar selalu sinkron dengan total kasus, L/P, dan sebaran desa terbaru.
+ * Kalimat khusus tambahan dari petugas tetap dipertahankan.
+ */
+export function rebuildEbsSummaryFromBnba(payload: EbsFormPayload): EbsFormPayload {
+  const bnba = payload.bnbaSnapshot || [];
+  const totalPria = sumBuckets(payload.pria);
+  const totalWanita = sumBuckets(payload.wanita);
+  const lakiCount =
+    totalPria + totalWanita > 0 ? totalPria : bnba.filter((b) => b.jenisKelamin === 'L').length;
+  const prCount =
+    totalPria + totalWanita > 0 ? totalWanita : bnba.filter((b) => b.jenisKelamin === 'P').length;
+  const totalKasus = Math.max(Number(payload.jumlahKasus) || 0, totalPria + totalWanita, bnba.length);
+
+  const desaList = collectUniqueDesaFromBnba(bnba);
+  const desaPhrase = desaList.length > 0 ? ` yang tersebar di Desa ${desaList.join(', ')}` : '';
+
+  // Tanggal mulai & datang terbaru
+  const onsetDates = [
+    ...bnba
+      .map((b) => (b.tglPeriksa ? subtractDaysDmy(b.tglPeriksa, cleanNumberFromText(b.lamaSakit)) : ''))
+      .filter(Boolean),
+    payload.tanggalMulaiBergejala,
+  ]
+    .filter(Boolean)
+    .sort((a, b) => dmySortKey(a) - dmySortKey(b));
+  const earliestOnset = onsetDates[0] || payload.tanggalMulaiBergejala;
+
+  const visitDates = [...bnba.map((b) => b.tglPeriksa).filter(Boolean), payload.tanggalDatangFaskes]
+    .filter(Boolean)
+    .sort((a, b) => dmySortKey(a) - dmySortKey(b));
+  const latestVisit = visitDates[visitDates.length - 1] || payload.tanggalDatangFaskes;
+
+  const nextGejala = bnba.length > 0 ? mergeUniqueSymptoms(payload.gejala, bnba) : payload.gejala;
+
+  // Perbarui paragraf pembuka & tanggal di informasiKronologi tanpa menghapus catatan kustom petugas
+  let rawKrono = (payload.informasiKronologi || '').trim();
+  const unitLabel = (payload.unitPelapor || 'PKM. CIMARAGAS').replace(/^PKM\.?\s*/i, 'UPTD Puskesmas ');
+  const penyakitLower = (payload.penyakitTerverifikasi || payload.penyakitRumor || 'penyakit').toLowerCase();
+
+  if (MULTI_KRONO_RE.test(rawKrono)) {
+    rawKrono = rawKrono.replace(
+      MULTI_KRONO_RE,
+      (_m, prefix: string, _oldN: string, middle: string) =>
+        `${prefix}${totalKasus}${middle} (laki-laki ${lakiCount}, perempuan ${prCount})${desaPhrase}.`,
+    );
+  } else if (SINGLE_KRONO_RE.test(rawKrono) && totalKasus > 1) {
+    const restParagraphs = rawKrono
+      .split(/\n{2,}/)
+      .slice(1)
+      .join('\n\n')
+      .trim();
+    const opening = `Pada ${payload.tanggalLaporan} ${unitLabel} merekap ${totalKasus} kasus ${penyakitLower} (laki-laki ${lakiCount}, perempuan ${prCount})${desaPhrase}. Tanggal mulai bergejala antara ${earliestOnset} s.d. ${latestVisit}. Tidak ada kematian dan belum ada pengambilan spesimen. Belum dinyatakan KLB; pemantauan harian tetap berjalan.`;
+    rawKrono = restParagraphs ? `${opening}\n\n${restParagraphs}` : opening;
+  } else if (!rawKrono) {
+    rawKrono = `Pada ${payload.tanggalLaporan} ${unitLabel} merekap ${totalKasus} kasus ${penyakitLower} (laki-laki ${lakiCount}, perempuan ${prCount})${desaPhrase}. Tanggal mulai bergejala antara ${earliestOnset} s.d. ${latestVisit}.`;
+  }
+
+  // Sinkronkan rentang tanggal mulai bergejala jika memakai kalimat standar
+  rawKrono = rawKrono.replace(
+    /Tanggal mulai bergejala antara\s+\S+\s+s\.d\.\s+\S+\./i,
+    `Tanggal mulai bergejala antara ${earliestOnset} s.d. ${latestVisit}.`,
+  );
+
+  // Perbarui blok daftar ringkas bila sudah ada dan ada snapshot BNBA
+  if (bnba.length > 1) {
+    const compactList = buildCompactBnbaSummaryList(bnba);
+    if (/Daftar ringkas kasus:[\s\S]*$/i.test(rawKrono)) {
+      rawKrono = rawKrono.replace(/Daftar ringkas kasus:[\s\S]*$/i, compactList);
+    }
+  }
+
+  return {
+    ...payload,
+    jumlahKasus: totalKasus,
+    gejala: nextGejala,
+    tanggalMulaiBergejala: earliestOnset,
+    tanggalDatangFaskes: latestVisit,
+    informasiKronologi: rawKrono,
+  };
+}
+
 /**
  * Menggabungkan kasus susulan ke draf Formulir EBS yang sudah ada tanpa menghapus data lama,
  * menjaga nomorEbsResmi tetap utuh, dan memberi penanda [PERLU UPDATE SKDR] bila sebelumnya sudah diinput.
@@ -193,7 +371,7 @@ export function mergeCasesIntoEbsDraft(
   const addedBnba = buildBnbaSnapshot(toAdd);
   const mergedBnbaMap = new Map<string, BnbaCaseItem>();
   for (const item of [...existingBnba, ...addedBnba]) {
-    const key = item.idSkdr || `${item.namaPasien.toLowerCase()}|${item.tglPeriksa}`;
+    const key = item.idSkdr || `${(item.namaPasien || '').toLowerCase()}|${item.tglPeriksa}`;
     if (!mergedBnbaMap.has(key)) {
       mergedBnbaMap.set(key, item);
     }
@@ -202,7 +380,7 @@ export function mergeCasesIntoEbsDraft(
     .sort(
       (a, b) =>
         dmySortKey(a.tglPeriksa) - dmySortKey(b.tglPeriksa) ||
-        a.namaPasien.localeCompare(b.namaPasien),
+        (a.namaPasien || '').localeCompare(b.namaPasien || ''),
     )
     .map((item, idx) => ({ ...item, no: idx + 1 }));
 
@@ -231,10 +409,23 @@ export function mergeCasesIntoEbsDraft(
   }
 
   const updateDate = todayDmy();
+  const basePayload = rebuildEbsSummaryFromBnba({
+    ...draft.payload,
+    jumlahKasus: nextJumlahKasus,
+    pria,
+    wanita,
+    tanggalDatangFaskes: latestVisitDate,
+    bnbaSnapshot: mergedBnba,
+  });
+
+  // Bila daftar ringkas belum ada, cantumkan rincian singkat kasus susulan
   const extraKronologi = `Tambahan kasus susulan (${updateDate}, +${toAdd.length} kasus):\n${addedSummaryLines.join('\n')}`;
-  const nextKronologi = draft.payload.informasiKronologi?.trim()
-    ? `${draft.payload.informasiKronologi.trim()}\n\n${extraKronologi}`
-    : extraKronologi;
+  const hasCompactList = /Daftar ringkas kasus:/i.test(basePayload.informasiKronologi);
+  const nextKronologi = hasCompactList
+    ? basePayload.informasiKronologi
+    : basePayload.informasiKronologi.trim()
+      ? `${basePayload.informasiKronologi.trim()}\n\n${extraKronologi}`
+      : extraKronologi;
 
   const wasAlreadySubmitted =
     draft.skdrStatus === 'sudah_diinput' ||
@@ -276,13 +467,8 @@ export function mergeCasesIntoEbsDraft(
       catatanPetugas: nextCatatan,
       linkedCaseIds: nextLinkedIds,
       payload: {
-        ...draft.payload,
-        jumlahKasus: nextJumlahKasus,
-        pria,
-        wanita,
-        tanggalDatangFaskes: latestVisitDate,
+        ...basePayload,
         informasiKronologi: nextKronologi,
-        bnbaSnapshot: mergedBnba,
       },
     },
     addedCount: toAdd.length,

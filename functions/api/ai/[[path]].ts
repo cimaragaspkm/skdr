@@ -3,6 +3,7 @@ import {
   ANALYSIS_RESPONSE_SCHEMA,
   ANALYSIS_SYSTEM_INSTRUCTION,
   EBS_NARRATIVE_SCHEMA,
+  GEMINI_TEXT_FALLBACK_MODEL,
   GEMINI_TEXT_MODEL,
   GEMINI_TTS_MODEL,
   NARRATION_SYSTEM_INSTRUCTION,
@@ -14,8 +15,11 @@ import {
   formatGeminiErrorMessage,
   normalizeTone,
   normalizeVoice,
+  parseJsonResponseSafely,
   sanitizeDataset,
   scanPotentialPiiServer,
+  shouldRetryWithFallback,
+  thinkingLevelForModel,
   verifyFirebaseBearerToken,
 } from '../../../shared/aiPrompts';
 
@@ -78,17 +82,33 @@ async function callGeminiInteractions(
   apiKey: string,
   apiVersion: 'v1' | 'v1beta',
   payload: Record<string, unknown>,
+  timeoutMs = 25000,
 ): Promise<InteractionApiResponse> {
   const url = `https://generativelanguage.googleapis.com/${apiVersion}/interactions`;
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-      'User-Agent': 'aistudio-build',
-    },
-    body: JSON.stringify(payload),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let resp: Response;
+  try {
+    resp = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+        'User-Agent': 'aistudio-build',
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    const wrapped = new Error(
+      isAbort ? 'Permintaan ke layanan AI timeout.' : err instanceof Error ? err.message : 'Gagal menghubungi layanan AI.',
+    ) as Error & { status?: number };
+    wrapped.status = isAbort ? 504 : 502;
+    throw wrapped;
+  } finally {
+    clearTimeout(timer);
+  }
   const data = (await resp.json().catch(() => ({}))) as InteractionApiResponse;
   if (!resp.ok) {
     const errMsg = data?.error?.message || `Gemini API error (${resp.status})`;
@@ -97,6 +117,44 @@ async function callGeminiInteractions(
     throw err;
   }
   return data;
+}
+
+async function callGeminiTextWithFallback(
+  apiKey: string,
+  basePayload: Record<string, unknown>,
+): Promise<InteractionApiResponse> {
+  const models = [GEMINI_TEXT_MODEL, GEMINI_TEXT_FALLBACK_MODEL];
+  let lastErr: unknown = null;
+  for (let i = 0; i < models.length; i += 1) {
+    const model = models[i];
+    try {
+      return await callGeminiInteractions(
+        apiKey,
+        'v1beta',
+        {
+          ...basePayload,
+          model,
+          generation_config: {
+            thinking_level: thinkingLevelForModel(model),
+          },
+          store: false,
+        },
+        i === 0 ? 22000 : 20000,
+      );
+    } catch (err) {
+      lastErr = err;
+      const status =
+        typeof (err as { status?: number })?.status === 'number'
+          ? (err as { status: number }).status
+          : 502;
+      const msg = err instanceof Error ? err.message : String(err || '');
+      if (i < models.length - 1 && shouldRetryWithFallback(status, msg)) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr;
 }
 
 function extractOutputText(data: InteractionApiResponse): string {
@@ -141,6 +199,10 @@ export async function onRequest(context: PagesFunctionContext): Promise<Response
   const { request, env } = context;
   const url = new URL(request.url);
   const path = url.pathname;
+
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204 });
+  }
 
   if (path === '/api/ai/status' && request.method === 'GET') {
     return jsonResponse({ configured: Boolean(env.GEMINI_API_KEY) });
@@ -195,8 +257,7 @@ export async function onRequest(context: PagesFunctionContext): Promise<Response
         );
       }
 
-      const data = await callGeminiInteractions(apiKey, 'v1beta', {
-        model: GEMINI_TEXT_MODEL,
+      const data = await callGeminiTextWithFallback(apiKey, {
         system_instruction: NARRATION_SYSTEM_INSTRUCTION,
         input: buildNarrationUserPrompt({
           dataset,
@@ -205,10 +266,6 @@ export async function onRequest(context: PagesFunctionContext): Promise<Response
           currentDraft: mode === 'polish' ? currentDraft : undefined,
           instruction: instruction || undefined,
         }),
-        generation_config: {
-          thinking_level: 'low',
-        },
-        store: false,
       });
 
       const text = extractOutputText(data);
@@ -234,8 +291,7 @@ export async function onRequest(context: PagesFunctionContext): Promise<Response
         );
       }
 
-      const data = await callGeminiInteractions(apiKey, 'v1beta', {
-        model: GEMINI_TEXT_MODEL,
+      const data = await callGeminiTextWithFallback(apiKey, {
         system_instruction: ANALYSIS_SYSTEM_INSTRUCTION,
         input: buildAnalysisUserPrompt(dataset, focus || undefined),
         response_format: {
@@ -243,17 +299,13 @@ export async function onRequest(context: PagesFunctionContext): Promise<Response
           mime_type: 'application/json',
           schema: ANALYSIS_RESPONSE_SCHEMA,
         },
-        generation_config: {
-          thinking_level: 'low',
-        },
-        store: false,
       });
 
       const rawJson = extractOutputText(data);
       if (!rawJson) {
         return jsonResponse({ error: 'Model AI mengembalikan hasil kosong. Silakan coba ulang.' }, 502);
       }
-      return jsonResponse({ analysis: JSON.parse(rawJson) });
+      return jsonResponse({ analysis: parseJsonResponseSafely(rawJson) });
     }
 
     if (path === '/api/ai/tts') {
@@ -336,6 +388,7 @@ export async function onRequest(context: PagesFunctionContext): Promise<Response
               'tanggalMulaiBergejala',
               'tanggalDatangFaskes',
               'ringkasanUmurJk',
+              'desaTersebar',
               'gejalaSaatIni',
               'kronologiSaatIni',
               'dataPendukungSaatIni',
@@ -381,8 +434,7 @@ export async function onRequest(context: PagesFunctionContext): Promise<Response
         );
       }
 
-      const data = await callGeminiInteractions(apiKey, 'v1beta', {
-        model: GEMINI_TEXT_MODEL,
+      const data = await callGeminiTextWithFallback(apiKey, {
         system_instruction: STAFF_FORM_NARRATIVE_SYSTEM_INSTRUCTION,
         input: buildFormNarrativePrompt({
           formType,
@@ -394,17 +446,13 @@ export async function onRequest(context: PagesFunctionContext): Promise<Response
           mime_type: 'application/json',
           schema: formType === 'ebs' ? EBS_NARRATIVE_SCHEMA : ALERT_NARRATIVE_SCHEMA,
         },
-        generation_config: {
-          thinking_level: 'low',
-        },
-        store: false,
       });
 
       const rawJson = extractOutputText(data);
       if (!rawJson) {
         return jsonResponse({ error: 'Model AI mengembalikan hasil kosong. Silakan coba ulang.' }, 502);
       }
-      return jsonResponse({ narrative: JSON.parse(rawJson) });
+      return jsonResponse({ narrative: parseJsonResponseSafely(rawJson) });
     }
 
     return jsonResponse({ error: 'Endpoint AI tidak ditemukan.' }, 404);

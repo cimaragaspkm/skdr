@@ -9,9 +9,40 @@ export const ALLOWED_TTS_VOICES: ReadonlySet<string> = new Set<TtsVoiceName>([
   'Fenrir',
 ]);
 
-export const GEMINI_TEXT_MODEL = 'gemini-helium';
+export const GEMINI_TEXT_MODEL = 'gemini-3.5-flash-lite';
+export const GEMINI_TEXT_FALLBACK_MODEL = 'gemini-helium';
 export const GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 export const FIREBASE_PROJECT_ID = 'golden-flames-zm2sj';
+
+export function thinkingLevelForModel(model: string): 'minimal' | 'low' {
+  return model === 'gemini-3.5-flash-lite' ? 'minimal' : 'low';
+}
+
+export function shouldRetryWithFallback(status: number, message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    status === 404 ||
+    status === 429 ||
+    status === 500 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504 ||
+    lower.includes('high demand') ||
+    lower.includes('service_unavailable') ||
+    lower.includes('temporarily unavailable') ||
+    lower.includes('timeout') ||
+    lower.includes('aborted')
+  );
+}
+
+export function parseJsonResponseSafely<T = unknown>(raw: string): T {
+  const trimmed = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(trimmed) as T;
+}
 
 export interface SanitizedDiseaseRow {
   penyakit: string;
@@ -522,6 +553,19 @@ export function formatGeminiErrorMessage(status: number, rawMessage: string): {
     return {
       httpStatus: 502,
       message: 'Model AI yang diminta tidak tersedia di endpoint saat ini.',
+    };
+  }
+  if (
+    status === 503 ||
+    status === 504 ||
+    lower.includes('high demand') ||
+    lower.includes('service_unavailable') ||
+    lower.includes('timeout') ||
+    lower.includes('aborted')
+  ) {
+    return {
+      httpStatus: 503,
+      message: 'Layanan AI sedang sibuk atau waktu tunggu habis. Silakan coba klik ulang beberapa detik lagi.',
     };
   }
   return {
