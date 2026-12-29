@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Building2, CheckCircle2, Clock, Megaphone } from 'lucide-react';
 import { useMemo } from 'react';
 import {
   Bar,
@@ -13,11 +13,13 @@ import {
 import type {
   AlertVerificationDoc,
   EbsReportDoc,
+  SbmReportDoc,
   SkdrCaseRecord,
   UnitProfile,
   W2ReportDoc,
 } from '../types';
 import { titleCasePlace } from '../utils/fileParser';
+import { isSbmEbsReport } from '../utils/sbmToEbs';
 import { buildSafeBulletinDataset } from '../utils/videoBulletin';
 import { getEpiWeekFromDmy, getEpiWeekFromYearWeek } from '../utils/w2Report';
 import type { DetectedAlertItem } from './AlertVerificationView';
@@ -28,9 +30,11 @@ interface DashboardViewProps {
   w2Reports: W2ReportDoc[];
   profile: UnitProfile;
   ebsReports: EbsReportDoc[];
+  sbmReports?: SbmReportDoc[];
   alertVerifications: AlertVerificationDoc[];
   detectedAlerts: DetectedAlertItem[];
   onGoToUpload: () => void;
+  onGoToSbm?: () => void;
   onGoToEbs: (report?: EbsReportDoc) => void;
   onGoToAlert: (item?: DetectedAlertItem) => void;
   onNotify?: (text: string, kind?: 'ok' | 'err' | 'info') => void;
@@ -41,9 +45,11 @@ export function DashboardView({
   w2Reports,
   profile,
   ebsReports,
+  sbmReports = [],
   alertVerifications,
   detectedAlerts,
   onGoToUpload,
+  onGoToSbm,
   onGoToEbs,
   onGoToAlert,
   onNotify,
@@ -51,6 +57,10 @@ export function DashboardView({
   const ebsBelum = ebsReports.filter((r) => r.skdrStatus === 'belum_diinput');
   const alertBelum = alertVerifications.filter((v) => v.skdrStatus === 'belum_diinput');
   const matchedErmCount = cases.filter((c) => c.matchedErm).length;
+  const sbmEbsCount = ebsReports.filter(isSbmEbsReport).length;
+  const faskesEbsCount = Math.max(0, ebsReports.length - sbmEbsCount);
+  const sbmBaruCount = sbmReports.filter((r) => r.status === 'baru').length;
+  const sbmDicekCount = sbmReports.filter((r) => r.status === 'dalam_verifikasi').length;
 
   const weeklyData = useMemo(() => {
     const map = new Map<string, { label: string; total: number; diare: number; ispa: number }>();
@@ -178,6 +188,77 @@ export function DashboardView({
             Dari {alertVerifications.length} arsip alert
           </div>
         </div>
+      </section>
+
+      {/* SBM vs Faskes Source Breakdown */}
+      <section className="bg-white border border-slate-200 rounded-lg p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 flex-1">
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-lg bg-[#eef5f7] text-[#0f4c5c] flex items-center justify-center shrink-0">
+              <Building2 className="w-4.5 h-4.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs text-slate-500">EBS dari Faskes</div>
+              <div className="text-lg font-semibold font-mono text-slate-900 tabular-nums leading-tight">
+                {faskesEbsCount}{' '}
+                <span className="text-xs font-sans font-normal text-slate-500">formulir</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-lg bg-[#ecfdf5] text-[#047857] flex items-center justify-center shrink-0">
+              <Megaphone className="w-4.5 h-4.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs text-slate-500">EBS dari SBM (Masyarakat)</div>
+              <div className="text-lg font-semibold font-mono text-[#047857] tabular-nums leading-tight">
+                {sbmEbsCount}{' '}
+                <span className="text-xs font-sans font-normal text-slate-500">formulir</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span
+              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                sbmBaruCount > 0
+                  ? 'bg-[#fffbeb] text-[#b45309]'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              <Clock className="w-4.5 h-4.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs text-slate-500">Laporan SBM Masuk</div>
+              <div className="text-sm font-semibold text-slate-900 leading-tight tabular-nums">
+                <span className="text-lg font-mono">{sbmReports.length}</span>{' '}
+                {sbmBaruCount > 0 ? (
+                  <span className="text-xs font-medium text-[#b45309]">
+                    · {sbmBaruCount} baru (&lt;24 jam)
+                  </span>
+                ) : sbmDicekCount > 0 ? (
+                  <span className="text-xs font-medium text-[#0f4c5c]">
+                    · {sbmDicekCount} sedang dicek
+                  </span>
+                ) : (
+                  <span className="text-xs font-normal text-slate-500">· tidak ada antrean</span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {onGoToSbm && (
+          <button
+            type="button"
+            onClick={onGoToSbm}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#0f4c5c] bg-[#eef5f7] border border-[#cbdce1] rounded-md hover:bg-[#dcecef] transition-colors shrink-0 whitespace-nowrap"
+          >
+            <span>Buka Laporan SBM</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
       </section>
 
       {cases.length === 0 ? (

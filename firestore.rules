@@ -360,5 +360,83 @@ service cloud.firestore {
         );
       allow delete: if isVerifiedUser() && isValidId(reportId) && existing().ownerId == request.auth.uid;
     }
+    function isStaffUser() {
+      return isSignedIn() && (
+        request.auth.token.email == 'cimaragaspkm@gmail.com' ||
+        (request.auth.token.email is string && request.auth.token.email.matches('.*@skdr\\.cimaragaspkm\\.id$'))
+      );
+    }
+
+    function isValidSbmReport(data) {
+      return data.keys().hasAll([
+          'targetUnit', 'tiketKode', 'tanggalLapor', 'sinyalKode', 'sinyalLabel',
+          'penyakitEbs', 'tingkatKepastian', 'desa', 'dusun', 'rw', 'rt',
+          'estimasiJumlah', 'estimasiLabel', 'adaKematian', 'kematianJumlah',
+          'mulaiKejadian', 'sudahBerobat', 'peranPelapor', 'status',
+          'linkedEbsId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'targetUnit', 'tiketKode', 'tanggalLapor', 'sinyalKode', 'sinyalLabel',
+          'penyakitEbs', 'tingkatKepastian', 'desa', 'dusun', 'rw', 'rt',
+          'patokanLokasi', 'estimasiJumlah', 'estimasiLabel', 'adaKematian', 'kematianJumlah',
+          'mulaiKejadian', 'sudahBerobat', 'peranPelapor', 'namaPelapor', 'kontakPelapor',
+          'catatan', 'status', 'linkedEbsId', 'catatanPetugas', 'createdAt', 'updatedAt'
+        ])
+        && data.targetUnit == 'PKM. CIMARAGAS'
+        && data.tiketKode is string && data.tiketKode.size() >= 6 && data.tiketKode.size() <= 40
+        && data.tiketKode.matches('^SBM-[0-9]{8}-[A-Z0-9]{4}$')
+        && data.tanggalLapor is string && data.tanggalLapor.size() >= 8 && data.tanggalLapor.size() <= 20
+        && data.sinyalKode in [
+          'demam_dbd', 'demam_ruam', 'diare_akut', 'diare_berdarah',
+          'lumpuh_layuh', 'keracunan_pangan', 'kuning_hepatitis', 'gigitan_hewan',
+          'batuk_flu_berat', 'unggas_mati', 'ternak_mati', 'lainnya_klaster'
+        ]
+        && data.sinyalLabel is string && data.sinyalLabel.size() >= 1 && data.sinyalLabel.size() <= 120
+        && data.penyakitEbs is string && data.penyakitEbs.size() >= 1 && data.penyakitEbs.size() <= 120
+        && data.tingkatKepastian in ['yakin', 'melihat', 'dengar_sepintas']
+        && data.desa is string && data.desa.size() >= 1 && data.desa.size() <= 80
+        && data.dusun is string && data.dusun.size() <= 80
+        && data.rw is string && data.rw.size() <= 30
+        && data.rt is string && data.rt.size() <= 30
+        && data.estimasiJumlah is number && data.estimasiJumlah >= 0 && data.estimasiJumlah <= 500
+        && data.estimasiLabel is string && data.estimasiLabel.size() <= 30
+        && data.adaKematian is bool
+        && data.kematianJumlah is number && data.kematianJumlah >= 0 && data.kematianJumlah <= 100
+        && data.mulaiKejadian is string && data.mulaiKejadian.size() <= 40
+        && data.sudahBerobat is string && data.sudahBerobat.size() <= 30
+        && data.peranPelapor is string && data.peranPelapor.size() <= 40
+        && data.status in ['baru', 'dalam_verifikasi', 'masuk_ebs', 'discarded']
+        && data.linkedEbsId is string && data.linkedEbsId.size() <= 128
+        && isOptionalString(data, 'patokanLokasi', 160)
+        && isOptionalString(data, 'namaPelapor', 80)
+        && isOptionalString(data, 'kontakPelapor', 30)
+        && isOptionalString(data, 'catatan', 500)
+        && isOptionalString(data, 'catatanPetugas', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /sbmReports/{reportId} {
+      allow get: if isStaffUser() && isValidId(reportId);
+      allow list: if isStaffUser() && resource.data.targetUnit == 'PKM. CIMARAGAS';
+      allow create: if isValidId(reportId)
+        && isValidSbmReport(incoming())
+        && incoming().status == 'baru'
+        && incoming().linkedEbsId == ''
+        && (!('catatanPetugas' in incoming()) || incoming().catatanPetugas == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isStaffUser() && isValidId(reportId)
+        && isValidSbmReport(incoming())
+        && existing().targetUnit == 'PKM. CIMARAGAS'
+        && incoming().targetUnit == existing().targetUnit
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'linkedEbsId', 'catatanPetugas', 'updatedAt'
+        ]);
+      allow delete: if isStaffUser() && isValidId(reportId)
+        && existing().targetUnit == 'PKM. CIMARAGAS';
+    }
   }
 }

@@ -133,6 +133,47 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "tahun", "minggu", "penyakit", "jumlahKasus", "skdrStatus", "payload", "createdAt", "updatedAt"]
+    },
+    "SbmReport": {
+      "title": "SbmReport",
+      "description": "Laporan sinyal/rumor Surveilans Berbasis Masyarakat (SBM) dari halaman publik /sbm untuk ditindaklanjuti ke EBS.",
+      "type": "object",
+      "properties": {
+        "targetUnit": { "type": "string", "maxLength": 60 },
+        "tiketKode": { "type": "string", "maxLength": 40, "pattern": "^SBM-[0-9]{8}-[A-Z0-9]{4}$" },
+        "tanggalLapor": { "type": "string", "maxLength": 20 },
+        "sinyalKode": { "type": "string", "maxLength": 40 },
+        "sinyalLabel": { "type": "string", "maxLength": 120 },
+        "penyakitEbs": { "type": "string", "maxLength": 120 },
+        "tingkatKepastian": { "type": "string", "enum": ["yakin", "melihat", "dengar_sepintas"] },
+        "desa": { "type": "string", "maxLength": 80 },
+        "dusun": { "type": "string", "maxLength": 80 },
+        "rw": { "type": "string", "maxLength": 30 },
+        "rt": { "type": "string", "maxLength": 30 },
+        "patokanLokasi": { "type": "string", "maxLength": 160 },
+        "estimasiJumlah": { "type": "number" },
+        "estimasiLabel": { "type": "string", "maxLength": 30 },
+        "adaKematian": { "type": "boolean" },
+        "kematianJumlah": { "type": "number" },
+        "mulaiKejadian": { "type": "string", "maxLength": 40 },
+        "sudahBerobat": { "type": "string", "maxLength": 30 },
+        "peranPelapor": { "type": "string", "maxLength": 40 },
+        "namaPelapor": { "type": "string", "maxLength": 80 },
+        "kontakPelapor": { "type": "string", "maxLength": 30 },
+        "catatan": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["baru", "dalam_verifikasi", "masuk_ebs", "discarded"] },
+        "linkedEbsId": { "type": "string", "maxLength": 128 },
+        "catatanPetugas": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "targetUnit", "tiketKode", "tanggalLapor", "sinyalKode", "sinyalLabel",
+        "penyakitEbs", "tingkatKepastian", "desa", "dusun", "rw", "rt",
+        "estimasiJumlah", "estimasiLabel", "adaKematian", "kematianJumlah",
+        "mulaiKejadian", "sudahBerobat", "peranPelapor", "status",
+        "linkedEbsId", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -155,6 +196,10 @@
     "/alertVerifications/{verificationId}": {
       "schema": { "$ref": "#/entities/AlertVerification" },
       "description": "Arsip formulir verifikasi alert mingguan beserta status input ke web SKDR resmi."
+    },
+    "/sbmReports/{reportId}": {
+      "schema": { "$ref": "#/entities/SbmReport" },
+      "description": "Kotak masuk laporan masyarakat (SBM) — warga hanya bisa mengirim (create) tervalidasi, hanya petugas terautentikasi yang dapat membaca/mengelola."
     }
   }
 }

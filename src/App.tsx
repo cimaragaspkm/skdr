@@ -15,6 +15,7 @@ import {
   FileText,
   Lock,
   LogOut,
+  Megaphone,
   Menu,
   Settings,
   ShieldAlert,
@@ -33,6 +34,8 @@ import {
 import { DashboardView } from './components/DashboardView';
 import { EbsView } from './components/EbsView';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { PublicSbmPage } from './components/PublicSbmPage';
+import { SbmInboxView } from './components/SbmInboxView';
 import { SettingsView } from './components/SettingsView';
 import { UploadCasesView } from './components/UploadCasesView';
 import { VideoBulletinView } from './components/VideoBulletinView';
@@ -62,22 +65,30 @@ import {
   updateEbsSkdrStatus,
   upsertSkdrCasesBatch,
 } from './services/firestoreService';
+import {
+  deleteSbmReport,
+  loadSbmReports,
+  updateSbmReportStatus,
+} from './services/sbmService';
 import type {
   ActiveTab,
   AlertRuleDoc,
   AlertVerificationDoc,
   EbsFormPayload,
   EbsReportDoc,
+  SbmReportDoc,
+  SbmStatus,
   SkdrCaseRecord,
   SkdrSyncStatus,
   UnitProfile,
   W2ReportDoc,
 } from './types';
+import { generateEbsPayloadFromSbm } from './utils/sbmToEbs';
 import {
   generateAlertVerificationPayload,
   generateEbsPayloadFromCases,
 } from './utils/surveillanceCopy';
-import type { ErmWeekVisitSummary } from './utils/w2Report';
+import { getEpiWeekFromDmy, getEpiWeekSunSat, type ErmWeekVisitSummary } from './utils/w2Report';
 
 interface EbsDraftState {
   id?: string;
@@ -93,6 +104,7 @@ interface EbsDraftState {
 
 const NAV_ITEMS: Array<{ id: ActiveTab; label: string; icon: React.ElementType }> = [
   { id: 'ringkasan', label: 'Ringkasan', icon: BarChart3 },
+  { id: 'sbm', label: 'Laporan SBM', icon: Megaphone },
   { id: 'upload', label: 'Upload & Kasus', icon: Upload },
   { id: 'ebs', label: 'Formulir EBS', icon: FileText },
   { id: 'alert', label: 'Verifikasi Alert', icon: ShieldAlert },
@@ -106,6 +118,10 @@ const TAB_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
   ringkasan: {
     title: 'Ringkasan Surveilans',
     subtitle: 'Pantau grafik mingguan, penyakit berstatus alert, dan laporan yang belum diinput ke SKDR.',
+  },
+  sbm: {
+    title: 'Laporan Surveilans Berbasis Masyarakat (SBM)',
+    subtitle: 'Tinjau laporan masuk dari warga/kader, bagikan tautan /sbm, dan ubah menjadi Formulir EBS.',
   },
   upload: {
     title: 'Upload & Pencocokan Kasus',
@@ -158,6 +174,7 @@ function AppShell() {
   const [ebsReports, setEbsReports] = useState<EbsReportDoc[]>([]);
   const [alertVerifications, setAlertVerifications] = useState<AlertVerificationDoc[]>([]);
   const [w2Reports, setW2Reports] = useState<W2ReportDoc[]>([]);
+  const [sbmReports, setSbmReports] = useState<SbmReportDoc[]>([]);
 
   const [ebsDraft, setEbsDraft] = useState<EbsDraftState | null>(null);
   const [alertDraft, setAlertDraft] = useState<AlertDraft | null>(null);
@@ -197,13 +214,14 @@ function AppShell() {
   const refreshAllData = useCallback(async (uid: string) => {
     setLoadingData(true);
     try {
-      const [prof, caseList, ruleList, ebsList, alertList, w2List] = await Promise.all([
+      const [prof, caseList, ruleList, ebsList, alertList, w2List, sbmList] = await Promise.all([
         loadUserProfile(uid),
         loadSkdrCases(uid),
         loadAlertRules(uid),
         loadEbsReports(uid),
         loadAlertVerifications(uid),
         loadW2Reports(uid),
+        loadSbmReports().catch(() => [] as SbmReportDoc[]),
       ]);
       setProfile(prof);
       setCases(caseList);
@@ -211,6 +229,7 @@ function AppShell() {
       setEbsReports(ebsList);
       setAlertVerifications(alertList);
       setW2Reports(w2List);
+      setSbmReports(sbmList);
     } catch (err) {
       flash(err instanceof Error ? err.message : 'Gagal memuat data dari database.', 'err');
     } finally {
@@ -283,6 +302,7 @@ function AppShell() {
     setEbsReports([]);
     setAlertVerifications([]);
     setAlertRules([]);
+    setSbmReports([]);
     setEbsDraft(null);
     setAlertDraft(null);
   }
@@ -637,6 +657,87 @@ function AppShell() {
     });
   }
 
+  async function handleCreateEbsFromSbm(sbm: SbmReportDoc) {
+    if (!user) return;
+    setSaving(true);
+    try {
+      const payload = generateEbsPayloadFromSbm(sbm, profile);
+      const epi = getEpiWeekFromDmy(sbm.tanggalLapor) || getEpiWeekSunSat(new Date());
+      const draft: EbsDraftState = {
+        nomorEbsResmi: '',
+        tahun: epi.tahun,
+        minggu: epi.minggu,
+        skdrStatus: 'belum_diinput',
+        skdrInputTanggal: '',
+        catatanPetugas: `Dari laporan masyarakat (SBM) tiket ${sbm.tiketKode}`,
+        payload,
+        linkedCaseIds: [],
+      };
+      const newEbsId = await saveEbsReport(user.uid, draft);
+      await updateSbmReportStatus(sbm.id, {
+        status: 'masuk_ebs',
+        linkedEbsId: newEbsId,
+      });
+      const [newEbsList, newSbmList] = await Promise.all([
+        loadEbsReports(user.uid),
+        loadSbmReports().catch(() => [] as SbmReportDoc[]),
+      ]);
+      setEbsReports(newEbsList);
+      setSbmReports(newSbmList);
+      setEbsDraft({ ...draft, id: newEbsId });
+      setActiveTab('ebs');
+      flash(
+        `Laporan SBM ${sbm.tiketKode} berhasil dijadikan Formulir EBS (Bagian 12 otomatis: Surveilans Berbasis Masyarakat (SBM)).`,
+      );
+    } catch (err) {
+      flash(formatFriendlyError(err, 'Gagal membuat Formulir EBS dari laporan SBM'), 'err');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleUpdateSbmStatus(
+    id: string,
+    updates: { status: SbmStatus; catatanPetugas?: string },
+  ) {
+    if (!user) return;
+    setSaving(true);
+    try {
+      await updateSbmReportStatus(id, updates);
+      const list = await loadSbmReports().catch(() => [] as SbmReportDoc[]);
+      setSbmReports(list);
+      flash('Status laporan SBM diperbarui.');
+    } catch (err) {
+      flash(formatFriendlyError(err, 'Gagal memperbarui laporan SBM'), 'err');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteSbm(id: string) {
+    if (!user) return;
+    setSaving(true);
+    try {
+      await deleteSbmReport(id);
+      setSbmReports((prev) => prev.filter((r) => r.id !== id));
+      flash('Laporan SBM dihapus.');
+    } catch (err) {
+      flash(formatFriendlyError(err, 'Gagal menghapus laporan SBM'), 'err');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleOpenLinkedEbs(ebsId: string) {
+    const found = ebsReports.find((r) => r.id === ebsId);
+    if (!found) {
+      flash('Formulir EBS terkait tidak ditemukan (mungkin sudah dihapus).', 'err');
+      return;
+    }
+    handleSelectEbsReport(found);
+    setActiveTab('ebs');
+  }
+
   function handleCreateAlertFromDetected(item: DetectedAlertItem) {
     const payload = generateAlertVerificationPayload(
       item.cases,
@@ -890,6 +991,7 @@ function AppShell() {
   }
 
   const pendingEbsCount = ebsReports.filter((r) => r.skdrStatus === 'belum_diinput').length;
+  const pendingSbmCount = sbmReports.filter((r) => r.status === 'baru').length;
   const tabMeta = TAB_TITLES[activeTab];
 
   return (
@@ -915,11 +1017,13 @@ function AppShell() {
             const Icon = item.icon;
             const active = activeTab === item.id;
             const countText =
-              item.id === 'ebs' && pendingEbsCount > 0
-                ? String(pendingEbsCount)
-                : item.id === 'alert' && detectedAlerts.length > 0
-                  ? String(detectedAlerts.length)
-                  : '';
+              item.id === 'sbm' && pendingSbmCount > 0
+                ? String(pendingSbmCount)
+                : item.id === 'ebs' && pendingEbsCount > 0
+                  ? String(pendingEbsCount)
+                  : item.id === 'alert' && detectedAlerts.length > 0
+                    ? String(detectedAlerts.length)
+                    : '';
             return (
               <button
                 key={item.id}
@@ -1102,9 +1206,11 @@ function AppShell() {
               w2Reports={w2Reports}
               profile={profile}
               ebsReports={ebsReports}
+              sbmReports={sbmReports}
               alertVerifications={alertVerifications}
               detectedAlerts={detectedAlerts}
               onGoToUpload={() => setActiveTab('upload')}
+              onGoToSbm={() => setActiveTab('sbm')}
               onGoToEbs={(r) => {
                 if (r) handleSelectEbsReport(r);
                 setActiveTab('ebs');
@@ -1123,6 +1229,16 @@ function AppShell() {
                   setActiveTab('alert');
                 }
               }}
+              onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
+            />
+          ) : activeTab === 'sbm' ? (
+            <SbmInboxView
+              reports={sbmReports}
+              saving={saving}
+              onCreateEbsFromSbm={handleCreateEbsFromSbm}
+              onOpenLinkedEbs={handleOpenLinkedEbs}
+              onUpdateStatus={handleUpdateSbmStatus}
+              onDeleteReport={handleDeleteSbm}
               onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
             />
           ) : activeTab === 'upload' ? (
@@ -1216,9 +1332,11 @@ function AppShell() {
 }
 
 export default function App() {
+  const isPublicSbmRoute =
+    typeof window !== 'undefined' &&
+    window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/sbm';
+
   return (
-    <ErrorBoundary>
-      <AppShell />
-    </ErrorBoundary>
+    <ErrorBoundary>{isPublicSbmRoute ? <PublicSbmPage /> : <AppShell />}</ErrorBoundary>
   );
 }

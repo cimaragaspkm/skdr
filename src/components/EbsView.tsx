@@ -55,6 +55,7 @@ import {
 import { dmySortKey, formatAgeLabel, titleCasePlace } from '../utils/fileParser';
 import { downloadEbsPdf } from '../utils/pdfExport';
 import { scanTextForPotentialPii } from '../utils/videoBulletin';
+import { isSbmEbsReport } from '../utils/sbmToEbs';
 import { generateAiFormNarrative } from '../services/aiService';
 import { CopyButton } from './CopyButton';
 import { PrintEbsForm } from './PrintEbsForm';
@@ -253,7 +254,8 @@ export function EbsView({
         if (!info || !info.faskesKeys.has(filterFaskes)) return false;
       }
       if (q) {
-        const hay = `${r.penyakitRumor} ${r.tanggalLaporan} ${r.nomorEbsResmi || ''} w${r.minggu} ${info?.faskesLabel || ''}`.toLowerCase();
+        const sbmTag = isSbmEbsReport(r) ? 'sbm masyarakat' : '';
+        const hay = `${r.penyakitRumor} ${r.tanggalLaporan} ${r.nomorEbsResmi || ''} w${r.minggu} ${info?.faskesLabel || ''} ${sbmTag}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -611,17 +613,24 @@ export function EbsView({
                           {r.tanggalLaporan} · W{r.minggu}
                           {r.nomorEbsResmi ? ` · ${r.nomorEbsResmi}` : ''}
                         </div>
-                        {info?.faskesLabel && (
-                          <div className="mt-1">
-                            <span
-                              className={`inline-block px-1.5 py-0.5 text-[10px] font-medium rounded border leading-tight ${
-                                info.isPuskesmas
-                                  ? 'bg-[#eef5f7] text-[#0f4c5c] border-[#cbdce1]'
-                                  : 'bg-[#fffbeb] text-[#92400e] border-[#fde68a]'
-                              }`}
-                            >
-                              {info.faskesLabel}
-                            </span>
+                        {(info?.faskesLabel || isSbmEbsReport(r)) && (
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            {isSbmEbsReport(r) && (
+                              <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded border leading-tight bg-[#ecfdf5] text-[#047857] border-[#a7f3d0]">
+                                SBM
+                              </span>
+                            )}
+                            {info?.faskesLabel && (
+                              <span
+                                className={`inline-block px-1.5 py-0.5 text-[10px] font-medium rounded border leading-tight ${
+                                  info.isPuskesmas
+                                    ? 'bg-[#eef5f7] text-[#0f4c5c] border-[#cbdce1]'
+                                    : 'bg-[#fffbeb] text-[#92400e] border-[#fde68a]'
+                                }`}
+                              >
+                                {info.faskesLabel}
+                              </span>
+                            )}
                           </div>
                         )}
                         <div className="mt-1 flex items-center justify-between gap-2">

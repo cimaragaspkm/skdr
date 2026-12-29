@@ -337,8 +337,42 @@ export interface W2ReportDoc {
   catatanPetugas: string;
 }
 
+export type SbmStatus = 'baru' | 'dalam_verifikasi' | 'masuk_ebs' | 'discarded';
+export type SbmCertainty = 'yakin' | 'melihat' | 'dengar_sepintas';
+
+export interface SbmReportDoc {
+  id: string;
+  targetUnit: string;
+  tiketKode: string;
+  tanggalLapor: string; // DD-MM-YYYY
+  sinyalKode: string;
+  sinyalLabel: string;
+  penyakitEbs: string;
+  tingkatKepastian: SbmCertainty;
+  desa: string;
+  dusun: string;
+  rw: string;
+  rt: string;
+  patokanLokasi: string;
+  estimasiJumlah: number;
+  estimasiLabel: string;
+  adaKematian: boolean;
+  kematianJumlah: number;
+  mulaiKejadian: string;
+  sudahBerobat: string;
+  peranPelapor: string;
+  namaPelapor: string;
+  kontakPelapor: string;
+  catatan: string;
+  status: SbmStatus;
+  linkedEbsId: string;
+  catatanPetugas: string;
+  createdAtMs: number;
+}
+
 export type ActiveTab =
   | 'ringkasan'
+  | 'sbm'
   | 'upload'
   | 'ebs'
   | 'alert'
