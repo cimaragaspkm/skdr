@@ -2,6 +2,7 @@ import type { ErmRow, SkdrCaseRecord, W2Counts, W2ReportDoc } from '../types';
 import {
   cleanText,
   dmyToIsoDate,
+  isErmHeaderRow,
   pad2,
   parseDateToDmy,
   parseDmyToDate,
@@ -371,10 +372,26 @@ export interface ImportedW2Bundle {
 export function extractErmHeaderFaskes(rows: string[][], fallback: string): string {
   for (let i = 0; i < Math.min(rows.length, 20); i++) {
     const joined = rows[i].map((c) => cleanText(c, 160)).filter(Boolean).join(' ');
-    const m = joined.match(/puskesmas\s*:\s*([^,\n]+)/i) || joined.match(/faskes\s*:\s*([^,\n]+)/i);
+    const klinikMatch = joined.match(/\b(klinik(?:\s+pratama|\s+utama)?)\s*:\s*([^;\n,]+)/i);
+    if (klinikMatch && klinikMatch[2]?.trim()) {
+      const label = klinikMatch[1].replace(/\s+/g, ' ').trim();
+      const name = klinikMatch[2].trim();
+      return /^klinik/i.test(name) ? name : `${label} ${name}`;
+    }
+    const rsMatch = joined.match(/\b(rsud|rsia|rumah\s+sakit|rs)\s*:\s*([^;\n,]+)/i);
+    if (rsMatch && rsMatch[2]?.trim()) {
+      const label = rsMatch[1].replace(/\s+/g, ' ').trim();
+      const name = rsMatch[2].trim();
+      return /^(rs|rumah)/i.test(name) ? name : `${label} ${name}`;
+    }
+    const m =
+      joined.match(/\b(?:uptd\s+)?puskesmas\s*:\s*([^;\n,]+)/i) ||
+      joined.match(/\bfaskes\s*:\s*([^;\n,]+)/i);
     if (m && m[1]?.trim()) {
       const val = m[1].trim();
-      return /^pkm|^puskesmas/i.test(val) ? val : `PKM. ${val.toUpperCase()}`;
+      return /^pkm|^puskesmas|^klinik|^rs|^rumah\s+sakit/i.test(val)
+        ? val
+        : `PKM. ${val.toUpperCase()}`;
     }
   }
   return fallback;
@@ -477,7 +494,7 @@ export async function importFileForW2(
       isSkdr = true;
       break;
     }
-    if (cells.some((c) => c === 'nama pasien') && cells.some((c) => c.includes('erm')) && cells.some((c) => c.includes('keluhan utama'))) {
+    if (isErmHeaderRow(rows[i])) {
       isErm = true;
       break;
     }

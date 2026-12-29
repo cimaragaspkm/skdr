@@ -628,16 +628,16 @@ export function UploadCasesView({
               <Upload className="w-5 h-5 text-[#0f4c5c] shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-slate-900">
-                  2. Laporan Harian Pelayanan Pasien (eRM)
+                  2. Laporan Harian eRM / Kunjungan Klinik
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
-                  Melengkapi JK, alamat RT/RW/Desa, tanda vital, poli, triage, dan resep obat.
+                  Mendukung eRM Puskesmas maupun Laporan Kunjungan Pasien Klinik (melengkapi alamat, JK, umur, poli, diagnosa, dan total kunjungan X).
                 </p>
                 {ermBuffer.length > 0 && (
                   <div className="mt-2 text-xs font-medium text-[#15803d] flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">
-                      {ermFileName} · {ermBuffer.length} kunjungan terbaca
+                      {ermFileName} · {ermBuffer.length} kunjungan{ermFaskes ? ` (${ermFaskes})` : ''}
                     </span>
                   </div>
                 )}

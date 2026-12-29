@@ -28,6 +28,7 @@ export interface ParsedSkdrRow {
 export function normalizeName(name: string): string {
   return name
     .toUpperCase()
+    .replace(/\(\s*\d+\s*\)/g, ' ')
     .replace(/[^A-Z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -391,11 +392,71 @@ export function parseSkdrRows(rows: string[][]): ParsedSkdrRow[] {
   return parsed;
 }
 
+function parseCompositeAge(raw: string): { tahun: number; bulan: number; hari: number; isComposite: boolean } {
+  const s = String(raw ?? '').trim();
+  if (!s) return { tahun: 0, bulan: 0, hari: 0, isComposite: false };
+  const thnMatch = s.match(/(\d+)\s*(?:thn|tahun|th)\b/i);
+  const blnMatch = s.match(/(\d+)\s*(?:bln|bulan)\b/i);
+  const hrMatch = s.match(/(\d+)\s*(?:hr|hari)\b/i);
+  if (thnMatch || blnMatch || hrMatch) {
+    return {
+      tahun: thnMatch ? parseInt(thnMatch[1], 10) : 0,
+      bulan: blnMatch ? parseInt(blnMatch[1], 10) : 0,
+      hari: hrMatch ? parseInt(hrMatch[1], 10) : 0,
+      isComposite: true,
+    };
+  }
+  return { tahun: cleanNumberFromText(s), bulan: 0, hari: 0, isComposite: false };
+}
+
+function cleanPipeList(raw: string, maxLen: number): string {
+  const parts = String(raw ?? '')
+    .split('|')
+    .map((p) => cleanText(p, maxLen))
+    .filter(Boolean);
+  return Array.from(new Set(parts)).join(' | ').slice(0, maxLen);
+}
+
+function extractInlineRtRw(alamatRaw: string): { rt: string; rw: string; cleanedAlamat: string } {
+  const s = cleanText(alamatRaw, 300);
+  if (!s) return { rt: '', rw: '', cleanedAlamat: '' };
+  const m =
+    s.match(/(?:^|\s|(?<=[a-zA-Z]))rt\s*\.?:?\s*(\d{1,3})\s*[/\-]\s*(?:rw\s*\.?:?\s*)?(\d{1,3})\b/i);
+  if (!m) {
+    return { rt: '', rw: '', cleanedAlamat: s };
+  }
+  const rt = m[1];
+  const rw = m[2];
+  const cleanedAlamat = s
+    .replace(/(?:(?<=[a-zA-Z])|\s+)rt\s*\.?:?\s*\d{1,3}\s*[/\-]\s*(?:rw\s*\.?:?\s*)?\d{1,3}\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { rt, rw, cleanedAlamat };
+}
+
+export function isErmHeaderRow(cells: string[]): boolean {
+  const norm = cells.map((c) => c.trim().toLowerCase().replace(/\s+/g, ' '));
+  const hasNama = norm.some((c) => c === 'nama pasien');
+  const hasErm = norm.some((c) => c.includes('erm'));
+  const hasKeluhan = norm.some((c) => c.includes('keluhan utama'));
+  const hasDiagnosa = norm.some(
+    (c) => c.includes('kode diagnosa') || c === 'diagnosa' || c === 'diagnosa 1' || c.includes('icd-x'),
+  );
+  return hasNama && hasErm && (hasKeluhan || hasDiagnosa);
+}
+
+function findErmHeaderIndex(rows: string[][]): number {
+  for (let i = 0; i < Math.min(rows.length, 60); i++) {
+    if (isErmHeaderRow(rows[i])) return i;
+  }
+  return -1;
+}
+
 export function parseErmRows(rows: string[][]): ErmRow[] {
-  const headerIdx = findHeaderIndex(rows, ['nama pasien', 'no. erm', 'keluhan utama']);
+  const headerIdx = findErmHeaderIndex(rows);
   if (headerIdx < 0) {
     throw new Error(
-      'Format Laporan Harian eRM tidak dikenali. Pastikan file berisi kolom "Nama Pasien", "No. eRM", dan "Keluhan Utama".',
+      'Format Laporan Harian eRM / Kunjungan Klinik tidak dikenali. Pastikan file berisi kolom "Nama Pasien", "No. eRM" / "No eRM", serta "Keluhan Utama" atau "Kode Diagnosa" / "Diagnosa".',
     );
   }
   const colMap = buildColumnMap(rows[headerIdx]);
@@ -407,6 +468,23 @@ export function parseErmRows(rows: string[][]): ErmRow[] {
     const namaPasien = cleanText(getCell(r, colMap, ['nama pasien']), 160);
     if (!namaPasien) continue;
 
+    const rawAlamat = cleanText(getCell(r, colMap, ['alamat']), 300);
+    const rtCol = cleanText(getCell(r, colMap, ['rt']), 16);
+    const rwCol = cleanText(getCell(r, colMap, ['rw']), 16);
+    const inline = !rtCol && !rwCol ? extractInlineRtRw(rawAlamat) : null;
+    const rt = rtCol || inline?.rt || '';
+    const rw = rwCol || inline?.rw || '';
+    const alamat = inline?.cleanedAlamat || rawAlamat;
+
+    const ageRaw = getCell(r, colMap, ['umur tahun', 'umur']);
+    const ageParsed = parseCompositeAge(ageRaw);
+    const umurBulan = ageParsed.isComposite
+      ? ageParsed.bulan
+      : cleanNumberFromText(getCell(r, colMap, ['umur bulan', 'umur bln']));
+    const umurHari = ageParsed.isComposite
+      ? ageParsed.hari
+      : cleanNumberFromText(getCell(r, colMap, ['umur hari']));
+
     parsed.push({
       namaPasien,
       namaNorm: normalizeName(namaPasien),
@@ -417,20 +495,21 @@ export function parseErmRows(rows: string[][]): ErmRow[] {
           'tanggal pemeriksaan',
           'tgl. pemeriksaan',
           'tanggal pelayanan',
+          'tgl kunjungan',
           'tgl',
         ]),
       ),
       noErm: cleanText(getCell(r, colMap, ['no. erm', 'no erm']), 40),
       jenisKelamin: parseSex(getCell(r, colMap, ['jenis kelamin', 'l/p'])),
-      noTelp: cleanText(getCell(r, colMap, ['no telp', 'no. telp', 'telepon']), 40),
-      alamat: cleanText(getCell(r, colMap, ['alamat']), 300),
-      rt: cleanText(getCell(r, colMap, ['rt']), 16),
-      rw: cleanText(getCell(r, colMap, ['rw']), 16),
+      noTelp: cleanText(getCell(r, colMap, ['no telp', 'no. telp', 'telepon', 'no. hp', 'no hp']), 40),
+      alamat,
+      rt,
+      rw,
       kelurahan: cleanText(getCell(r, colMap, ['kelurahan', 'desa']), 80),
-      umurTahun: cleanNumberFromText(getCell(r, colMap, ['umur tahun', 'umur'])),
-      umurBulan: cleanNumberFromText(getCell(r, colMap, ['umur bulan', 'umur bln'])),
-      umurHari: cleanNumberFromText(getCell(r, colMap, ['umur hari'])),
-      poli: cleanText(getCell(r, colMap, ['poli/ruangan', 'poli']), 80),
+      umurTahun: ageParsed.tahun,
+      umurBulan,
+      umurHari,
+      poli: cleanPipeList(getCell(r, colMap, ['poli/ruangan', 'poli']), 120),
       keluhanUtama: cleanText(getCell(r, colMap, ['keluhan utama']), 600),
       keluhanTambahan: cleanText(getCell(r, colMap, ['keluhan tambahan']), 600),
       lamaSakit: cleanText(getCell(r, colMap, ['lama sakit']), 60),
@@ -443,8 +522,8 @@ export function parseErmRows(rows: string[][]): ErmRow[] {
       sistole: cleanText(getCell(r, colMap, ['sistole']), 20),
       diastole: cleanText(getCell(r, colMap, ['diastole']), 20),
       suhu: cleanText(getCell(r, colMap, ['suhu']), 30),
-      icdX1: cleanText(getCell(r, colMap, ['icd-x 1', 'icd-x']), 40),
-      diagnosa1: cleanText(getCell(r, colMap, ['diagnosa 1', 'diagnosa']), 240),
+      icdX1: cleanPipeList(getCell(r, colMap, ['icd-x 1', 'icd-x', 'kode diagnosa']), 80),
+      diagnosa1: cleanPipeList(getCell(r, colMap, ['diagnosa 1', 'diagnosa']), 300),
       resep: String(getCell(r, colMap, ['resep']) ?? '').trim().slice(0, 1200),
     });
   }
@@ -553,9 +632,19 @@ export function formatReadableAddress(c: Pick<SkdrCaseRecord, 'alamat' | 'rt' | 
   const parts: string[] = [];
   if (c.alamat) {
     let base = c.alamat.split(',')[0].trim();
-    base = base.replace(/\bRT\s*:?\s*\d+\b/gi, '').replace(/\bRW\s*:?\s*\d+\b/gi, '').trim();
+    base = base
+      .replace(/(?:(?<=[a-zA-Z])|\s+)rt\s*\.?:?\s*\d{1,3}\s*[/\-]\s*(?:rw\s*\.?:?\s*)?\d{1,3}\b/gi, ' ')
+      .replace(/\bRT\s*:?\s*\d+\b/gi, '')
+      .replace(/\bRW\s*:?\s*\d+\b/gi, '')
+      .trim();
+    if (c.kelurahan) {
+      const escapedKel = c.kelurahan.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (escapedKel && base.toLowerCase() !== c.kelurahan.trim().toLowerCase()) {
+        base = base.replace(new RegExp(`\\s+${escapedKel}$`, 'i'), '').trim();
+      }
+    }
     base = titleCasePlace(base);
-    if (base && !/^(dusun|kp\.?|kampung|dsn\.?)/i.test(base)) {
+    if (base && !/^(dusun|kp\.?|kampung|dsn\.?|lingk\.?|desa)/i.test(base)) {
       base = `Dusun ${base}`;
     }
     if (base) parts.push(base);
