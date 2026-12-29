@@ -11,6 +11,8 @@ export const ALLOWED_TTS_VOICES: ReadonlySet<string> = new Set<TtsVoiceName>([
 
 export const GEMINI_TEXT_MODEL = 'gemini-3.5-flash-lite';
 export const GEMINI_TEXT_FALLBACK_MODEL = 'gemini-helium';
+export const GEMINI_VISION_MODEL = 'gemini-helium';
+export const GEMINI_VISION_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 export const GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 export const FIREBASE_PROJECT_ID = 'golden-flames-zm2sj';
 
@@ -415,6 +417,109 @@ export function buildFormNarrativePrompt(params: {
   ]
     .filter(Boolean)
     .join('\n\n');
+}
+
+// ============================================================================
+// Ekstraksi Foto Buku Kunjungan PMB / Bidan Desa menjadi Baris Tabel SKDR
+// ============================================================================
+
+export function normalizeAllowedImageMime(
+  raw: unknown,
+): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+  if (typeof raw !== 'string') return null;
+  const lower = raw.trim().toLowerCase();
+  if (lower === 'image/jpeg' || lower === 'image/jpg') return 'image/jpeg';
+  if (lower === 'image/png') return 'image/png';
+  if (lower === 'image/webp') return 'image/webp';
+  return null;
+}
+
+export const VISIT_BOOK_SYSTEM_INSTRUCTION = `Anda adalah asisten entri data surveilans Puskesmas di Indonesia yang ahli membaca foto buku register / buku kunjungan pasien PMB (Praktek Mandiri Bidan), termasuk tulisan tangan bahasa Indonesia/Sunda singkat.
+
+TUGAS:
+1. Baca setiap baris pasien yang terlihat jelas di foto buku kunjungan (urut dari atas ke bawah).
+2. Ekstrak kolom: nama pasien (atau inisial), jenis kelamin ("L", "P", atau ""), usia dalam tahun/bulan (isi angka saja; jika tertulis "8 bln" maka umurTahun=0 dan umurBulan=8; jika tertulis "2 th" maka umurTahun=2 dan umurBulan=0), desa/alamat singkat, tanggal (DD-MM-YYYY bila terbaca), keluhan/gejala singkat, dan diagnosa/keterangan.
+3. Tentukan penyakitSkdr (pilih nama terdekat dari daftar SKDR jika cocok, kosongkan "" bila bukan penyakit SKDR / hanya kunjungan rutin seperti KB, ANC, imunisasi, kontrol hamil):
+   - "ISPA" (batuk, pilek, radang tenggorokan, demam+batuk pilek biasa)
+   - "Diare Akut" (mencret, BAB cair, muntaber)
+   - "Diare Berdarah" (BAB darah/lendir, disentri)
+   - "Pnemonia" (pneumonia, sesak napas berat, napas cepat)
+   - "ILI" (influenza-like illness, demam tinggi + batuk)
+   - "Suspek Demam Tifoid" (tipes, tifoid, demam berkepanjangan)
+   - "Suspek DBD" (DBD, dengue, demam tinggi + bintik/trombosit turun)
+   - "Suspek Campak" (campak, morbili, demam + ruam)
+   - "Suspek HFMD" (flu singapura, sariawan+ruam tangan kaki)
+   - "GHPR" (gigitan anjing/kucing/kera)
+   - "Keracunan Pangan" (keracunan makanan)
+   - "Suspek Difteri", "Suspek Pertusis", "Acute Flaccid Paralysis (AFP)", "Suspek Meningitis", "Suspek Chikungunya", "Hepatitis A", "Malaria", "Suspek Kolera", "Suspek Leptospirosis", "Tetanus"
+4. Set isSkdrSuspect = true jika baris tersebut tergolong salah satu penyakit SKDR di atas, dan false jika hanya kunjungan rutin (KB, ANC, PNC, imunisasi, cek tensi, jahit luka, dll).
+5. JANGAN mengarang pasien yang tidak ada di foto. Jika ada tulisan sulit dibaca, isi sebisanya dan tulis "[cek]" atau catatan singkat di kolom catatan.
+6. Hitung totalBarisTerbaca sesuai jumlah baris kunjungan pasien di foto.
+7. Kembalikan HANYA JSON valid sesuai schema.`;
+
+export const VISIT_BOOK_SCHEMA = {
+  type: 'object',
+  properties: {
+    tanggalTerdeteksi: {
+      type: 'string',
+      description: 'Tanggal utama yang tertulis di header buku bila terlihat (DD-MM-YYYY), atau kosong.',
+    },
+    totalBarisTerbaca: {
+      type: 'integer',
+      description: 'Jumlah seluruh baris kunjungan pasien yang terbaca di foto (termasuk non-SKDR).',
+    },
+    catatanUmum: {
+      type: 'string',
+      description: 'Catatan singkat jika ada bagian buram/terpotong atau tulisan yang perlu dicek ulang petugas.',
+    },
+    rows: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          nama: { type: 'string' },
+          jenisKelamin: { type: 'string', description: 'L, P, atau string kosong' },
+          umurTahun: { type: 'number' },
+          umurBulan: { type: 'number' },
+          tglPeriksa: { type: 'string', description: 'DD-MM-YYYY atau kosong' },
+          desa: { type: 'string' },
+          keluhan: { type: 'string' },
+          diagnosa: { type: 'string' },
+          penyakitSkdr: { type: 'string', description: 'Nama penyakit SKDR jika cocok, atau kosong' },
+          isSkdrSuspect: { type: 'boolean' },
+          catatan: { type: 'string' },
+        },
+        required: [
+          'nama',
+          'jenisKelamin',
+          'umurTahun',
+          'umurBulan',
+          'tglPeriksa',
+          'desa',
+          'keluhan',
+          'diagnosa',
+          'penyakitSkdr',
+          'isSkdrSuspect',
+          'catatan',
+        ],
+      },
+    },
+  },
+  required: ['tanggalTerdeteksi', 'totalBarisTerbaca', 'catatanUmum', 'rows'],
+};
+
+export function buildVisitBookUserPrompt(defaultDateDmy?: string, defaultDesa?: string): string {
+  const hints: string[] = [
+    'Baca seluruh baris kunjungan pasien pada foto buku register / buku kunjungan ini dan ubah menjadi data tabel JSON terstruktur.',
+    'Perhatikan singkatan umum bidan Indonesia seperti: "Tn." (L), "Ny."/"Nn."/"Sdr." (P), "An."/"By." (lihat konteks nama atau tulis kosong jika tidak jelas), "B/P" atau "BP" (batuk pilek -> ISPA), "obs febris" (demam), "GEA" (diare akut -> Diare Akut), "ANC"/"KB"/"Bumil"/"Nifas" (kunjungan rutin non-SKDR).',
+  ];
+  if (defaultDateDmy) {
+    hints.push(`Jika tanggal tidak tertulis di baris pasien, biarkan kosong atau gunakan ${defaultDateDmy}.`);
+  }
+  if (defaultDesa) {
+    hints.push(`Wilayah kerja utama berada di sekitar Desa ${defaultDesa} (Kec. Cimaragas: Beber, Bojongmalang, Cimaragas, Jayaraksa, Raksabaya).`);
+  }
+  return hints.join(' ');
 }
 
 // ============================================================================

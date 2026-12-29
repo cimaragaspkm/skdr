@@ -438,5 +438,54 @@ service cloud.firestore {
       allow delete: if isStaffUser() && isValidId(reportId)
         && existing().targetUnit == 'PKM. CIMARAGAS';
     }
+
+    function isValidPmbReport(data) {
+      return data.keys().hasAll([
+          'targetUnit', 'tiketKode', 'tanggalLaporan', 'namaPmb', 'desa',
+          'totalKunjungan', 'counts', 'patients', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'targetUnit', 'tiketKode', 'tanggalLaporan', 'namaPmb', 'desa',
+          'totalKunjungan', 'counts', 'patients', 'catatan', 'namaBidan',
+          'kontakBidan', 'status', 'catatanPetugas', 'createdAt', 'updatedAt'
+        ])
+        && data.targetUnit == 'PKM. CIMARAGAS'
+        && data.tiketKode is string && data.tiketKode.matches('^PMB-[0-9]{8}-[A-Z0-9]{4}$')
+        && data.tanggalLaporan is string && data.tanggalLaporan.size() >= 8 && data.tanggalLaporan.size() <= 20
+        && data.namaPmb is string && data.namaPmb.size() >= 1 && data.namaPmb.size() <= 100
+        && data.desa is string && data.desa.size() >= 1 && data.desa.size() <= 80
+        && data.totalKunjungan is number && data.totalKunjungan >= 0 && data.totalKunjungan <= 500
+        && data.counts is map && data.counts.keys().size() <= 20
+        && data.patients is list && data.patients.size() <= 30
+        && data.status in ['baru', 'diterima', 'discarded']
+        && isOptionalString(data, 'catatan', 500)
+        && isOptionalString(data, 'namaBidan', 80)
+        && isOptionalString(data, 'kontakBidan', 30)
+        && isOptionalString(data, 'catatanPetugas', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /pmbReports/{reportId} {
+      allow get: if isStaffUser() && isValidId(reportId);
+      allow list: if isStaffUser() && resource.data.targetUnit == 'PKM. CIMARAGAS';
+      allow create: if isValidId(reportId)
+        && isValidPmbReport(incoming())
+        && incoming().status == 'baru'
+        && (!('catatanPetugas' in incoming()) || incoming().catatanPetugas == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isStaffUser() && isValidId(reportId)
+        && isValidPmbReport(incoming())
+        && existing().targetUnit == 'PKM. CIMARAGAS'
+        && incoming().targetUnit == existing().targetUnit
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'catatanPetugas', 'updatedAt'
+        ]);
+      allow delete: if isStaffUser() && isValidId(reportId)
+        && existing().targetUnit == 'PKM. CIMARAGAS';
+    }
   }
 }

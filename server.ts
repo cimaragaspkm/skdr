@@ -11,13 +11,19 @@ import {
   GEMINI_TEXT_FALLBACK_MODEL,
   GEMINI_TEXT_MODEL,
   GEMINI_TTS_MODEL,
+  GEMINI_VISION_FALLBACK_MODEL,
+  GEMINI_VISION_MODEL,
   NARRATION_SYSTEM_INSTRUCTION,
   STAFF_FORM_NARRATIVE_SYSTEM_INSTRUCTION,
+  VISIT_BOOK_SCHEMA,
+  VISIT_BOOK_SYSTEM_INSTRUCTION,
   buildAnalysisUserPrompt,
   buildFormNarrativePrompt,
   buildNarrationUserPrompt,
+  buildVisitBookUserPrompt,
   cleanOptionalText,
   formatGeminiErrorMessage,
+  normalizeAllowedImageMime,
   normalizeTone,
   normalizeVoice,
   parseJsonResponseSafely,
@@ -130,6 +136,7 @@ function handleUpstreamError(err: unknown, res: Response) {
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+  app.use('/api/ai/extract-visit-book', express.json({ limit: '5mb' }));
   app.use(express.json({ limit: '160kb' }));
 
   app.get('/api/ai/status', (_req, res) => {
@@ -395,6 +402,97 @@ async function startServer() {
     } catch (err) {
       handleUpstreamError(err, res);
     }
+  });
+
+  app.post('/api/ai/extract-visit-book', async (req, res) => {
+    if (!ensureApiKey(res)) return;
+    if (!(await requireAuth(req, res))) return;
+
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+      string,
+      unknown
+    >;
+    const mimeType = normalizeAllowedImageMime(body.mimeType);
+    const imageBase64 =
+      typeof body.imageBase64 === 'string'
+        ? body.imageBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '').trim()
+        : '';
+
+    if (!mimeType || !imageBase64) {
+      res.status(400).json({ error: 'Format gambar tidak didukung. Gunakan foto JPG, PNG, atau WebP.' });
+      return;
+    }
+    if (imageBase64.length > 4_800_000) {
+      res.status(413).json({ error: 'Ukuran foto terlalu besar. Gunakan foto yang lebih ringkas (< 3,5 MB).' });
+      return;
+    }
+
+    const defaultDateDmy = cleanOptionalText(body.defaultDateDmy, 20);
+    const defaultDesa = cleanOptionalText(body.defaultDesa, 80);
+
+    const models = [GEMINI_VISION_MODEL, GEMINI_VISION_FALLBACK_MODEL];
+    let lastErr: unknown = null;
+    for (let i = 0; i < models.length; i += 1) {
+      const model = models[i];
+      try {
+        const interaction = await Promise.race([
+          ai.interactions.create({
+            model,
+            stream: false,
+            system_instruction: VISIT_BOOK_SYSTEM_INSTRUCTION,
+            input: [
+              {
+                type: 'image',
+                mime_type: mimeType,
+                data: imageBase64,
+              },
+              {
+                type: 'text',
+                text: buildVisitBookUserPrompt(defaultDateDmy || undefined, defaultDesa || undefined),
+              },
+            ],
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: VISIT_BOOK_SCHEMA,
+            },
+            generation_config: {
+              thinking_level: thinkingLevelForModel(model),
+            },
+            store: false,
+          }),
+          new Promise<never>((_resolve, reject) => {
+            setTimeout(() => {
+              const err = new Error('Waktu tunggu pembacaan foto habis.') as Error & { status?: number };
+              err.status = 504;
+              reject(err);
+            }, 35000);
+          }),
+        ]);
+
+        const rawJson = (interaction.output_text || '').trim();
+        if (!rawJson) {
+          res.status(502).json({ error: 'AI belum berhasil membaca isi foto. Coba foto ulang lebih terang/fokus.' });
+          return;
+        }
+        const extracted = parseJsonResponseSafely(rawJson);
+        res.json({ extracted });
+        return;
+      } catch (err) {
+        lastErr = err;
+        const status =
+          typeof (err as { status?: number })?.status === 'number'
+            ? (err as { status: number }).status
+            : 502;
+        const msg = err instanceof Error ? err.message : String(err || '');
+        if (i < models.length - 1 && shouldRetryWithFallback(status, msg)) {
+          continue;
+        }
+        handleUpstreamError(err, res);
+        return;
+      }
+    }
+    handleUpstreamError(lastErr, res);
   });
 
   // Vite middleware in dev, static dist in production

@@ -1,0 +1,271 @@
+import { mapSkdrDiseaseToEbsOption } from '../data/skdrCatalog';
+import type { PmbReportDoc, SkdrCaseRecord } from '../types';
+import { dmyToIsoDate, isoDateToDmy, parseDateToDmy } from './fileParser';
+import {
+  getEpiWeekFromDmy,
+  getEpiWeekSunSat,
+  type ErmWeekVisitSummary,
+} from './w2Report';
+
+export interface BatchEntryRow {
+  rowId: string;
+  selected: boolean;
+  includeSkdr: boolean;
+  nama: string;
+  jk: 'L' | 'P' | '';
+  umurTahun: string;
+  umurBulan: string;
+  penyakit: string;
+  desa: string;
+  keluhan: string;
+  tglPeriksa: string; // YYYY-MM-DD (for <input type="date">)
+  catatan: string;
+}
+
+export function makeBatchRowId(): string {
+  return `br_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function makeEmptyBatchRow(
+  defaultIsoDate: string,
+  defaultDesa = '',
+  defaultPenyakit = '',
+): BatchEntryRow {
+  return {
+    rowId: makeBatchRowId(),
+    selected: false,
+    includeSkdr: Boolean(defaultPenyakit),
+    nama: '',
+    jk: '',
+    umurTahun: '',
+    umurBulan: '',
+    penyakit: defaultPenyakit,
+    desa: defaultDesa,
+    keluhan: '',
+    tglPeriksa: defaultIsoDate,
+    catatan: '',
+  };
+}
+
+export function computeInitialsFromName(nama: string): string {
+  const cleaned = nama
+    .replace(/^(tn|ny|nn|an|by|sdr|sdri|bpk|ibu|h|hj)\.?\s+/i, '')
+    .replace(/[^a-zA-Z\s]/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+  return cleaned
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 4)
+    .map((w) => w[0].toUpperCase())
+    .join('');
+}
+
+function normalizeJk(raw: string): 'L' | 'P' | '' {
+  const s = (raw || '').trim().toUpperCase();
+  if (!s) return '';
+  if (s === 'L' || s.startsWith('LAKI') || s === 'M' || s === 'TN' || s === 'PRIA') return 'L';
+  if (
+    s === 'P' ||
+    s.startsWith('PEREMP') ||
+    s === 'W' ||
+    s === 'F' ||
+    s === 'NY' ||
+    s === 'NN' ||
+    s === 'WANITA'
+  ) {
+    return 'P';
+  }
+  return '';
+}
+
+function parseAgeToken(raw: string): { tahun: string; bulan: string } {
+  const s = (raw || '').trim().toLowerCase();
+  if (!s) return { tahun: '', bulan: '' };
+  const thMatch = s.match(/(\d+)\s*(?:th|thn|tahun|y)/);
+  const blnMatch = s.match(/(\d+)\s*(?:bl|bln|bulan|m)/);
+  if (thMatch || blnMatch) {
+    return {
+      tahun: thMatch ? thMatch[1] : '',
+      bulan: blnMatch ? blnMatch[1] : '',
+    };
+  }
+  const numOnly = s.match(/^(\d{1,3})$/);
+  return { tahun: numOnly ? numOnly[1] : '', bulan: '' };
+}
+
+/**
+ * Mengubah tempelan teks dari Excel / Google Sheets / tab-separated (atau koma) menjadi baris tabel input cepat.
+ * Urutan kolom yang didukung: Nama | JK | Usia | Penyakit | Desa | Keluhan
+ */
+export function parsePastedRowsToBatch(
+  rawText: string,
+  defaultIsoDate: string,
+  defaultDesa = '',
+): BatchEntryRow[] {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return [];
+
+  return lines.map((line) => {
+    const delim = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+    const cols = line.split(delim).map((c) => c.trim());
+    const nama = cols[0] || '';
+    const jk = normalizeJk(cols[1] || '');
+    const age = parseAgeToken(cols[2] || '');
+    const penyakit = cols[3] || '';
+    const desa = cols[4] || defaultDesa;
+    const keluhan = cols[5] || '';
+
+    return {
+      rowId: makeBatchRowId(),
+      selected: false,
+      includeSkdr: Boolean(penyakit) || Boolean(nama),
+      nama,
+      jk,
+      umurTahun: age.tahun,
+      umurBulan: age.bulan,
+      penyakit,
+      desa,
+      keluhan,
+      tglPeriksa: defaultIsoDate,
+      catatan: '',
+    };
+  });
+}
+
+function makeStableManualId(
+  namaFaskes: string,
+  tglDmy: string,
+  nama: string,
+  penyakit: string,
+  idx: number,
+): string {
+  const slug = `${namaFaskes}_${tglDmy}_${nama}_${penyakit}_${idx}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 72);
+  return `pmb_${slug}`;
+}
+
+export function buildSkdrCasesFromBatchRows(params: {
+  uid: string;
+  rows: BatchEntryRow[];
+  namaFaskes: string;
+  defaultIsoDate: string;
+  sourceLabel: string;
+}): Omit<SkdrCaseRecord, 'ebsStatus'>[] {
+  const faskes = params.namaFaskes.trim() || 'PMB / Bidan Desa';
+  const results: Omit<SkdrCaseRecord, 'ebsStatus'>[] = [];
+
+  params.rows.forEach((row, idx) => {
+    if (!row.includeSkdr) return;
+    const nama = row.nama.trim();
+    const penyakit = row.penyakit.trim();
+    if (!nama || !penyakit) return;
+
+    const iso = row.tglPeriksa || params.defaultIsoDate;
+    const tglDmy = isoDateToDmy(iso) || parseDateToDmy(iso) || '01-01-2026';
+    const epi = getEpiWeekFromDmy(tglDmy) || getEpiWeekSunSat(new Date());
+    const id = makeStableManualId(faskes, tglDmy, nama, penyakit, idx + 1);
+    const umurTahun = Math.max(0, Math.min(150, Math.round(Number(row.umurTahun) || 0)));
+    const umurBulan = Math.max(0, Math.min(120, Math.round(Number(row.umurBulan) || 0)));
+
+    results.push({
+      id,
+      ownerId: params.uid,
+      idSkdr: `PMB-${epi.tahun}W${epi.minggu}-${idx + 1}`,
+      tahun: epi.tahun,
+      minggu: epi.minggu,
+      tglPeriksa: tglDmy,
+      namaPasien: nama,
+      inisial: computeInitialsFromName(nama),
+      jenisKelamin: row.jk,
+      umurTahun,
+      umurBulan,
+      umurHari: 0,
+      kasus: penyakit,
+      keluhanUtama: row.keluhan.trim() || mapSkdrDiseaseToEbsOption(penyakit),
+      keluhanTambahan: row.catatan.trim(),
+      lamaSakit: '',
+      icdX: '',
+      diagnosa: penyakit,
+      alertFlagSkdr: '',
+      noEbsSkdr: '',
+      matchedErm: Boolean(row.desa.trim()),
+      alamat: row.desa.trim() ? `Desa ${row.desa.trim()}` : '',
+      rt: '',
+      rw: '',
+      kelurahan: row.desa.trim(),
+      noTelp: '',
+      poli: 'PMB / Bidan Desa',
+      triage: '',
+      kesadaran: '',
+      suhu: '',
+      nafas: '',
+      nadi: '',
+      tekananDarah: '',
+      terapi: '',
+      resep: '',
+      edukasi: '',
+      noErm: '',
+      nikMasked: '',
+      sourceFile: params.sourceLabel.slice(0, 160),
+      namaFaskes: faskes,
+    });
+  });
+
+  return results;
+}
+
+export function buildSkdrCasesFromPmbReport(
+  uid: string,
+  report: PmbReportDoc,
+): Omit<SkdrCaseRecord, 'ebsStatus'>[] {
+  const rows: BatchEntryRow[] = (report.patients || [])
+    .filter((p) => p.nama.trim() || p.penyakit.trim())
+    .map((p) => ({
+      rowId: makeBatchRowId(),
+      selected: false,
+      includeSkdr: true,
+      nama: p.nama.trim() || `Pasien ${p.penyakit}`,
+      jk: p.jk,
+      umurTahun: p.umurTahun > 0 ? String(p.umurTahun) : '',
+      umurBulan: p.umurBulan > 0 ? String(p.umurBulan) : '',
+      penyakit: p.penyakit.trim() || 'Lainnya',
+      desa: p.desa.trim() || report.desa,
+      keluhan: p.keluhan.trim(),
+      tglPeriksa: dmyToIsoDate(report.tanggalLaporan) || new Date().toISOString().slice(0, 10),
+      catatan: `Dari laporan /pmb tiket ${report.tiketKode}`,
+    }));
+
+  return buildSkdrCasesFromBatchRows({
+    uid,
+    rows,
+    namaFaskes: report.namaPmb,
+    defaultIsoDate: dmyToIsoDate(report.tanggalLaporan) || new Date().toISOString().slice(0, 10),
+    sourceLabel: `PMB Tap-Tap ${report.tiketKode}`,
+  });
+}
+
+export function buildErmVisitSummaryForFaskes(
+  namaFaskes: string,
+  dateDmy: string,
+  totalKunjungan: number,
+): ErmWeekVisitSummary | null {
+  const count = Math.max(0, Math.round(Number(totalKunjungan) || 0));
+  if (count <= 0) return null;
+  const normalizedDmy = parseDateToDmy(dateDmy) || dateDmy;
+  const epi = getEpiWeekFromDmy(normalizedDmy) || getEpiWeekSunSat(new Date());
+  return {
+    week: epi,
+    namaFaskes: namaFaskes.trim() || 'PMB / Bidan Desa',
+    totalKunjungan: count,
+    rawRows: count,
+    duplicateDropped: 0,
+    dailyCounts: [{ dateDmy: normalizedDmy, count }],
+  };
+}

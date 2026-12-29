@@ -20,6 +20,7 @@ import {
   Settings,
   ShieldAlert,
   SlidersHorizontal,
+  Stethoscope,
   Upload,
   User as UserIcon,
   X,
@@ -34,6 +35,8 @@ import {
 import { DashboardView } from './components/DashboardView';
 import { EbsView } from './components/EbsView';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { PmbQuickEntryView } from './components/PmbQuickEntryView';
+import { PublicPmbPage } from './components/PublicPmbPage';
 import { PublicSbmPage } from './components/PublicSbmPage';
 import { SbmInboxView } from './components/SbmInboxView';
 import { SettingsView } from './components/SettingsView';
@@ -66,6 +69,11 @@ import {
   upsertSkdrCasesBatch,
 } from './services/firestoreService';
 import {
+  deletePmbReport,
+  loadPmbReports,
+  updatePmbReportStatus,
+} from './services/pmbService';
+import {
   deleteSbmReport,
   loadSbmReports,
   updateSbmReportStatus,
@@ -76,6 +84,8 @@ import type {
   AlertVerificationDoc,
   EbsFormPayload,
   EbsReportDoc,
+  PmbReportDoc,
+  PmbStatus,
   SbmReportDoc,
   SbmStatus,
   SkdrCaseRecord,
@@ -83,6 +93,10 @@ import type {
   UnitProfile,
   W2ReportDoc,
 } from './types';
+import {
+  buildErmVisitSummaryForFaskes,
+  buildSkdrCasesFromPmbReport,
+} from './utils/pmbHelpers';
 import { generateEbsPayloadFromSbm } from './utils/sbmToEbs';
 import {
   generateAlertVerificationPayload,
@@ -105,6 +119,7 @@ interface EbsDraftState {
 const NAV_ITEMS: Array<{ id: ActiveTab; label: string; icon: React.ElementType }> = [
   { id: 'ringkasan', label: 'Ringkasan', icon: BarChart3 },
   { id: 'sbm', label: 'Laporan SBM', icon: Megaphone },
+  { id: 'pmb', label: 'PMB & Input Cepat', icon: Stethoscope },
   { id: 'upload', label: 'Upload & Kasus', icon: Upload },
   { id: 'ebs', label: 'Formulir EBS', icon: FileText },
   { id: 'alert', label: 'Verifikasi Alert', icon: ShieldAlert },
@@ -122,6 +137,10 @@ const TAB_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
   sbm: {
     title: 'Laporan Surveilans Berbasis Masyarakat (SBM)',
     subtitle: 'Tinjau laporan masuk dari warga/kader, bagikan tautan /sbm, dan ubah menjadi Formulir EBS.',
+  },
+  pmb: {
+    title: 'PMB & Input Cepat (Tabel + Foto Buku AI)',
+    subtitle: 'Catat pasien per faskes seperti Excel, scan foto buku kunjungan otomatis, dan terima laporan tap-tap /pmb.',
   },
   upload: {
     title: 'Upload & Pencocokan Kasus',
@@ -175,6 +194,7 @@ function AppShell() {
   const [alertVerifications, setAlertVerifications] = useState<AlertVerificationDoc[]>([]);
   const [w2Reports, setW2Reports] = useState<W2ReportDoc[]>([]);
   const [sbmReports, setSbmReports] = useState<SbmReportDoc[]>([]);
+  const [pmbReports, setPmbReports] = useState<PmbReportDoc[]>([]);
 
   const [ebsDraft, setEbsDraft] = useState<EbsDraftState | null>(null);
   const [alertDraft, setAlertDraft] = useState<AlertDraft | null>(null);
@@ -214,15 +234,17 @@ function AppShell() {
   const refreshAllData = useCallback(async (uid: string) => {
     setLoadingData(true);
     try {
-      const [prof, caseList, ruleList, ebsList, alertList, w2List, sbmList] = await Promise.all([
-        loadUserProfile(uid),
-        loadSkdrCases(uid),
-        loadAlertRules(uid),
-        loadEbsReports(uid),
-        loadAlertVerifications(uid),
-        loadW2Reports(uid),
-        loadSbmReports().catch(() => [] as SbmReportDoc[]),
-      ]);
+      const [prof, caseList, ruleList, ebsList, alertList, w2List, sbmList, pmbList] =
+        await Promise.all([
+          loadUserProfile(uid),
+          loadSkdrCases(uid),
+          loadAlertRules(uid),
+          loadEbsReports(uid),
+          loadAlertVerifications(uid),
+          loadW2Reports(uid),
+          loadSbmReports().catch(() => [] as SbmReportDoc[]),
+          loadPmbReports().catch(() => [] as PmbReportDoc[]),
+        ]);
       setProfile(prof);
       setCases(caseList);
       setAlertRules(ruleList);
@@ -230,6 +252,7 @@ function AppShell() {
       setAlertVerifications(alertList);
       setW2Reports(w2List);
       setSbmReports(sbmList);
+      setPmbReports(pmbList);
     } catch (err) {
       flash(err instanceof Error ? err.message : 'Gagal memuat data dari database.', 'err');
     } finally {
@@ -303,6 +326,7 @@ function AppShell() {
     setAlertVerifications([]);
     setAlertRules([]);
     setSbmReports([]);
+    setPmbReports([]);
     setEbsDraft(null);
     setAlertDraft(null);
   }
@@ -370,6 +394,12 @@ function AppShell() {
       (a, b) => b.tahun * 100 + b.minggu - (a.tahun * 100 + a.minggu) || b.jumlahKasus - a.jumlahKasus,
     );
   }, [cases, alertRules]);
+
+  const existingFaskesNames = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of cases) if (c.namaFaskes?.trim()) set.add(c.namaFaskes.trim());
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [cases]);
 
   async function handleSaveMergedCases(
     merged: Omit<SkdrCaseRecord, 'ebsStatus'>[],
@@ -738,6 +768,93 @@ function AppShell() {
     setActiveTab('ebs');
   }
 
+  async function handleSavePmbBatch(
+    casesToSave: Omit<SkdrCaseRecord, 'ebsStatus'>[],
+    label: string,
+    w2Visit?: ErmWeekVisitSummary | null,
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (!user) return { ok: false, error: 'Akun belum masuk.' };
+    if (casesToSave.length > 0) {
+      const res = await handleSaveMergedCases(
+        casesToSave,
+        label,
+        w2Visit ? [w2Visit] : undefined,
+        label,
+      );
+      return { ok: res.ok, error: res.error };
+    }
+    if (w2Visit) {
+      const res = await handleSyncErmVisitsOnly([w2Visit], label);
+      return { ok: res.ok, error: res.error };
+    }
+    return { ok: false, error: 'Tidak ada data untuk disimpan.' };
+  }
+
+  async function handleAcceptPmbReport(report: PmbReportDoc) {
+    if (!user) return;
+    setSaving(true);
+    try {
+      const casesToSave = buildSkdrCasesFromPmbReport(user.uid, report);
+      const w2Visit = buildErmVisitSummaryForFaskes(
+        report.namaPmb,
+        report.tanggalLaporan,
+        report.totalKunjungan,
+      );
+      if (casesToSave.length > 0) {
+        const res = await handleSaveMergedCases(
+          casesToSave,
+          `PMB ${report.tiketKode}`,
+          w2Visit ? [w2Visit] : undefined,
+          `pmb-${report.tiketKode}`,
+        );
+        if (!res.ok) return;
+      } else if (w2Visit) {
+        const res = await handleSyncErmVisitsOnly([w2Visit], `pmb-${report.tiketKode}`);
+        if (!res.ok) return;
+      }
+      await updatePmbReportStatus(report.id, { status: 'diterima' });
+      const freshPmb = await loadPmbReports().catch(() => [] as PmbReportDoc[]);
+      setPmbReports(freshPmb);
+      flash(`Laporan ${report.namaPmb} (${report.tiketKode}) sudah disinkronkan ke SKDR & W2.`);
+    } catch (err) {
+      flash(formatFriendlyError(err, 'Gagal menerima laporan PMB'), 'err');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleUpdatePmbStatus(
+    id: string,
+    updates: { status: PmbStatus; catatanPetugas?: string },
+  ) {
+    if (!user) return;
+    setSaving(true);
+    try {
+      await updatePmbReportStatus(id, updates);
+      const list = await loadPmbReports().catch(() => [] as PmbReportDoc[]);
+      setPmbReports(list);
+      flash('Status laporan PMB diperbarui.');
+    } catch (err) {
+      flash(formatFriendlyError(err, 'Gagal memperbarui status laporan PMB'), 'err');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeletePmb(id: string) {
+    if (!user) return;
+    setSaving(true);
+    try {
+      await deletePmbReport(id);
+      setPmbReports((prev) => prev.filter((r) => r.id !== id));
+      flash('Laporan PMB dihapus.');
+    } catch (err) {
+      flash(formatFriendlyError(err, 'Gagal menghapus laporan PMB'), 'err');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function handleCreateAlertFromDetected(item: DetectedAlertItem) {
     const payload = generateAlertVerificationPayload(
       item.cases,
@@ -992,6 +1109,7 @@ function AppShell() {
 
   const pendingEbsCount = ebsReports.filter((r) => r.skdrStatus === 'belum_diinput').length;
   const pendingSbmCount = sbmReports.filter((r) => r.status === 'baru').length;
+  const pendingPmbCount = pmbReports.filter((r) => r.status === 'baru').length;
   const tabMeta = TAB_TITLES[activeTab];
 
   return (
@@ -1019,11 +1137,13 @@ function AppShell() {
             const countText =
               item.id === 'sbm' && pendingSbmCount > 0
                 ? String(pendingSbmCount)
-                : item.id === 'ebs' && pendingEbsCount > 0
-                  ? String(pendingEbsCount)
-                  : item.id === 'alert' && detectedAlerts.length > 0
-                    ? String(detectedAlerts.length)
-                    : '';
+                : item.id === 'pmb' && pendingPmbCount > 0
+                  ? String(pendingPmbCount)
+                  : item.id === 'ebs' && pendingEbsCount > 0
+                    ? String(pendingEbsCount)
+                    : item.id === 'alert' && detectedAlerts.length > 0
+                      ? String(detectedAlerts.length)
+                      : '';
             return (
               <button
                 key={item.id}
@@ -1241,6 +1361,19 @@ function AppShell() {
               onDeleteReport={handleDeleteSbm}
               onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
             />
+          ) : activeTab === 'pmb' ? (
+            <PmbQuickEntryView
+              uid={user.uid}
+              existingFaskesNames={existingFaskesNames}
+              pmbReports={pmbReports}
+              saving={saving}
+              onSaveBatch={handleSavePmbBatch}
+              onCreateEbsFromSavedBatch={handleCreateEbsFromCases}
+              onAcceptPmbReport={handleAcceptPmbReport}
+              onUpdatePmbStatus={handleUpdatePmbStatus}
+              onDeletePmbReport={handleDeletePmb}
+              onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
+            />
           ) : activeTab === 'upload' ? (
             <UploadCasesView
               uid={user.uid}
@@ -1332,11 +1465,20 @@ function AppShell() {
 }
 
 export default function App() {
-  const isPublicSbmRoute =
-    typeof window !== 'undefined' &&
-    window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/sbm';
+  const pathClean =
+    typeof window !== 'undefined'
+      ? window.location.pathname.replace(/\/+$/, '').toLowerCase()
+      : '';
 
   return (
-    <ErrorBoundary>{isPublicSbmRoute ? <PublicSbmPage /> : <AppShell />}</ErrorBoundary>
+    <ErrorBoundary>
+      {pathClean === '/sbm' ? (
+        <PublicSbmPage />
+      ) : pathClean === '/pmb' ? (
+        <PublicPmbPage />
+      ) : (
+        <AppShell />
+      )}
+    </ErrorBoundary>
   );
 }

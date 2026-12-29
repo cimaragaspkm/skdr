@@ -6,13 +6,19 @@ import {
   GEMINI_TEXT_FALLBACK_MODEL,
   GEMINI_TEXT_MODEL,
   GEMINI_TTS_MODEL,
+  GEMINI_VISION_FALLBACK_MODEL,
+  GEMINI_VISION_MODEL,
   NARRATION_SYSTEM_INSTRUCTION,
   STAFF_FORM_NARRATIVE_SYSTEM_INSTRUCTION,
+  VISIT_BOOK_SCHEMA,
+  VISIT_BOOK_SYSTEM_INSTRUCTION,
   buildAnalysisUserPrompt,
   buildFormNarrativePrompt,
   buildNarrationUserPrompt,
+  buildVisitBookUserPrompt,
   cleanOptionalText,
   formatGeminiErrorMessage,
+  normalizeAllowedImageMime,
   normalizeTone,
   normalizeVoice,
   parseJsonResponseSafely,
@@ -59,13 +65,16 @@ function jsonResponse(payload: unknown, status = 200): Response {
   });
 }
 
-async function readJsonBody(request: Request): Promise<Record<string, unknown> | null> {
+async function readJsonBody(
+  request: Request,
+  maxBytes = 165000,
+): Promise<Record<string, unknown> | null> {
   const lenHeader = request.headers.get('content-length');
-  if (lenHeader && Number(lenHeader) > 165000) {
+  if (lenHeader && Number(lenHeader) > maxBytes) {
     return null;
   }
   const rawText = await request.text();
-  if (rawText.length > 165000) {
+  if (rawText.length > maxBytes) {
     return null;
   }
   try {
@@ -231,7 +240,8 @@ export async function onRequest(context: PagesFunctionContext): Promise<Response
     );
   }
 
-  const body = await readJsonBody(request);
+  const isVisionRoute = path === '/api/ai/extract-visit-book';
+  const body = await readJsonBody(request, isVisionRoute ? 5_200_000 : 165000);
   if (!body) {
     return jsonResponse({ error: 'Format data permintaan tidak valid atau terlalu besar.' }, 400);
   }
@@ -454,6 +464,86 @@ export async function onRequest(context: PagesFunctionContext): Promise<Response
         return jsonResponse({ error: 'Model AI mengembalikan hasil kosong. Silakan coba ulang.' }, 502);
       }
       return jsonResponse({ narrative: parseJsonResponseSafely(rawJson) });
+    }
+
+    if (path === '/api/ai/extract-visit-book') {
+      const mimeType = normalizeAllowedImageMime(body.mimeType);
+      const imageBase64 =
+        typeof body.imageBase64 === 'string'
+          ? body.imageBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '').trim()
+          : '';
+      if (!mimeType || !imageBase64) {
+        return jsonResponse(
+          { error: 'Format gambar tidak didukung. Gunakan foto JPG, PNG, atau WebP.' },
+          400,
+        );
+      }
+      if (imageBase64.length > 4_800_000) {
+        return jsonResponse(
+          { error: 'Ukuran foto terlalu besar. Gunakan foto yang lebih ringkas (< 3,5 MB).' },
+          413,
+        );
+      }
+
+      const defaultDateDmy = cleanOptionalText(body.defaultDateDmy, 20);
+      const defaultDesa = cleanOptionalText(body.defaultDesa, 80);
+
+      const models = [GEMINI_VISION_MODEL, GEMINI_VISION_FALLBACK_MODEL];
+      let lastErr: unknown = null;
+      for (let i = 0; i < models.length; i += 1) {
+        const model = models[i];
+        try {
+          const data = await callGeminiInteractions(
+            apiKey,
+            'v1beta',
+            {
+              model,
+              system_instruction: VISIT_BOOK_SYSTEM_INSTRUCTION,
+              input: [
+                {
+                  type: 'image',
+                  mime_type: mimeType,
+                  data: imageBase64,
+                },
+                {
+                  type: 'text',
+                  text: buildVisitBookUserPrompt(defaultDateDmy || undefined, defaultDesa || undefined),
+                },
+              ],
+              response_format: {
+                type: 'text',
+                mime_type: 'application/json',
+                schema: VISIT_BOOK_SCHEMA,
+              },
+              generation_config: {
+                thinking_level: thinkingLevelForModel(model),
+              },
+              store: false,
+            },
+            35000,
+          );
+          const rawJson = extractOutputText(data);
+          if (!rawJson) {
+            return jsonResponse(
+              { error: 'AI belum berhasil membaca isi foto. Coba foto ulang lebih terang/fokus.' },
+              502,
+            );
+          }
+          return jsonResponse({ extracted: parseJsonResponseSafely(rawJson) });
+        } catch (err) {
+          lastErr = err;
+          const status =
+            typeof (err as { status?: number })?.status === 'number'
+              ? (err as { status: number }).status
+              : 502;
+          const msg = err instanceof Error ? err.message : String(err || '');
+          if (i < models.length - 1 && shouldRetryWithFallback(status, msg)) {
+            continue;
+          }
+          throw err;
+        }
+      }
+      throw lastErr;
     }
 
     return jsonResponse({ error: 'Endpoint AI tidak ditemukan.' }, 404);

@@ -370,9 +370,40 @@ export interface SbmReportDoc {
   createdAtMs: number;
 }
 
+export type PmbStatus = 'baru' | 'diterima' | 'discarded';
+
+export interface PmbPatientItem {
+  nama: string;
+  jk: 'L' | 'P' | '';
+  umurTahun: number;
+  umurBulan: number;
+  penyakit: string;
+  desa: string;
+  keluhan: string;
+}
+
+export interface PmbReportDoc {
+  id: string;
+  targetUnit: string;
+  tiketKode: string;
+  tanggalLaporan: string; // DD-MM-YYYY
+  namaPmb: string;
+  desa: string;
+  totalKunjungan: number;
+  counts: Record<string, number>; // skdrName -> jumlah
+  patients: PmbPatientItem[];
+  catatan: string;
+  namaBidan: string;
+  kontakBidan: string;
+  status: PmbStatus;
+  catatanPetugas: string;
+  createdAtMs: number;
+}
+
 export type ActiveTab =
   | 'ringkasan'
   | 'sbm'
+  | 'pmb'
   | 'upload'
   | 'ebs'
   | 'alert'

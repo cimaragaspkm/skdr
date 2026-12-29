@@ -53,6 +53,27 @@ export interface AlertNarrativeResult {
   rencanaTindakLanjut: string;
 }
 
+export interface VisitBookExtractedRow {
+  nama: string;
+  jenisKelamin: string;
+  umurTahun: number;
+  umurBulan: number;
+  tglPeriksa: string;
+  desa: string;
+  keluhan: string;
+  diagnosa: string;
+  penyakitSkdr: string;
+  isSkdrSuspect: boolean;
+  catatan: string;
+}
+
+export interface VisitBookExtractionResult {
+  tanggalTerdeteksi: string;
+  totalBarisTerbaca: number;
+  catatanUmum: string;
+  rows: VisitBookExtractedRow[];
+}
+
 async function getAuthHeaders(): Promise<Record<string, string>> {
   const user = auth.currentUser;
   if (!user) {
@@ -247,6 +268,19 @@ export async function generateAiFormNarrative(params: {
     params,
   );
   return res.narrative;
+}
+
+export async function extractVisitBookFromImage(params: {
+  imageBase64: string;
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  defaultDateDmy?: string;
+  defaultDesa?: string;
+}): Promise<VisitBookExtractionResult> {
+  const res = await postJson<{ extracted: VisitBookExtractionResult }>(
+    '/api/ai/extract-visit-book',
+    params,
+  );
+  return res.extracted;
 }
 
 export function downloadBlobFile(filename: string, blob: Blob) {
