@@ -10,12 +10,13 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { SBM_EXTRA_DESA_OPTIONS } from '../data/sbmCatalog';
 import type { CaseAddressPatch } from '../services/firestoreService';
 import type { SkdrCaseRecord } from '../types';
 import {
   buildAddressAuditGroups,
+  classifyWilayah,
   downloadSkdrExcel,
+  formatTitleCaseDesa,
   getResolvedDesaForExport,
   inferDesaFromAlamat,
   OFFICIAL_DESA_NAMES,
@@ -49,17 +50,15 @@ export function DataAddressExportView({
   const [autoCleanExport, setAutoCleanExport] = useState(true);
 
   // State untuk Rapikan Alamat
-  const [auditFilter, setAuditFilter] = useState<'attention' | 'all'>('attention');
+  const [auditFilter, setAuditFilter] = useState<'attention' | 'outside' | 'all'>('attention');
   const [groupTargets, setGroupTargets] = useState<Record<string, string>>({});
   const [expandedGroupKey, setExpandedGroupKey] = useState<string | null>(null);
   const [rowDrafts, setRowDrafts] = useState<
     Record<string, { kelurahan: string; rt: string; rw: string; alamat: string }>
   >({});
 
-  const desaOptions = useMemo(
-    () => [...OFFICIAL_DESA_NAMES, ...SBM_EXTRA_DESA_OPTIONS],
-    [],
-  );
+  // Hanya tampilkan 5 desa resmi sebagai pilihan cepat (luar wilayah tetap bisa ketik nama desa aslinya!)
+  const desaOptions = useMemo(() => [...OFFICIAL_DESA_NAMES], []);
 
   const diseaseCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -132,6 +131,7 @@ export function DataAddressExportView({
 
   const visibleGroups = useMemo(() => {
     if (auditFilter === 'all') return audit.groups;
+    if (auditFilter === 'outside') return audit.groups.filter((g) => g.isOutsideArea);
     return audit.groups.filter((g) => g.needsAttention);
   }, [audit.groups, auditFilter]);
 
@@ -275,21 +275,21 @@ export function DataAddressExportView({
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <div className="text-xs text-slate-500">Desa Resmi Cocok</div>
+          <div className="text-xs text-slate-500">Dalam Wilayah (5 Desa)</div>
           <div className="mt-1 text-2xl font-bold font-mono text-[#047857]">
             {audit.standardCount}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <div className="text-xs text-slate-500">Ejaan Beda / Perlu Rapikan</div>
-          <div className="mt-1 text-2xl font-bold font-mono text-[#b45309]">
-            {audit.variantCount}
+          <div className="text-xs text-slate-500">Luar Wilayah (Nama Tetap)</div>
+          <div className="mt-1 text-2xl font-bold font-mono text-[#0f4c5c]">
+            {audit.outsideCount}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <div className="text-xs text-slate-500">Desa Belum Diisi</div>
-          <div className="mt-1 text-2xl font-bold font-mono text-[#b91c1c]">
-            {audit.emptyCount}
+          <div className="text-xs text-slate-500">Perlu Dirapikan / Kosong</div>
+          <div className="mt-1 text-2xl font-bold font-mono text-[#b45309]">
+            {audit.variantCount + audit.emptyCount}
           </div>
         </div>
       </section>
@@ -490,6 +490,9 @@ export function DataAddressExportView({
                     <th className="py-2 px-2.5 text-left bg-[#eef5f7] text-[#0f4c5c]">
                       Desa (Kolom Khusus)
                     </th>
+                    <th className="py-2 px-2.5 text-left bg-[#eef5f7]/60 text-[#0f4c5c]">
+                      Wilayah
+                    </th>
                     <th className="py-2 px-2.5 text-center">RT/RW</th>
                     <th className="py-2 px-2.5 text-left">Alamat Lengkap</th>
                     <th className="py-2 px-2.5 text-left">Faskes</th>
@@ -498,6 +501,7 @@ export function DataAddressExportView({
                 <tbody className="divide-y divide-slate-100">
                   {filteredExportCases.slice(0, 8).map((c) => {
                     const resolvedDesa = getResolvedDesaForExport(c, autoCleanExport);
+                    const wilayah = classifyWilayah(resolvedDesa);
                     const wasCleaned =
                       autoCleanExport &&
                       c.kelurahan.trim() !== '' &&
@@ -521,6 +525,19 @@ export function DataAddressExportView({
                               (dirapikan)
                             </span>
                           )}
+                        </td>
+                        <td className="py-1.5 px-2.5 whitespace-nowrap">
+                          <span
+                            className={`px-1.5 py-0.5 text-[10px] font-medium rounded ${
+                              wilayah === 'Dalam Wilayah'
+                                ? 'bg-[#ecfdf5] text-[#047857]'
+                                : wilayah === 'Luar Wilayah'
+                                  ? 'bg-slate-100 text-slate-600'
+                                  : 'bg-[#fef2f2] text-[#b91c1c]'
+                            }`}
+                          >
+                            {wilayah}
+                          </span>
                         </td>
                         <td className="py-1.5 px-2.5 text-center font-mono text-slate-600">
                           {c.rt || '-'}/{c.rw || '-'}
@@ -556,7 +573,7 @@ export function DataAddressExportView({
               <strong>&ldquo;Bojongmalang&rdquo;</strong>) agar pengelompokan laporan selalu akurat.
             </p>
           </div>
-          <div className="flex gap-1 bg-slate-100 p-1 rounded-md w-fit shrink-0">
+          <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-md w-fit shrink-0">
             <button
               type="button"
               onClick={() => setAuditFilter('attention')}
@@ -566,7 +583,18 @@ export function DataAddressExportView({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Perlu Dicek ({audit.groups.filter((g) => g.needsAttention).length})
+              Perlu Dirapikan ({audit.groups.filter((g) => g.needsAttention).length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuditFilter('outside')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded transition-colors ${
+                auditFilter === 'outside'
+                  ? 'bg-white text-[#0f4c5c] shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Luar Wilayah ({audit.groups.filter((g) => g.isOutsideArea).length})
             </button>
             <button
               type="button"
@@ -582,8 +610,19 @@ export function DataAddressExportView({
           </div>
         </div>
 
+        {/* Info singkat khusus tab Luar Wilayah */}
+        {auditFilter === 'outside' && (
+          <div className="bg-[#eef5f7] border border-[#cbdce1] rounded-lg px-4 py-3 text-xs text-[#0f4c5c] leading-relaxed">
+            <strong>Nama desa luar wilayah tetap aman &amp; tidak perlu diubah:</strong> misalnya{' '}
+            <strong>Cidolog</strong>, <strong>Situbatu</strong>, atau <strong>Banjar</strong> akan
+            tetap tertulis sesuai nama aslinya di kolom <strong>Desa</strong>, dan di file Excel
+            otomatis ditandai <strong>Wilayah = Luar Wilayah</strong>. Ubah hanya bila ada salah
+            ketik atau ternyata pasiennya warga dalam wilayah Cimaragas.
+          </div>
+        )}
+
         {/* Tombol 1-klik Rapikan Semua Ejaan Otomatis */}
-        {audit.autoFixableCount > 0 && (
+        {auditFilter !== 'outside' && audit.autoFixableCount > 0 && (
           <div className="bg-[#fffbeb] border border-[#fde68a] rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-start gap-2.5 text-xs text-[#92400e]">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -613,11 +652,16 @@ export function DataAddressExportView({
           <div className="border border-[#bbf7d0] bg-[#f0fdf4] rounded-lg p-6 text-center text-sm text-[#15803d] flex flex-col items-center gap-1.5">
             <Check className="w-5 h-5" />
             <span className="font-semibold">
-              Semua penulisan nama Desa sudah rapi &amp; sesuai daftar resmi!
+              {auditFilter === 'outside'
+                ? 'Belum ada data desa luar wilayah.'
+                : 'Semua nama desa dalam wilayah sudah rapi & tidak ada yang kosong!'}
             </span>
-            <span className="text-xs text-[#166534]">
-              Klik tab <strong>Semua</strong> di atas bila ingin meninjau ulang tiap desa.
-            </span>
+            {auditFilter === 'attention' && audit.outsideCount > 0 && (
+              <span className="text-xs text-[#166534]">
+                Terdapat {audit.outsideCount} kasus luar wilayah di tab{' '}
+                <strong>Luar Wilayah</strong> (nama desanya tetap dipertahankan apa adanya).
+              </span>
+            )}
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -625,6 +669,9 @@ export function DataAddressExportView({
               const key = group.rawValue || '__empty__';
               const isExpanded = expandedGroupKey === key;
               const targetVal = groupTargets[group.rawValue] ?? group.suggestedDesa ?? '';
+              const titleCased = group.isOutsideArea ? formatTitleCaseDesa(group.rawValue) : '';
+              const canFormatCase =
+                group.isOutsideArea && Boolean(titleCased) && titleCased !== group.rawValue;
 
               return (
                 <div
@@ -632,9 +679,11 @@ export function DataAddressExportView({
                   className={`border rounded-lg overflow-hidden ${
                     group.isOfficialExact
                       ? 'border-slate-200 bg-white'
-                      : group.isEmpty
-                        ? 'border-[#fecaca] bg-[#fef2f2]/30'
-                        : 'border-[#fde68a] bg-[#fffbeb]/40'
+                      : group.isOutsideArea
+                        ? 'border-slate-200 bg-slate-50/50'
+                        : group.isEmpty
+                          ? 'border-[#fecaca] bg-[#fef2f2]/30'
+                          : 'border-[#fde68a] bg-[#fffbeb]/40'
                   }`}
                 >
                   <div className="p-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
@@ -652,29 +701,48 @@ export function DataAddressExportView({
                         </span>
                         {group.isOfficialExact ? (
                           <span className="px-2 py-0.5 text-[11px] font-medium bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0] rounded">
-                            Resmi
+                            Dalam Wilayah (Resmi)
+                          </span>
+                        ) : group.isOutsideArea ? (
+                          <span className="px-2 py-0.5 text-[11px] font-medium bg-[#eef5f7] text-[#0f4c5c] border border-[#cbdce1] rounded">
+                            Luar Wilayah · Nama Tetap
                           </span>
                         ) : group.suggestedDesa ? (
-                          <span className="px-2 py-0.5 text-[11px] font-medium bg-[#eef5f7] text-[#0f4c5c] border border-[#cbdce1] rounded">
+                          <span className="px-2 py-0.5 text-[11px] font-medium bg-[#fffbeb] text-[#92400e] border border-[#fde68a] rounded">
                             Saran: {group.suggestedDesa}
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 text-[11px] font-medium bg-white text-slate-600 border border-slate-200 rounded">
-                            Luar wilayah / cek manual
+                          <span className="px-2 py-0.5 text-[11px] font-medium bg-white text-[#b91c1c] border border-[#fecaca] rounded">
+                            Pilih desa
                           </span>
                         )}
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {canFormatCase && (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() =>
+                            void onUpdateAddresses(
+                              group.caseIds.map((id) => ({ id, kelurahan: titleCased })),
+                              `${group.count} kasus "${group.rawValue}" dirapikan hurufnya menjadi "${titleCased}".`,
+                            )
+                          }
+                          className="px-2.5 py-1.5 text-xs font-medium text-[#0f4c5c] bg-white border border-[#cbdce1] rounded-md hover:bg-[#eef5f7] disabled:opacity-50"
+                        >
+                          Rapikan Huruf → {titleCased}
+                        </button>
+                      )}
                       {!group.isOfficialExact && (
                         <>
                           <div className="w-48">
                             <SearchSelect
                               value={targetVal}
                               allowCustom
-                              placeholder="Ubah ke Desa..."
-                              searchPlaceholder="Ketik nama desa..."
+                              placeholder={group.isOutsideArea ? 'Koreksi jika salah ketik...' : 'Ubah ke Desa...'}
+                              searchPlaceholder="Pilih desa resmi / ketik lain..."
                               options={desaOptions}
                               onValueChange={(v) =>
                                 setGroupTargets((prev) => ({ ...prev, [group.rawValue]: v }))

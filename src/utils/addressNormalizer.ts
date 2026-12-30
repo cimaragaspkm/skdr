@@ -86,6 +86,24 @@ export function inferDesaFromAlamat(alamat: string): string | null {
   return suggestCanonicalDesa(raw);
 }
 
+export function formatTitleCaseDesa(raw: string): string {
+  const cleaned = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  return cleaned
+    .toLowerCase()
+    .replace(/\b([a-z])/g, (m) => m.toUpperCase());
+}
+
+export type WilayahStatus = 'Dalam Wilayah' | 'Luar Wilayah' | 'Belum Diisi';
+
+export function classifyWilayah(desaRaw: string): WilayahStatus {
+  const cleaned = String(desaRaw || '').trim();
+  if (!cleaned || cleaned === 'Belum Diisi') return 'Belum Diisi';
+  if (OFFICIAL_DESA_NAMES.includes(cleaned)) return 'Dalam Wilayah';
+  if (suggestCanonicalDesa(cleaned)) return 'Dalam Wilayah';
+  return 'Luar Wilayah';
+}
+
 export interface VillageAuditGroup {
   rawValue: string; // "" untuk data tanpa desa
   count: number;
@@ -93,8 +111,9 @@ export interface VillageAuditGroup {
   cases: SkdrCaseRecord[];
   isOfficialExact: boolean;
   isEmpty: boolean;
+  isOutsideArea: boolean;
   suggestedDesa: string | null;
-  needsAttention: boolean;
+  needsAttention: boolean; // hanya untuk varian ejaan desa resmi & desa kosong
 }
 
 export function buildAddressAuditGroups(cases: SkdrCaseRecord[]): {
@@ -103,6 +122,7 @@ export function buildAddressAuditGroups(cases: SkdrCaseRecord[]): {
   standardCount: number;
   variantCount: number;
   emptyCount: number;
+  outsideCount: number;
   autoFixableCount: number;
 } {
   const map = new Map<string, SkdrCaseRecord[]>();
@@ -116,20 +136,26 @@ export function buildAddressAuditGroups(cases: SkdrCaseRecord[]): {
   let standardCount = 0;
   let variantCount = 0;
   let emptyCount = 0;
+  let outsideCount = 0;
   let autoFixableCount = 0;
 
   const groups: VillageAuditGroup[] = Array.from(map.entries()).map(([rawValue, list]) => {
     const isEmpty = rawValue.length === 0;
     const isOfficialExact = OFFICIAL_DESA_NAMES.includes(rawValue);
     let suggestedDesa: string | null = null;
+    let isOutsideArea = false;
 
     if (!isEmpty && !isOfficialExact) {
       suggestedDesa = suggestCanonicalDesa(rawValue);
-      if (suggestedDesa) autoFixableCount += list.length;
-      variantCount += list.length;
+      if (suggestedDesa) {
+        autoFixableCount += list.length;
+        variantCount += list.length;
+      } else {
+        isOutsideArea = true;
+        outsideCount += list.length;
+      }
     } else if (isEmpty) {
       emptyCount += list.length;
-      // Cek apakah semua atau mayoritas bisa ditebak dari alamat
       const inferredSet = new Set<string>();
       for (const item of list) {
         const guess = inferDesaFromAlamat(item.alamat);
@@ -142,7 +168,7 @@ export function buildAddressAuditGroups(cases: SkdrCaseRecord[]): {
       standardCount += list.length;
     }
 
-    const needsAttention = !isOfficialExact;
+    const needsAttention = isEmpty || (!isOfficialExact && !isOutsideArea);
     return {
       rawValue,
       count: list.length,
@@ -150,14 +176,16 @@ export function buildAddressAuditGroups(cases: SkdrCaseRecord[]): {
       cases: list,
       isOfficialExact,
       isEmpty,
+      isOutsideArea,
       suggestedDesa,
       needsAttention,
     };
   });
 
-  // Urutkan: varian yang perlu dirapikan -> kosong -> desa resmi
+  // Urutkan: varian resmi -> kosong -> luar wilayah -> desa resmi
   groups.sort((a, b) => {
-    const rank = (g: VillageAuditGroup) => (g.isOfficialExact ? 2 : g.isEmpty ? 1 : 0);
+    const rank = (g: VillageAuditGroup) =>
+      g.isOfficialExact ? 3 : g.isOutsideArea ? 2 : g.isEmpty ? 1 : 0;
     const diff = rank(a) - rank(b);
     if (diff !== 0) return diff;
     return b.count - a.count || a.rawValue.localeCompare(b.rawValue);
@@ -169,6 +197,7 @@ export function buildAddressAuditGroups(cases: SkdrCaseRecord[]): {
     standardCount,
     variantCount,
     emptyCount,
+    outsideCount,
     autoFixableCount,
   };
 }
@@ -178,7 +207,7 @@ export function getResolvedDesaForExport(c: SkdrCaseRecord, useAutoClean: boolea
   if (!useAutoClean) return raw || 'Belum Diisi';
   if (OFFICIAL_DESA_NAMES.includes(raw)) return raw;
   if (raw) {
-    return suggestCanonicalDesa(raw) || raw;
+    return suggestCanonicalDesa(raw) || formatTitleCaseDesa(raw);
   }
   return inferDesaFromAlamat(c.alamat) || 'Belum Diisi';
 }
@@ -193,8 +222,8 @@ function safeFileSlug(text: string): string {
 
 /**
  * Mengunduh file Excel (.xlsx) berisi 2 sheet:
- * 1. "Data BNBA" — data pasien lengkap dengan kolom "Desa" terpisah sendiri.
- * 2. "Rekap per Desa" — ringkasan jumlah kasus per Desa x Penyakit.
+ * 1. "Data BNBA" — data pasien lengkap dengan kolom "Desa" & "Wilayah" terpisah sendiri.
+ * 2. "Rekap per Desa" — ringkasan jumlah kasus per Desa x Penyakit beserta status Wilayah.
  */
 export function downloadSkdrExcel(params: {
   cases: SkdrCaseRecord[];
@@ -206,6 +235,7 @@ export function downloadSkdrExcel(params: {
 
   const bnbaRows = cases.map((c, idx) => {
     const desaClean = getResolvedDesaForExport(c, useAutoCleanDesa);
+    const wilayah = classifyWilayah(desaClean);
     return {
       No: idx + 1,
       'ID SKDR': c.idSkdr || '',
@@ -222,6 +252,7 @@ export function downloadSkdrExcel(params: {
       'Umur (Thn)': Number(c.umurTahun) || 0,
       'Umur (Bln)': Number(c.umurBulan) || 0,
       Desa: desaClean,
+      Wilayah: wilayah,
       RT: c.rt || '',
       RW: c.rw || '',
       'Alamat Lengkap': c.alamat || '',
@@ -266,6 +297,7 @@ export function downloadSkdrExcel(params: {
     const row: Record<string, string | number> = {
       No: idx + 1,
       Desa: desa,
+      Wilayah: classifyWilayah(desa),
     };
     for (const d of diseasesSorted) {
       const n = inner.get(d) || 0;
@@ -280,6 +312,7 @@ export function downloadSkdrExcel(params: {
     const grandRow: Record<string, string | number> = {
       No: '',
       Desa: 'TOTAL KESELURUHAN',
+      Wilayah: '',
     };
     let grandTotal = 0;
     for (const d of diseasesSorted) {
@@ -309,6 +342,7 @@ export function downloadSkdrExcel(params: {
     { wch: 10 }, // Thn
     { wch: 10 }, // Bln
     { wch: 18 }, // Desa (terpisah khusus!)
+    { wch: 15 }, // Wilayah (Dalam / Luar Wilayah)
     { wch: 6 },  // RT
     { wch: 6 },  // RW
     { wch: 36 }, // Alamat Lengkap
@@ -326,6 +360,7 @@ export function downloadSkdrExcel(params: {
   wsRecap['!cols'] = [
     { wch: 5 },
     { wch: 22 },
+    { wch: 15 },
     ...diseasesSorted.map((d) => ({ wch: Math.max(12, Math.min(26, d.length + 2)) })),
     { wch: 13 },
   ];
