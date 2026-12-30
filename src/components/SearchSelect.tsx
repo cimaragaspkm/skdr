@@ -110,7 +110,7 @@ export function SearchSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlightIdx, setHighlightIdx] = useState(0);
-  const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties | null>(null);
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -157,9 +157,9 @@ export function SearchSelect({
     );
   }, [options, query]);
 
-  const updatePosition = useCallback(() => {
+  const computeMenuStyle = useCallback((): React.CSSProperties | null => {
     const el = triggerRef.current;
-    if (!el) return;
+    if (!el) return null;
     const rect = el.getBoundingClientRect();
     const viewportH = window.innerHeight;
     const viewportW = window.innerWidth;
@@ -171,7 +171,7 @@ export function SearchSelect({
     const width = Math.min(minWidth, viewportW - 16);
     const left = Math.max(8, Math.min(rect.left, viewportW - width - 8));
 
-    setMenuStyle({
+    return {
       position: 'fixed',
       left,
       width,
@@ -180,16 +180,31 @@ export function SearchSelect({
       ...(openUp
         ? { bottom: viewportH - rect.top + 4 }
         : { top: rect.bottom + 4 }),
-    });
+    };
   }, []);
+
+  const updatePosition = useCallback(() => {
+    const next = computeMenuStyle();
+    if (next) setMenuStyle(next);
+  }, [computeMenuStyle]);
+
+  const openMenuWithQuery = useCallback(
+    (initialQuery = '') => {
+      const next = computeMenuStyle();
+      if (next) setMenuStyle(next);
+      setQuery(initialQuery);
+      setOpen(true);
+    },
+    [computeMenuStyle],
+  );
 
   useLayoutEffect(() => {
     if (!open) return;
     updatePosition();
-    const timer = window.setTimeout(() => {
-      searchRef.current?.focus();
-    }, 10);
-    return () => window.clearTimeout(timer);
+    const raf = window.requestAnimationFrame(() => {
+      searchRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [open, updatePosition]);
 
   useEffect(() => {
@@ -204,23 +219,30 @@ export function SearchSelect({
       }
       setOpen(false);
     }
-    function handleScrollOrResize() {
+    function handleScroll(e: Event) {
+      // Jangan hitung ulang posisi saat pengguna menggulir daftar opsi di dalam dropdown
+      if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
+        return;
+      }
+      updatePosition();
+    }
+    function handleResize() {
       updatePosition();
     }
     function handleEsc(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         setOpen(false);
-        triggerRef.current?.focus();
+        triggerRef.current?.focus({ preventScroll: true });
       }
     }
     document.addEventListener('mousedown', handleOutside);
-    window.addEventListener('scroll', handleScrollOrResize, true);
-    window.addEventListener('resize', handleScrollOrResize);
+    window.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('resize', handleResize);
     document.addEventListener('keydown', handleEsc);
     return () => {
       document.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('scroll', handleScrollOrResize, true);
-      window.removeEventListener('resize', handleScrollOrResize);
+      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('resize', handleResize);
       document.removeEventListener('keydown', handleEsc);
     };
   }, [open, updatePosition]);
@@ -233,10 +255,20 @@ export function SearchSelect({
 
   useEffect(() => {
     if (!open) return;
-    const activeEl = listRef.current?.querySelector<HTMLElement>(
+    const listEl = listRef.current;
+    if (!listEl) return;
+    const activeEl = listEl.querySelector<HTMLElement>(
       `[data-opt-idx="${highlightIdx}"]`,
     );
-    activeEl?.scrollIntoView({ block: 'nearest' });
+    if (!activeEl) return;
+    // Gulir hanya wadah daftar internal dropdown, jangan pernah menggulir halaman utama
+    const top = activeEl.offsetTop;
+    const bottom = top + activeEl.offsetHeight;
+    if (top < listEl.scrollTop) {
+      listEl.scrollTop = top;
+    } else if (bottom > listEl.scrollTop + listEl.clientHeight) {
+      listEl.scrollTop = bottom - listEl.clientHeight;
+    }
   }, [open, highlightIdx]);
 
   function commitValue(nextVal: string) {
@@ -251,7 +283,7 @@ export function SearchSelect({
     onValueChange?.(nextVal);
     setOpen(false);
     setQuery('');
-    triggerRef.current?.focus();
+    triggerRef.current?.focus({ preventScroll: true });
   }
 
   function handleTriggerKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
@@ -263,8 +295,7 @@ export function SearchSelect({
         if (e.defaultPrevented) return;
       }
       e.preventDefault();
-      setQuery('');
-      setOpen(true);
+      openMenuWithQuery('');
       return;
     }
     if (onKeyDown) {
@@ -273,8 +304,7 @@ export function SearchSelect({
     }
     if (e.key === 'Enter') {
       e.preventDefault();
-      setQuery('');
-      setOpen(true);
+      openMenuWithQuery('');
       return;
     }
     // Langsung ketik huruf saat fokus pada dropdown untuk membuka & memfilter!
@@ -285,8 +315,7 @@ export function SearchSelect({
       !e.altKey
     ) {
       e.preventDefault();
-      setQuery(e.key);
-      setOpen(true);
+      openMenuWithQuery(e.key);
     }
   }
 
@@ -325,8 +354,8 @@ export function SearchSelect({
         data-grid-col={dataGridCol}
         onClick={() => {
           if (disabled) return;
-          if (!open) setQuery('');
-          setOpen((v) => !v);
+          if (open) setOpen(false);
+          else openMenuWithQuery('');
         }}
         onKeyDown={handleTriggerKeyDown}
         className={`flex items-center justify-between gap-1.5 text-left cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
@@ -350,6 +379,7 @@ export function SearchSelect({
       </button>
 
       {open &&
+        menuStyle &&
         typeof document !== 'undefined' &&
         createPortal(
           <div

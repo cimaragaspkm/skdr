@@ -8,6 +8,7 @@ import { splitEbsDraftByFaskes, stripUpdateSkdrTag } from './utils/ebsSyncCheck'
 import {
   AlertTriangle,
   BarChart3,
+  CalendarDays,
   CalendarRange,
   ChevronDown,
   ChevronRight,
@@ -40,6 +41,7 @@ import {
 import { DashboardView } from './components/DashboardView';
 import { DataAddressExportView } from './components/DataAddressExportView';
 import { EbsView } from './components/EbsView';
+import { EpiCalendarView } from './components/EpiCalendarView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PmbQuickEntryView } from './components/PmbQuickEntryView';
 import { PublicPmbPage } from './components/PublicPmbPage';
@@ -164,6 +166,7 @@ const NAV_TREE: ReadonlyArray<NavEntry> = [
       { id: 'ebs', label: 'Formulir EBS', icon: FileText },
       { id: 'alert', label: 'Verifikasi Alert', icon: ShieldAlert },
       { id: 'w2', label: 'Laporan W2', icon: CalendarRange },
+      { id: 'kalender-epi', label: 'Kalender Epi', icon: CalendarDays },
       { id: 'data-export', label: 'Alamat & Excel', icon: FileSpreadsheet },
     ],
   },
@@ -217,6 +220,10 @@ const TAB_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
   w2: {
     title: 'Laporan Mingguan (W2) SKDR',
     subtitle: 'Kelompokkan Minggu s.d. Sabtu, hitung total kunjungan (X), filter per faskes atau seluruhnya, simpan & cetak PDF.',
+  },
+  'kalender-epi': {
+    title: 'Kalender Epidemiologi SKDR',
+    subtitle: 'Pantau minggu epidemiologi aktif saat ini (Minggu–Sabtu), daftar 52/53 minggu setahun, dan cek tanggal cepat.',
   },
   'data-export': {
     title: 'Rapikan Alamat & Download Excel',
@@ -1624,6 +1631,7 @@ function AppShell() {
                   setActiveTab('alert');
                 }
               }}
+              onGoToCalendar={() => setActiveTab('kalender-epi')}
               onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
             />
           ) : activeTab === 'sbm' ? (
@@ -1714,6 +1722,14 @@ function AppShell() {
               onDeleteReport={handleDeleteW2Report}
               onPrint={handlePrint}
               onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
+            />
+          ) : activeTab === 'kalender-epi' ? (
+            <EpiCalendarView
+              cases={cases}
+              w2Reports={w2Reports}
+              detectedAlerts={detectedAlerts}
+              onGoToW2={() => setActiveTab('w2')}
+              onGoToDataExport={() => setActiveTab('data-export')}
             />
           ) : activeTab === 'data-export' ? (
             <DataAddressExportView

@@ -153,6 +153,19 @@ export function getEpiWeekFromYearWeek(tahun: number, minggu: number): EpiWeekIn
   return getEpiWeekSunSat(new Date(target.getUTCFullYear(), target.getUTCMonth(), target.getUTCDate()));
 }
 
+/**
+ * Mengembalikan daftar seluruh Minggu Epidemiologi (52 atau 53 minggu) dalam 1 tahun SKDR.
+ */
+export function getWeeksInEpiYear(tahun: number): EpiWeekInfo[] {
+  const list: EpiWeekInfo[] = [];
+  for (let w = 1; w <= 54; w += 1) {
+    const info = getEpiWeekFromYearWeek(tahun, w);
+    if (info.tahun !== tahun) break;
+    list.push(info);
+  }
+  return list;
+}
+
 export function getDayNameId(dmy: string): string {
   const dt = parseDmyToDate(dmy);
   if (!dt) return '';

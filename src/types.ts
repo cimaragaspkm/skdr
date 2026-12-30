@@ -435,6 +435,7 @@ export type ActiveTab =
   | 'ebs'
   | 'alert'
   | 'w2'
+  | 'kalender-epi'
   | 'data-export'
   | 'buletin-video'
   | 'atur-alert'

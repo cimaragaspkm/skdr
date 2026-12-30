@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, Building2, CheckCircle2, Clock, Megaphone } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Building2, CalendarDays, CheckCircle2, Clock, Megaphone } from 'lucide-react';
 import { useMemo } from 'react';
 import {
   Bar,
@@ -21,7 +21,7 @@ import type {
 import { titleCasePlace } from '../utils/fileParser';
 import { isSbmEbsReport } from '../utils/sbmToEbs';
 import { buildSafeBulletinDataset } from '../utils/videoBulletin';
-import { getEpiWeekFromDmy, getEpiWeekFromYearWeek } from '../utils/w2Report';
+import { getEpiWeekFromDmy, getEpiWeekFromYearWeek, getEpiWeekSunSat } from '../utils/w2Report';
 import type { DetectedAlertItem } from './AlertVerificationView';
 import { WeeklyAiAnalysisCard } from './WeeklyAiAnalysisCard';
 
@@ -37,6 +37,7 @@ interface DashboardViewProps {
   onGoToSbm?: () => void;
   onGoToEbs: (report?: EbsReportDoc) => void;
   onGoToAlert: (item?: DetectedAlertItem) => void;
+  onGoToCalendar?: () => void;
   onNotify?: (text: string, kind?: 'ok' | 'err' | 'info') => void;
 }
 
@@ -52,6 +53,7 @@ export function DashboardView({
   onGoToSbm,
   onGoToEbs,
   onGoToAlert,
+  onGoToCalendar,
   onNotify,
 }: DashboardViewProps) {
   const ebsBelum = ebsReports.filter((r) => r.skdrStatus === 'belum_diinput');
@@ -61,6 +63,23 @@ export function DashboardView({
   const faskesEbsCount = Math.max(0, ebsReports.length - sbmEbsCount);
   const sbmBaruCount = sbmReports.filter((r) => r.status === 'baru').length;
   const sbmDicekCount = sbmReports.filter((r) => r.status === 'dalam_verifikasi').length;
+
+  const activeEpi = useMemo(() => {
+    const now = new Date();
+    const wk = getEpiWeekSunSat(now);
+    const daysLeft = 6 - now.getDay();
+    const todayLabel = now.toLocaleDateString('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+    const wkCases = cases.filter((c) => {
+      const cw = getEpiWeekFromDmy(c.tglPeriksa) || getEpiWeekFromYearWeek(c.tahun, c.minggu);
+      return cw.key === wk.key;
+    }).length;
+    return { wk, daysLeft, todayLabel, wkCases };
+  }, [cases]);
 
   const weeklyData = useMemo(() => {
     const map = new Map<string, { label: string; total: number; diare: number; ispa: number }>();
@@ -140,6 +159,46 @@ export function DashboardView({
 
   return (
     <div className="space-y-6">
+      {/* Penanda Minggu Epidemiologi Aktif */}
+      <section className="bg-[#eef5f7] border border-[#cbdce1] rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <span className="w-9 h-9 rounded-lg bg-[#0f4c5c] text-white flex items-center justify-center shrink-0">
+            <CalendarDays className="w-4.5 h-4.5" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#047857]">
+                <span className="w-2 h-2 rounded-full bg-[#10b981]" />
+                Minggu Aktif
+              </span>
+              <span className="text-sm font-bold font-mono text-[#0f4c5c]">
+                W{String(activeEpi.wk.minggu).padStart(2, '0')} · {activeEpi.wk.tahun}
+              </span>
+              <span className="text-xs text-slate-600 tabular-nums">
+                ({activeEpi.wk.startDmy} s.d. {activeEpi.wk.endDmy})
+              </span>
+            </div>
+            <div className="text-xs text-slate-600 mt-0.5 tabular-nums">
+              Hari ini: <strong>{activeEpi.todayLabel}</strong> ·{' '}
+              <strong>{activeEpi.wkCases} kasus</strong> minggu ini ·{' '}
+              {activeEpi.daysLeft === 0
+                ? 'Hari terakhir (Sabtu)'
+                : `${activeEpi.daysLeft} hari menuju penutupan Sabtu`}
+            </div>
+          </div>
+        </div>
+        {onGoToCalendar && (
+          <button
+            type="button"
+            onClick={onGoToCalendar}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors shrink-0 whitespace-nowrap"
+          >
+            <span>Lihat Kalender Epi</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </section>
+
       {/* KPI Row */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-lg p-4">
