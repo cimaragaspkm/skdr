@@ -69,7 +69,13 @@ import {
   upsertSkdrCasesBatch,
 } from './services/firestoreService';
 import {
+  clearDriveToken,
+  connectGoogleDrive,
+  subscribeDriveToken,
+} from './services/driveService';
+import {
   deletePmbReport,
+  loadPmbFacilities,
   loadPmbReports,
   updatePmbReportStatus,
 } from './services/pmbService';
@@ -84,6 +90,8 @@ import type {
   AlertVerificationDoc,
   EbsFormPayload,
   EbsReportDoc,
+  PmbFacilityDoc,
+  PmbPhotoItem,
   PmbReportDoc,
   PmbStatus,
   SbmReportDoc,
@@ -139,8 +147,8 @@ const TAB_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
     subtitle: 'Tinjau laporan masuk dari warga/kader, bagikan tautan /sbm, dan ubah menjadi Formulir EBS.',
   },
   pmb: {
-    title: 'PMB & Input Cepat (Tabel + Foto Buku AI)',
-    subtitle: 'Catat pasien per faskes seperti Excel, scan foto buku kunjungan otomatis, dan terima laporan tap-tap /pmb.',
+    title: 'PMB, Arsip Google Drive & Input Pasien',
+    subtitle: 'Kelola folder PMB otomatis di Google Drive, lihat foto buku kunjungan /pmb, dan input pasien berulang dengan alamat lengkap.',
   },
   upload: {
     title: 'Upload & Pencocokan Kasus',
@@ -195,6 +203,10 @@ function AppShell() {
   const [w2Reports, setW2Reports] = useState<W2ReportDoc[]>([]);
   const [sbmReports, setSbmReports] = useState<SbmReportDoc[]>([]);
   const [pmbReports, setPmbReports] = useState<PmbReportDoc[]>([]);
+  const [pmbFacilities, setPmbFacilities] = useState<PmbFacilityDoc[]>([]);
+  const [driveToken, setDriveToken] = useState<string | null>(null);
+  const [driveEmail, setDriveEmail] = useState<string | null>(null);
+  const [connectingDrive, setConnectingDrive] = useState(false);
 
   const [ebsDraft, setEbsDraft] = useState<EbsDraftState | null>(null);
   const [alertDraft, setAlertDraft] = useState<AlertDraft | null>(null);
@@ -231,20 +243,37 @@ function AppShell() {
     return unsub;
   }, []);
 
+  useEffect(() => {
+    return subscribeDriveToken(({ token, email }) => {
+      setDriveToken(token);
+      setDriveEmail(email);
+    });
+  }, []);
+
   const refreshAllData = useCallback(async (uid: string) => {
     setLoadingData(true);
     try {
-      const [prof, caseList, ruleList, ebsList, alertList, w2List, sbmList, pmbList] =
-        await Promise.all([
-          loadUserProfile(uid),
-          loadSkdrCases(uid),
-          loadAlertRules(uid),
-          loadEbsReports(uid),
-          loadAlertVerifications(uid),
-          loadW2Reports(uid),
-          loadSbmReports().catch(() => [] as SbmReportDoc[]),
-          loadPmbReports().catch(() => [] as PmbReportDoc[]),
-        ]);
+      const [
+        prof,
+        caseList,
+        ruleList,
+        ebsList,
+        alertList,
+        w2List,
+        sbmList,
+        pmbList,
+        facilityList,
+      ] = await Promise.all([
+        loadUserProfile(uid),
+        loadSkdrCases(uid),
+        loadAlertRules(uid),
+        loadEbsReports(uid),
+        loadAlertVerifications(uid),
+        loadW2Reports(uid),
+        loadSbmReports().catch(() => [] as SbmReportDoc[]),
+        loadPmbReports().catch(() => [] as PmbReportDoc[]),
+        loadPmbFacilities().catch(() => [] as PmbFacilityDoc[]),
+      ]);
       setProfile(prof);
       setCases(caseList);
       setAlertRules(ruleList);
@@ -253,6 +282,7 @@ function AppShell() {
       setW2Reports(w2List);
       setSbmReports(sbmList);
       setPmbReports(pmbList);
+      setPmbFacilities(facilityList);
     } catch (err) {
       flash(err instanceof Error ? err.message : 'Gagal memuat data dari database.', 'err');
     } finally {
@@ -320,6 +350,7 @@ function AppShell() {
   }
 
   async function handleSignOut() {
+    clearDriveToken();
     await signOut(auth);
     setCases([]);
     setEbsReports([]);
@@ -327,8 +358,37 @@ function AppShell() {
     setAlertRules([]);
     setSbmReports([]);
     setPmbReports([]);
+    setPmbFacilities([]);
     setEbsDraft(null);
     setAlertDraft(null);
+  }
+
+  async function handleConnectDrive() {
+    setConnectingDrive(true);
+    try {
+      const res = await connectGoogleDrive();
+      flash(
+        `Google Drive terhubung (${res.email || 'akun Google admin'}). Folder & foto PMB siap dikelola.`,
+        'ok',
+      );
+    } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        flash('Koneksi Google Drive dibatalkan.', 'info');
+      } else {
+        flash(
+          err instanceof Error ? err.message : 'Gagal menghubungkan akun Google Drive.',
+          'err',
+        );
+      }
+    } finally {
+      setConnectingDrive(false);
+    }
+  }
+
+  function handleDisconnectDrive() {
+    clearDriveToken();
+    flash('Akses Google Drive di sesi browser ini diputuskan.', 'info');
   }
 
   // Evaluate user-defined alert rules dynamically against stored cases
@@ -825,7 +885,7 @@ function AppShell() {
 
   async function handleUpdatePmbStatus(
     id: string,
-    updates: { status: PmbStatus; catatanPetugas?: string },
+    updates: { status: PmbStatus; catatanPetugas?: string; photos?: PmbPhotoItem[] },
   ) {
     if (!user) return;
     setSaving(true);
@@ -833,7 +893,7 @@ function AppShell() {
       await updatePmbReportStatus(id, updates);
       const list = await loadPmbReports().catch(() => [] as PmbReportDoc[]);
       setPmbReports(list);
-      flash('Status laporan PMB diperbarui.');
+      flash(updates.photos ? 'Foto & laporan PMB diperbarui.' : 'Status laporan PMB diperbarui.');
     } catch (err) {
       flash(formatFriendlyError(err, 'Gagal memperbarui status laporan PMB'), 'err');
     } finally {
@@ -1364,9 +1424,16 @@ function AppShell() {
           ) : activeTab === 'pmb' ? (
             <PmbQuickEntryView
               uid={user.uid}
+              facilities={pmbFacilities}
               existingFaskesNames={existingFaskesNames}
               pmbReports={pmbReports}
               saving={saving}
+              driveToken={driveToken}
+              driveEmail={driveEmail}
+              connectingDrive={connectingDrive}
+              onConnectDrive={handleConnectDrive}
+              onDisconnectDrive={handleDisconnectDrive}
+              onFacilitiesChanged={setPmbFacilities}
               onSaveBatch={handleSavePmbBatch}
               onCreateEbsFromSavedBatch={handleCreateEbsFromCases}
               onAcceptPmbReport={handleAcceptPmbReport}

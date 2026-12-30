@@ -60,10 +60,10 @@ export function makePmbBroadcastText(pmbUrl: string): string {
   return [
     'Assalamualaikum Ibu Bidan Desa / PMB wilayah kerja UPTD Puskesmas Cimaragas.',
     '',
-    'Untuk mempermudah laporan harian/mingguan SKDR & W2, sekarang cukup tap-tap kurang dari 1 menit lewat link berikut (tidak perlu login):',
+    'Untuk mempermudah laporan harian/mingguan SKDR & W2, sekarang cukup pilih nama PMB, tap jumlah kunjungan & penyakit, lalu unggah foto buku kunjungan pasien di link berikut (tanpa login):',
     pmbUrl,
     '',
-    'Tinggal pilih Total Kunjungan dan tekan + pada penyakit yang ditemukan (atau isi pasien singkat bila ada kasus khusus). Nama PMB otomatis tersimpan di HP Ibu supaya besok tinggal tap saja.',
-    'Jika lebih nyaman kirim foto buku kunjungan ke WA petugas, tetap boleh ya Bu — nanti kami proses otomatis. Terima kasih banyak!',
+    'Nama PMB tersimpan otomatis di HP Ibu supaya besok tinggal tap saja. Foto buku kunjungan otomatis tersimpan rapi per PMB, tahun, dan bulan di arsip privat Puskesmas.',
+    'Terima kasih banyak atas kerja samanya!',
   ].join('\n');
 }

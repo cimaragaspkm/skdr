@@ -1,91 +1,130 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  Camera,
   Check,
   CheckCircle2,
   ClipboardCopy,
+  ImagePlus,
+  Loader2,
   Minus,
   Plus,
   Send,
   Stethoscope,
   Trash2,
-  UserPlus,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { PMB_DISEASE_OPTIONS, PMB_QUICK_DISEASE_NAMES } from '../data/pmbCatalog';
-import { CIMARAGAS_VILLAGE_DIRECTORY, SBM_EXTRA_DESA_OPTIONS } from '../data/sbmCatalog';
-import { submitPublicPmbReport } from '../services/pmbService';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { PMB_DISEASE_OPTIONS } from '../data/pmbCatalog';
+import {
+  checkPublicPmbDriveConfig,
+  loadPmbFacilities,
+  submitPublicPmbReport,
+  uploadPublicPmbPhoto,
+} from '../services/pmbService';
+import type { PmbFacilityDoc, PmbPhotoItem } from '../types';
 import { isoDateToDmy } from '../utils/fileParser';
+import { compressImageForVision } from '../utils/imageCompress';
 import { SearchableSelect } from './SearchableSelect';
-import { SearchSelect } from './SearchSelect';
 
-const PMB_PROFILE_KEY = 'pmb_last_profile_v1';
+const PMB_PROFILE_KEY = 'pmb_last_profile_v2';
 const LAST_SUBMIT_KEY = 'pmb_last_submit_ms';
 const COOLDOWN_MS = 4000;
+const MAX_PHOTOS = 5;
 
-interface DraftPatient {
+interface SelectedPhoto {
   id: string;
-  nama: string;
-  jk: 'L' | 'P' | '';
-  umurTahun: string;
-  umurBulan: string;
-  penyakit: string;
-  desa: string;
-  keluhan: string;
+  file: File;
+  previewUrl: string;
 }
 
 export function PublicPmbPage() {
-  const [namaPmb, setNamaPmb] = useState('');
-  const [desa, setDesa] = useState('');
-  const [namaBidan, setNamaBidan] = useState('');
+  const [facilities, setFacilities] = useState<PmbFacilityDoc[]>([]);
+  const [loadingFacilities, setLoadingFacilities] = useState(true);
+  const [driveWebhookReady, setDriveWebhookReady] = useState<boolean | null>(null);
+
+  const [selectedFacilityId, setSelectedFacilityId] = useState('');
   const [kontakBidan, setKontakBidan] = useState('');
   const [tanggalIso, setTanggalIso] = useState(() => new Date().toISOString().slice(0, 10));
 
-  const [mode, setMode] = useState<'ringkas' | 'pasien'>('ringkas');
   const [totalKunjungan, setTotalKunjungan] = useState(0);
   const [counts, setCounts] = useState<Record<string, number>>({});
-  const [patients, setPatients] = useState<DraftPatient[]>([]);
+  const [photos, setPhotos] = useState<SelectedPhoto[]>([]);
   const [catatan, setCatatan] = useState('');
   const [websiteHp, setWebsiteHp] = useState('');
 
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
+
   const [submitting, setSubmitting] = useState(false);
+  const [submitProgress, setSubmitProgress] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [submitted, setSubmitted] = useState<{
     tiketKode: string;
     tanggalLaporan: string;
+    namaPmb: string;
     totalKunjungan: number;
     totalKasus: number;
+    photoCount: number;
   } | null>(null);
   const [copiedTicket, setCopiedTicket] = useState(false);
 
-  const desaOptions = useMemo(
-    () => [
-      ...CIMARAGAS_VILLAGE_DIRECTORY.map((v) => v.desa),
-      ...SBM_EXTRA_DESA_OPTIONS.slice(0, 1),
-    ],
-    [],
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      loadPmbFacilities().catch(() => [] as PmbFacilityDoc[]),
+      checkPublicPmbDriveConfig(),
+    ]).then(([list, cfg]) => {
+      if (!active) return;
+      const activeList = list.filter((f) => f.aktif);
+      setFacilities(activeList);
+      setDriveWebhookReady(cfg.driveWebhookConfigured);
+      setLoadingFacilities(false);
+
+      try {
+        const saved = localStorage.getItem(PMB_PROFILE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as {
+            facilityId?: string;
+            kontakBidan?: string;
+          };
+          if (parsed.facilityId && activeList.some((f) => f.id === parsed.facilityId)) {
+            setSelectedFacilityId(parsed.facilityId);
+          }
+          if (parsed.kontakBidan) setKontakBidan(parsed.kontakBidan);
+        }
+      } catch {
+        // abaikan
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Bersihkan URL preview agar hemat memori HP
+  const photosRef = useRef<SelectedPhoto[]>([]);
+  photosRef.current = photos;
+  useEffect(() => {
+    return () => {
+      for (const p of photosRef.current) {
+        URL.revokeObjectURL(p.previewUrl);
+      }
+    };
+  }, []);
+
+  const selectedFacility = useMemo(
+    () => facilities.find((f) => f.id === selectedFacilityId) || null,
+    [facilities, selectedFacilityId],
   );
 
-  // Ingat identitas PMB terakhir di HP bidan agar kunjungan berikutnya tinggal tap-tap saja
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(PMB_PROFILE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as {
-          namaPmb?: string;
-          desa?: string;
-          namaBidan?: string;
-          kontakBidan?: string;
-        };
-        if (parsed.namaPmb) setNamaPmb(parsed.namaPmb);
-        if (parsed.desa) setDesa(parsed.desa);
-        if (parsed.namaBidan) setNamaBidan(parsed.namaBidan);
-        if (parsed.kontakBidan) setKontakBidan(parsed.kontakBidan);
-      }
-    } catch {
-      // abaikan
-    }
-  }, []);
+  const facilityLabelOptions = useMemo(
+    () => facilities.map((f) => `${f.namaPmb} — Desa ${f.desa}`),
+    [facilities],
+  );
+
+  const selectedFacilityLabel = selectedFacility
+    ? `${selectedFacility.namaPmb} — Desa ${selectedFacility.desa}`
+    : '';
 
   const totalDiseaseTaps = useMemo(
     () => Object.values(counts).reduce((sum, n) => sum + (n || 0), 0),
@@ -105,37 +144,48 @@ export function PublicPmbPage() {
     }
   }
 
-  function addPatientRow(presetDisease = 'ISPA') {
-    setPatients((prev) => [
-      ...prev,
-      {
-        id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        nama: '',
-        jk: '',
-        umurTahun: '',
-        umurBulan: '',
-        penyakit: presetDisease,
-        desa,
-        keluhan: '',
-      },
-    ]);
+  function handleAddPhotos(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    setErrorMsg('');
+    const incoming = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+    if (incoming.length === 0) {
+      setErrorMsg('Pilih file foto berformat JPG, PNG, atau WebP.');
+      return;
+    }
+    const remaining = MAX_PHOTOS - photos.length;
+    if (remaining <= 0) {
+      setErrorMsg(`Maksimal ${MAX_PHOTOS} foto per laporan.`);
+      return;
+    }
+    const slice = incoming.slice(0, remaining);
+    const added: SelectedPhoto[] = slice.map((file) => ({
+      id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      file,
+      previewUrl: URL.createObjectURL(file),
+    }));
+    setPhotos((prev) => [...prev, ...added]);
+    if (incoming.length > remaining) {
+      setErrorMsg(`Hanya ${remaining} foto pertama ditambahkan (maksimal ${MAX_PHOTOS} foto per laporan).`);
+    }
   }
 
-  function updatePatient(id: string, patch: Partial<DraftPatient>) {
-    setPatients((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  function handleRemovePhoto(id: string) {
+    setPhotos((prev) => {
+      const target = prev.find((p) => p.id === id);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((p) => p.id !== id);
+    });
   }
 
-  function removePatient(id: string) {
-    setPatients((prev) => prev.filter((p) => p.id !== id));
-  }
-
-  function resetCounters() {
+  function resetForm() {
+    for (const p of photos) URL.revokeObjectURL(p.previewUrl);
+    setPhotos([]);
     setTotalKunjungan(0);
     setCounts({});
-    setPatients([]);
     setCatatan('');
     setSubmitted(null);
     setErrorMsg('');
+    setSubmitProgress('');
     setCopiedTicket(false);
     setTanggalIso(new Date().toISOString().slice(0, 10));
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -152,6 +202,8 @@ export function PublicPmbPage() {
     }
   }
 
+  const canSubmit = Boolean(selectedFacility && photos.length > 0 && driveWebhookReady !== false);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg('');
@@ -160,18 +212,28 @@ export function PublicPmbPage() {
       setSubmitted({
         tiketKode: 'PMB-TERKIRIM',
         tanggalLaporan: isoDateToDmy(tanggalIso),
+        namaPmb: selectedFacility?.namaPmb || '',
         totalKunjungan,
         totalKasus: totalDiseaseTaps,
+        photoCount: photos.length,
       });
       return;
     }
 
-    if (!namaPmb.trim()) {
-      setErrorMsg('Isi nama PMB / Bidan Praktik terlebih dahulu.');
+    if (!selectedFacility) {
+      setErrorMsg('Pilih nama PMB Anda dari daftar terlebih dahulu.');
       return;
     }
-    if (!desa.trim()) {
-      setErrorMsg('Pilih desa lokasi PMB terlebih dahulu.');
+
+    if (photos.length === 0) {
+      setErrorMsg('Wajib unggah minimal 1 foto buku kunjungan pasien sebelum mengirim laporan.');
+      return;
+    }
+
+    if (driveWebhookReady === false) {
+      setErrorMsg(
+        'Pengunggahan foto otomatis ke Google Drive Puskesmas belum diaktifkan oleh admin. Hubungi petugas surveilans.',
+      );
       return;
     }
 
@@ -185,53 +247,45 @@ export function PublicPmbPage() {
       // abaikan
     }
 
-    const cleanPatients = patients
-      .filter((p) => p.nama.trim() || p.penyakit.trim())
-      .map((p) => ({
-        nama: p.nama.trim(),
-        jk: p.jk,
-        umurTahun: Math.max(0, Math.min(150, Math.round(Number(p.umurTahun) || 0))),
-        umurBulan: Math.max(0, Math.min(11, Math.round(Number(p.umurBulan) || 0))),
-        penyakit: p.penyakit.trim() || 'ISPA',
-        desa: p.desa.trim() || desa,
-        keluhan: p.keluhan.trim(),
-      }));
-
-    // Gabungkan hitungan tap-tap dengan daftar pasien (bila ada penyakit dari pasien yg belum diketuk)
-    const mergedCounts: Record<string, number> = { ...counts };
-    const patientDiseaseCount = new Map<string, number>();
-    for (const p of cleanPatients) {
-      patientDiseaseCount.set(p.penyakit, (patientDiseaseCount.get(p.penyakit) || 0) + 1);
-    }
-    for (const [penyakit, cnt] of patientDiseaseCount.entries()) {
-      if ((mergedCounts[penyakit] || 0) < cnt) {
-        mergedCounts[penyakit] = cnt;
-      }
-    }
-
-    const effectiveTotal = Math.max(
-      totalKunjungan,
-      Object.values(mergedCounts).reduce((a, b) => a + b, 0),
-      cleanPatients.length,
-    );
-
-    if (effectiveTotal === 0 && cleanPatients.length === 0 && !catatan.trim()) {
-      setErrorMsg('Isi minimal Total Kunjungan hari ini (atau tekan + pada penyakit / tambah pasien).');
+    const effectiveTotal = Math.max(totalKunjungan, totalDiseaseTaps);
+    if (effectiveTotal === 0) {
+      setErrorMsg('Isi Total Kunjungan hari ini (minimal 1 pasien, atau sesuaikan dengan buku kunjungan).');
       return;
     }
 
     setSubmitting(true);
     try {
+      const uploadedPhotos: PmbPhotoItem[] = [];
+      let driveFolderId = selectedFacility.driveFolderId || '';
+
+      for (let i = 0; i < photos.length; i += 1) {
+        setSubmitProgress(`Mengompres & mengunggah foto buku (${i + 1}/${photos.length})...`);
+        const compressed = await compressImageForVision(photos[i].file, 1600, 0.82);
+        const up = await uploadPublicPmbPhoto({
+          namaPmb: selectedFacility.namaPmb,
+          driveFolderId,
+          isoDate: tanggalIso,
+          imageBase64: compressed.imageBase64,
+          mimeType: compressed.mimeType,
+        });
+        uploadedPhotos.push(up.photo);
+        if (up.driveFolderId) driveFolderId = up.driveFolderId;
+      }
+
+      setSubmitProgress('Menyimpan laporan PMB...');
       const tanggalLaporan = isoDateToDmy(tanggalIso);
       const res = await submitPublicPmbReport({
         tanggalLaporan,
-        namaPmb: namaPmb.trim(),
-        desa: desa.trim(),
+        facilityId: selectedFacility.id,
+        namaPmb: selectedFacility.namaPmb,
+        desa: selectedFacility.desa,
+        driveFolderId,
         totalKunjungan: effectiveTotal,
-        counts: mergedCounts,
-        patients: cleanPatients,
+        counts,
+        patients: [],
+        photos: uploadedPhotos,
         catatan,
-        namaBidan,
+        namaBidan: selectedFacility.namaBidan || '',
         kontakBidan,
       });
 
@@ -239,9 +293,7 @@ export function PublicPmbPage() {
         localStorage.setItem(
           PMB_PROFILE_KEY,
           JSON.stringify({
-            namaPmb: namaPmb.trim(),
-            desa: desa.trim(),
-            namaBidan: namaBidan.trim(),
+            facilityId: selectedFacility.id,
             kontakBidan: kontakBidan.trim(),
           }),
         );
@@ -253,8 +305,10 @@ export function PublicPmbPage() {
       setSubmitted({
         tiketKode: res.tiketKode,
         tanggalLaporan: res.tanggalLaporan,
+        namaPmb: selectedFacility.namaPmb,
         totalKunjungan: effectiveTotal,
-        totalKasus: Object.values(mergedCounts).reduce((a, b) => a + b, 0),
+        totalKasus: totalDiseaseTaps,
+        photoCount: uploadedPhotos.length,
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
@@ -266,6 +320,7 @@ export function PublicPmbPage() {
       );
     } finally {
       setSubmitting(false);
+      setSubmitProgress('');
     }
   }
 
@@ -281,10 +336,10 @@ export function PublicPmbPage() {
               UPTD Puskesmas Cimaragas · Jejaring PMB / Bidan Desa
             </div>
             <h1 className="text-lg sm:text-xl font-bold leading-snug">
-              Lapor Cepat Tap-Tap PMB
+              Lapor Cepat PMB (Jumlah + Foto Buku)
             </h1>
             <p className="text-xs text-[#d9ebf0] mt-0.5">
-              Cukup tekan + / − kurang dari 1 menit · Nama PMB tersimpan otomatis di HP
+              Pilih PMB, tap jumlah kasus, lalu foto buku kunjungan · Tanpa perlu login
             </p>
           </div>
         </div>
@@ -300,9 +355,11 @@ export function PublicPmbPage() {
               Laporan PMB terkirim, terima kasih Ibu!
             </h2>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
-              Total kunjungan <strong>{submitted.totalKunjungan}</strong> ({submitted.totalKasus}{' '}
-              kasus SKDR) tanggal <strong>{submitted.tanggalLaporan}</strong> sudah masuk ke kotak
-              masuk petugas surveilans.
+              Laporan <strong>{submitted.namaPmb}</strong> tanggal{' '}
+              <strong>{submitted.tanggalLaporan}</strong> — Total kunjungan{' '}
+              <strong>{submitted.totalKunjungan}</strong> ({submitted.totalKasus} kasus SKDR) &amp;{' '}
+              <strong>{submitted.photoCount} foto buku kunjungan</strong> sudah tersimpan rapi di
+              arsip privat Puskesmas.
             </p>
 
             <div className="mt-5 p-4 rounded-lg bg-[#eef5f7] border border-[#cbdce1] inline-block w-full max-w-xs">
@@ -332,114 +389,110 @@ export function PublicPmbPage() {
             <div className="mt-6">
               <button
                 type="button"
-                onClick={resetCounters}
+                onClick={resetForm}
                 className="px-5 py-2.5 text-sm font-semibold text-white bg-[#0f4c5c] rounded-lg hover:bg-[#0a3642]"
               >
-                Isi Laporan Hari / Tanggal Lain
+                Isi Laporan Tanggal Lain
               </button>
             </div>
           </section>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Identitas PMB */}
-            <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3.5">
-              <div className="text-sm font-bold text-slate-900">1. Identitas PMB / Bidan Desa</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {driveWebhookReady === false && (
+              <div className="px-4 py-3 text-xs sm:text-sm text-[#92400e] bg-[#fffbeb] border border-[#fde68a] rounded-xl flex items-start gap-2.5">
+                <AlertTriangle className="w-4.5 h-4.5 shrink-0 mt-0.5 text-[#b45309]" />
                 <div>
-                  <label htmlFor="pmb-nama" className="block text-xs font-medium text-slate-700 mb-1">
-                    Nama PMB / Bidan Praktik <span className="text-[#b91c1c]">*</span>
-                  </label>
-                  <input
-                    id="pmb-nama"
-                    type="text"
-                    maxLength={100}
-                    value={namaPmb}
-                    onChange={(e) => setNamaPmb(e.target.value)}
-                    placeholder="Contoh: PMB Bd. Siti Aminah"
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
-                    required
-                  />
-                </div>
-                <SearchableSelect
-                  label="Desa"
-                  required
-                  value={desa}
-                  options={desaOptions}
-                  placeholder="Pilih desa..."
-                  searchPlaceholder="Cari desa..."
-                  onChange={setDesa}
-                />
-                <div>
-                  <label htmlFor="pmb-tgl" className="block text-xs font-medium text-slate-700 mb-1">
-                    Tanggal Laporan
-                  </label>
-                  <input
-                    id="pmb-tgl"
-                    type="date"
-                    value={tanggalIso}
-                    onChange={(e) => setTanggalIso(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="pmb-hp" className="block text-xs font-medium text-slate-700 mb-1">
-                    No. WA Bidan (opsional)
-                  </label>
-                  <input
-                    id="pmb-hp"
-                    type="tel"
-                    inputMode="tel"
-                    maxLength={30}
-                    value={kontakBidan}
-                    onChange={(e) => setKontakBidan(e.target.value)}
-                    placeholder="08..."
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
-                  />
+                  <div className="font-semibold">Penyimpanan Foto Google Drive Belum Diaktifkan</div>
+                  <p className="mt-0.5 text-xs">
+                    Admin Puskesmas perlu memasang link Apps Script pada pengaturan server agar foto
+                    buku kunjungan dari halaman ini otomatis masuk ke folder privat Google Drive.
+                  </p>
                 </div>
               </div>
+            )}
+
+            {/* 1. Pilih PMB */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3.5">
+              <div className="text-sm font-bold text-slate-900">1. Pilih PMB / Bidan Desa</div>
+
+              {loadingFacilities ? (
+                <div className="py-4 text-xs text-slate-500 flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#0f4c5c]" />
+                  <span>Memuat daftar PMB...</span>
+                </div>
+              ) : facilities.length === 0 ? (
+                <div className="px-3 py-3 text-xs text-[#92400e] bg-[#fffbeb] border border-[#fde68a] rounded-lg">
+                  Daftar PMB belum ditambahkan oleh petugas Puskesmas. Silakan hubungi admin
+                  surveilans untuk mendaftarkan nama PMB Anda di menu <strong>Pengelola PMB</strong>.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="sm:col-span-2">
+                    <SearchableSelect
+                      label="Nama PMB"
+                      required
+                      value={selectedFacilityLabel}
+                      options={facilityLabelOptions}
+                      placeholder="Pilih nama PMB Anda..."
+                      searchPlaceholder="Ketik nama PMB atau desa..."
+                      onChange={(label) => {
+                        const found = facilities.find(
+                          (f) => `${f.namaPmb} — Desa ${f.desa}` === label,
+                        );
+                        setSelectedFacilityId(found ? found.id : '');
+                      }}
+                    />
+                    {selectedFacility && (
+                      <p className="mt-1 text-[11px] text-[#0f4c5c]">
+                        Desa {selectedFacility.desa}
+                        {selectedFacility.namaBidan ? ` · Bd. ${selectedFacility.namaBidan}` : ''}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label htmlFor="pmb-tgl" className="block text-xs font-medium text-slate-700 mb-1">
+                      Tanggal Kunjungan <span className="text-[#b91c1c]">*</span>
+                    </label>
+                    <input
+                      id="pmb-tgl"
+                      type="date"
+                      value={tanggalIso}
+                      onChange={(e) => setTanggalIso(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="pmb-hp" className="block text-xs font-medium text-slate-700 mb-1">
+                      No. WA Bidan (opsional)
+                    </label>
+                    <input
+                      id="pmb-hp"
+                      type="tel"
+                      inputMode="tel"
+                      maxLength={30}
+                      value={kontakBidan}
+                      onChange={(e) => setKontakBidan(e.target.value)}
+                      placeholder="08..."
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+                    />
+                  </div>
+                </div>
+              )}
               <p className="text-[11px] text-slate-500">
-                Nama PMB &amp; desa akan tersimpan otomatis di HP ini agar lain kali tinggal tap saja.
+                Pilihan PMB akan tersimpan otomatis di HP ini agar lain kali tinggal tap saja.
               </p>
             </section>
 
-            {/* Mode Switch */}
-            <div className="flex gap-1.5 bg-slate-200/70 p-1 rounded-xl">
-              <button
-                type="button"
-                onClick={() => setMode('ringkas')}
-                className={`flex-1 py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors ${
-                  mode === 'ringkas'
-                    ? 'bg-white text-[#0f4c5c] shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Tap-Tap Jumlah (Tercepat)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('pasien');
-                  if (patients.length === 0) addPatientRow('ISPA');
-                }}
-                className={`flex-1 py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors ${
-                  mode === 'pasien'
-                    ? 'bg-white text-[#0f4c5c] shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                + Nama Pasien ({patients.length})
-              </button>
-            </div>
-
-            {/* Total Kunjungan Card */}
+            {/* 2. Total Kunjungan */}
             <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <div className="text-sm font-bold text-slate-900">
-                    Total Semua Kunjungan Hari Ini
+                    2. Total Semua Kunjungan Hari Ini <span className="text-[#b91c1c]">*</span>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Termasuk KB, ANC, imunisasi, dan berobat umum (untuk kode X Laporan W2).
+                    Termasuk KB, ANC, imunisasi, dan berobat umum (kode X Laporan W2).
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -458,7 +511,9 @@ export function PublicPmbPage() {
                     aria-label="Total kunjungan"
                     value={totalKunjungan}
                     onChange={(e) =>
-                      setTotalKunjungan(Math.max(0, Math.min(500, Math.round(Number(e.target.value) || 0))))
+                      setTotalKunjungan(
+                        Math.max(0, Math.min(500, Math.round(Number(e.target.value) || 0))),
+                      )
                     }
                     className="w-20 h-11 text-center text-xl font-mono font-bold border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
                   />
@@ -474,182 +529,191 @@ export function PublicPmbPage() {
               </div>
             </section>
 
-            {mode === 'ringkas' ? (
-              <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <div>
-                    <div className="text-sm font-bold text-slate-900">
-                      2. Tap Penyakit yang Ditemukan
-                    </div>
-                    <p className="text-xs text-slate-500">
-                      Biarkan 0 jika tidak ada kasus. Total kasus terketuk:{' '}
-                      <strong className="text-[#0f4c5c] font-mono">{totalDiseaseTaps}</strong>
-                    </p>
-                  </div>
+            {/* 3. Tap Penyakit */}
+            <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
+              <div className="mb-3">
+                <div className="text-sm font-bold text-slate-900">
+                  3. Tap Jumlah Penyakit SKDR
                 </div>
+                <p className="text-xs text-slate-500">
+                  Biarkan 0 jika tidak ada kasus. Total kasus terketuk:{' '}
+                  <strong className="text-[#0f4c5c] font-mono">{totalDiseaseTaps}</strong>
+                </p>
+              </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {PMB_DISEASE_OPTIONS.map((d) => {
-                    const val = counts[d.skdrName] || 0;
-                    const active = val > 0;
-                    return (
-                      <div
-                        key={d.kodeW2}
-                        className={`rounded-xl border p-2.5 transition-all flex flex-col justify-between gap-2 ${
-                          active
-                            ? d.urgent
-                              ? 'bg-[#fef2f2] border-[#b91c1c]'
-                              : 'bg-[#eef5f7] border-[#0f4c5c]'
-                            : 'bg-white border-slate-200'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-[10px] font-mono text-slate-400">
-                              {d.kodeW2}
-                            </span>
-                            {d.urgent && (
-                              <span
-                                className="w-2 h-2 rounded-full bg-[#b91c1c]"
-                                title="Perlu perhatian cepat"
-                              />
-                            )}
-                          </div>
-                          <div className="text-xs sm:text-sm font-semibold text-slate-900 leading-tight mt-0.5">
-                            {d.shortLabel}
-                          </div>
-                        </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {PMB_DISEASE_OPTIONS.map((d) => {
+                  const val = counts[d.skdrName] || 0;
+                  const active = val > 0;
+                  return (
+                    <div
+                      key={d.kodeW2}
+                      className={`rounded-xl border p-2.5 transition-all flex flex-col justify-between gap-2 ${
+                        active
+                          ? d.urgent
+                            ? 'bg-[#fef2f2] border-[#b91c1c]'
+                            : 'bg-[#eef5f7] border-[#0f4c5c]'
+                          : 'bg-white border-slate-200'
+                      }`}
+                    >
+                      <div className="min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <button
-                            type="button"
-                            onClick={() => bumpDisease(d.skdrName, -1)}
-                            disabled={val === 0}
-                            aria-label={`Kurangi ${d.shortLabel}`}
-                            className="w-8 h-8 rounded-md bg-white border border-slate-200 flex items-center justify-center text-slate-700 disabled:opacity-35 active:scale-95"
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <span
-                            className={`text-lg font-mono font-bold tabular-nums ${
-                              active ? (d.urgent ? 'text-[#b91c1c]' : 'text-[#0f4c5c]') : 'text-slate-400'
-                            }`}
-                          >
-                            {val}
+                          <span className="text-[10px] font-mono text-slate-400">
+                            {d.kodeW2}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => bumpDisease(d.skdrName, 1)}
-                            aria-label={`Tambah ${d.shortLabel}`}
-                            className={`w-8 h-8 rounded-md flex items-center justify-center text-white active:scale-95 ${
-                              d.urgent && active ? 'bg-[#b91c1c]' : 'bg-[#0f4c5c]'
-                            }`}
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
+                          {d.urgent && (
+                            <span
+                              className="w-2 h-2 rounded-full bg-[#b91c1c]"
+                              title="Perlu perhatian cepat"
+                            />
+                          )}
+                        </div>
+                        <div className="text-xs sm:text-sm font-semibold text-slate-900 leading-tight mt-0.5">
+                          {d.shortLabel}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              </section>
-            ) : (
-              <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-bold text-slate-900">
-                      Daftar Pasien Singkat (Opsional)
+                      <div className="flex items-center justify-between gap-1">
+                        <button
+                          type="button"
+                          onClick={() => bumpDisease(d.skdrName, -1)}
+                          disabled={val === 0}
+                          aria-label={`Kurangi ${d.shortLabel}`}
+                          className="w-8 h-8 rounded-md bg-white border border-slate-200 flex items-center justify-center text-slate-700 disabled:opacity-35 active:scale-95"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <span
+                          className={`text-lg font-mono font-bold tabular-nums ${
+                            active
+                              ? d.urgent
+                                ? 'text-[#b91c1c]'
+                                : 'text-[#0f4c5c]'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          {val}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => bumpDisease(d.skdrName, 1)}
+                          aria-label={`Tambah ${d.shortLabel}`}
+                          className={`w-8 h-8 rounded-md flex items-center justify-center text-white active:scale-95 ${
+                            d.urgent && active ? 'bg-[#b91c1c]' : 'bg-[#0f4c5c]'
+                          }`}
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-500">
-                      Boleh pakai inisial saja (mis: <strong>An. R</strong>). Jangan tulis NIK.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => addPatientRow('ISPA')}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#0f4c5c] bg-[#eef5f7] border border-[#cbdce1] rounded-lg"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>Tambah</span>
-                  </button>
-                </div>
+                  );
+                })}
+              </div>
+            </section>
 
-                {patients.map((p, idx) => (
-                  <div
-                    key={p.id}
-                    className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-600">Pasien #{idx + 1}</span>
+            {/* 4. WAJIB Upload Foto Buku Kunjungan */}
+            <section
+              className={`bg-white border-2 rounded-xl p-4 sm:p-5 space-y-3 ${
+                photos.length === 0 ? 'border-[#fde68a]' : 'border-[#a7f3d0]'
+              }`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="text-sm font-bold text-slate-900">
+                    4. Upload Foto Buku Kunjungan Pasien <span className="text-[#b91c1c]">* (Wajib)</span>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Data nama &amp; alamat pasien (BNBA) cukup difoto dari buku kunjungan — maksimal{' '}
+                    {MAX_PHOTOS} halaman. File otomatis dinamai tanggal ({tanggalIso}).
+                  </p>
+                </div>
+                <span
+                  className={`px-2 py-0.5 text-[11px] font-semibold rounded border ${
+                    photos.length > 0
+                      ? 'bg-[#ecfdf5] text-[#047857] border-[#a7f3d0]'
+                      : 'bg-[#fffbeb] text-[#b45309] border-[#fde68a]'
+                  }`}
+                >
+                  {photos.length}/{MAX_PHOTOS} foto
+                </span>
+              </div>
+
+              <input
+                ref={cameraRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  handleAddPhotos(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+              <input
+                ref={galleryRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  handleAddPhotos(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={photos.length >= MAX_PHOTOS}
+                  onClick={() => cameraRef.current?.click()}
+                  className="py-3 px-4 text-sm font-semibold text-white bg-[#0f4c5c] hover:bg-[#0a3642] rounded-lg flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  <Camera className="w-4 h-4" />
+                  <span>Ambil Foto Buku (Kamera)</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={photos.length >= MAX_PHOTOS}
+                  onClick={() => galleryRef.current?.click()}
+                  className="py-3 px-4 text-sm font-semibold text-[#0f4c5c] bg-[#eef5f7] hover:bg-[#dcebef] border border-[#cbdce1] rounded-lg flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  <ImagePlus className="w-4 h-4" />
+                  <span>Pilih dari Galeri</span>
+                </button>
+              </div>
+
+              {photos.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+                  {photos.map((p, idx) => (
+                    <div
+                      key={p.id}
+                      className="relative rounded-lg overflow-hidden border border-slate-200 bg-slate-100 aspect-[4/3]"
+                    >
+                      <img
+                        src={p.previewUrl}
+                        alt={`Foto buku kunjungan ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-slate-900/75 text-white rounded">
+                        {idx === 0 ? `${tanggalIso}.jpg` : `${tanggalIso}_${String(idx + 1).padStart(2, '0')}.jpg`}
+                      </span>
                       <button
                         type="button"
-                        onClick={() => removePatient(p.id)}
-                        className="text-slate-400 hover:text-[#b91c1c] p-1"
-                        aria-label="Hapus baris pasien"
+                        onClick={() => handleRemovePhoto(p.id)}
+                        aria-label={`Hapus foto ${idx + 1}`}
+                        className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-[#b91c1c] text-white flex items-center justify-center shadow"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <input
-                        type="text"
-                        maxLength={80}
-                        value={p.nama}
-                        onChange={(e) => updatePatient(p.id, { nama: e.target.value })}
-                        placeholder="Nama / inisial pasien"
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
-                      />
-                      <div className="flex gap-1.5">
-                        {(['L', 'P'] as const).map((g) => (
-                          <button
-                            key={g}
-                            type="button"
-                            onClick={() => updatePatient(p.id, { jk: g })}
-                            className={`flex-1 py-2 text-xs font-bold rounded-md border ${
-                              p.jk === g
-                                ? 'bg-[#0f4c5c] text-white border-[#0f4c5c]'
-                                : 'bg-white text-slate-700 border-slate-300'
-                            }`}
-                          >
-                            {g === 'L' ? 'Laki-laki' : 'Perempuan'}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="flex gap-2">
-                        <input
-                          type="number"
-                          min={0}
-                          max={150}
-                          value={p.umurTahun}
-                          onChange={(e) => updatePatient(p.id, { umurTahun: e.target.value })}
-                          placeholder="Thn"
-                          className="w-1/2 px-3 py-2 text-sm bg-white border border-slate-300 rounded-md"
-                        />
-                        <input
-                          type="number"
-                          min={0}
-                          max={11}
-                          value={p.umurBulan}
-                          onChange={(e) => updatePatient(p.id, { umurBulan: e.target.value })}
-                          placeholder="Bln"
-                          className="w-1/2 px-3 py-2 text-sm bg-white border border-slate-300 rounded-md"
-                        />
-                      </div>
-                      <SearchSelect
-                        value={p.penyakit}
-                        onChange={(e) => updatePatient(p.id, { penyakit: e.target.value })}
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md"
-                      >
-                        {PMB_QUICK_DISEASE_NAMES.map((name) => (
-                          <option key={name} value={name}>
-                            {name}
-                          </option>
-                        ))}
-                      </SearchSelect>
-                    </div>
-                  </div>
-                ))}
-              </section>
-            )}
+                  ))}
+                </div>
+              ) : (
+                <div className="text-xs text-[#b45309] bg-[#fffbeb] border border-[#fde68a] rounded-lg px-3 py-2 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>Laporan belum bisa dikirim sebelum minimal 1 foto buku kunjungan diunggah.</span>
+                </div>
+              )}
+            </section>
 
             {/* Catatan opsional */}
             <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
@@ -662,12 +726,12 @@ export function PublicPmbPage() {
                 maxLength={500}
                 value={catatan}
                 onChange={(e) => setCatatan(e.target.value)}
-                placeholder="Mis: ada 2 anak demam beruntun di Dusun Sirnarasa, atau kirim foto buku lewat WA..."
+                placeholder="Mis: ada 2 anak demam beruntun di Dusun Sirnarasa..."
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
               />
               <p className="mt-1.5 text-[11px] text-slate-500">
-                Lebih nyaman kirim foto buku kunjungan lewat WA? Tetap boleh Bu — petugas akan
-                membacanya otomatis menjadi tabel di sistem.
+                Foto buku kunjungan disimpan di arsip privat Puskesmas (tidak bisa dibuka oleh
+                masyarakat umum).
               </p>
             </section>
 
@@ -693,11 +757,21 @@ export function PublicPmbPage() {
 
             <button
               type="submit"
-              disabled={submitting}
-              className="w-full py-3.5 px-5 text-base font-semibold text-white bg-[#0f4c5c] rounded-xl hover:bg-[#0a3642] transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-60"
+              disabled={submitting || !canSubmit}
+              className="w-full py-3.5 px-5 text-base font-semibold text-white bg-[#0f4c5c] rounded-xl hover:bg-[#0a3642] transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Send className="w-4.5 h-4.5" />
-              <span>{submitting ? 'Mengirim laporan...' : 'Kirim Laporan PMB'}</span>
+              {submitting ? (
+                <Loader2 className="w-4.5 h-4.5 animate-spin" />
+              ) : (
+                <Send className="w-4.5 h-4.5" />
+              )}
+              <span>
+                {submitting
+                  ? submitProgress || 'Mengirim laporan...'
+                  : photos.length === 0
+                    ? 'Unggah Foto Buku Kunjungan Dulu'
+                    : 'Kirim Laporan PMB'}
+              </span>
             </button>
           </form>
         )}

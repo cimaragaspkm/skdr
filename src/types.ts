@@ -372,6 +372,26 @@ export interface SbmReportDoc {
 
 export type PmbStatus = 'baru' | 'diterima' | 'discarded';
 
+export interface PmbPhotoItem {
+  fileId: string;
+  fileName: string;
+  mimeType: string;
+  folderPath: string; // e.g. "2026/01. Jan"
+  webViewLink: string;
+  uploadedAt: string; // ISO string
+}
+
+export interface PmbFacilityDoc {
+  id: string;
+  targetUnit: string;
+  namaPmb: string;
+  desa: string;
+  namaBidan: string;
+  driveFolderId: string;
+  aktif: boolean;
+  createdAtMs: number;
+}
+
 export interface PmbPatientItem {
   nama: string;
   jk: 'L' | 'P' | '';
@@ -379,6 +399,10 @@ export interface PmbPatientItem {
   umurBulan: number;
   penyakit: string;
   desa: string;
+  dusun?: string;
+  rw?: string;
+  rt?: string;
+  patokanLokasi?: string;
   keluhan: string;
 }
 
@@ -387,11 +411,14 @@ export interface PmbReportDoc {
   targetUnit: string;
   tiketKode: string;
   tanggalLaporan: string; // DD-MM-YYYY
+  facilityId?: string;
   namaPmb: string;
   desa: string;
+  driveFolderId?: string;
   totalKunjungan: number;
   counts: Record<string, number>; // skdrName -> jumlah
   patients: PmbPatientItem[];
+  photos?: PmbPhotoItem[];
   catatan: string;
   namaBidan: string;
   kontakBidan: string;

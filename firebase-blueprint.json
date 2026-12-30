@@ -175,19 +175,38 @@
         "linkedEbsId", "createdAt", "updatedAt"
       ]
     },
+    "PmbFacility": {
+      "title": "PmbFacility",
+      "description": "Daftar master PMB/Bidan Desa beserta ID folder Google Drive untuk pengarsipan foto buku kunjungan.",
+      "type": "object",
+      "properties": {
+        "targetUnit": { "type": "string", "maxLength": 60 },
+        "namaPmb": { "type": "string", "maxLength": 100 },
+        "desa": { "type": "string", "maxLength": 80 },
+        "namaBidan": { "type": "string", "maxLength": 80 },
+        "driveFolderId": { "type": "string", "maxLength": 128 },
+        "aktif": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetUnit", "namaPmb", "desa", "aktif", "createdAt", "updatedAt"]
+    },
     "PmbReport": {
       "title": "PmbReport",
-      "description": "Laporan harian/mingguan tap-tap dari PMB / Bidan Desa melalui halaman publik /pmb untuk ditinjau dan disinkronkan petugas ke SKDR & W2.",
+      "description": "Laporan harian/mingguan tap-tap dari PMB / Bidan Desa melalui halaman publik /pmb beserta referensi foto buku kunjungan di Google Drive.",
       "type": "object",
       "properties": {
         "targetUnit": { "type": "string", "maxLength": 60 },
         "tiketKode": { "type": "string", "maxLength": 40, "pattern": "^PMB-[0-9]{8}-[A-Z0-9]{4}$" },
         "tanggalLaporan": { "type": "string", "maxLength": 20 },
+        "facilityId": { "type": "string", "maxLength": 128 },
         "namaPmb": { "type": "string", "maxLength": 100 },
         "desa": { "type": "string", "maxLength": 80 },
+        "driveFolderId": { "type": "string", "maxLength": 128 },
         "totalKunjungan": { "type": "number" },
         "counts": { "type": "object" },
         "patients": { "type": "array", "maxLength": 30 },
+        "photos": { "type": "array", "maxLength": 5 },
         "catatan": { "type": "string", "maxLength": 500 },
         "namaBidan": { "type": "string", "maxLength": 80 },
         "kontakBidan": { "type": "string", "maxLength": 30 },
@@ -226,6 +245,10 @@
     "/sbmReports/{reportId}": {
       "schema": { "$ref": "#/entities/SbmReport" },
       "description": "Kotak masuk laporan masyarakat (SBM) — warga hanya bisa mengirim (create) tervalidasi, hanya petugas terautentikasi yang dapat membaca/mengelola."
+    },
+    "/pmbFacilities/{facilityId}": {
+      "schema": { "$ref": "#/entities/PmbFacility" },
+      "description": "Daftar master PMB/Bidan Desa — dapat dibaca publik untuk dropdown /pmb (tanpa nomor telepon pribadi), hanya petugas terautentikasi yang dapat menambah/mengubah/menghapus."
     },
     "/pmbReports/{reportId}": {
       "schema": { "$ref": "#/entities/PmbReport" },

@@ -137,6 +137,7 @@ async function startServer() {
   const app = express();
   app.disable('x-powered-by');
   app.use('/api/ai/extract-visit-book', express.json({ limit: '5mb' }));
+  app.use('/api/pmb/upload-photo', express.json({ limit: '5mb' }));
   app.use(express.json({ limit: '160kb' }));
 
   app.get('/api/ai/status', (_req, res) => {
@@ -493,6 +494,99 @@ async function startServer() {
       }
     }
     handleUpstreamError(lastErr, res);
+  });
+
+  function isAllowedAppsScriptUrl(raw: string): boolean {
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== 'https:') return false;
+      return (
+        parsed.hostname === 'script.google.com' ||
+        parsed.hostname === 'script.googleusercontent.com'
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  app.get('/api/pmb/config', (_req, res) => {
+    const webhookUrl = (process.env.PMB_DRIVE_WEBHOOK_URL || '').trim();
+    res.json({ driveWebhookConfigured: Boolean(webhookUrl && isAllowedAppsScriptUrl(webhookUrl)) });
+  });
+
+  app.post('/api/pmb/upload-photo', async (req, res) => {
+    const webhookUrl = (process.env.PMB_DRIVE_WEBHOOK_URL || '').trim();
+    if (!webhookUrl || !isAllowedAppsScriptUrl(webhookUrl)) {
+      res.status(503).json({
+        error:
+          'Koneksi upload otomatis Google Drive dari halaman /pmb belum diaktifkan oleh admin (PMB_DRIVE_WEBHOOK_URL belum diisi). Hubungi petugas Puskesmas.',
+      });
+      return;
+    }
+
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+      string,
+      unknown
+    >;
+    const mimeType = normalizeAllowedImageMime(body.mimeType);
+    const imageBase64 =
+      typeof body.imageBase64 === 'string'
+        ? body.imageBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '').trim()
+        : '';
+    const namaPmb = typeof body.namaPmb === 'string' ? body.namaPmb.trim().slice(0, 100) : '';
+    const driveFolderId =
+      typeof body.driveFolderId === 'string' && /^[a-zA-Z0-9_-]{0,128}$/.test(body.driveFolderId.trim())
+        ? body.driveFolderId.trim()
+        : '';
+    const isoDate =
+      typeof body.isoDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.isoDate.trim())
+        ? body.isoDate.trim()
+        : new Date().toISOString().slice(0, 10);
+
+    if (!mimeType || !imageBase64) {
+      res.status(400).json({ error: 'Format gambar tidak didukung. Gunakan JPG, PNG, atau WebP.' });
+      return;
+    }
+    if (imageBase64.length > 4_800_000) {
+      res.status(413).json({ error: 'Ukuran foto terlalu besar. Gunakan foto < 3,5 MB.' });
+      return;
+    }
+    if (!namaPmb) {
+      res.status(400).json({ error: 'Nama PMB wajib dipilih terlebih dahulu.' });
+      return;
+    }
+
+    try {
+      const upstream = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          secret: (process.env.PMB_DRIVE_SECRET || '').trim(),
+          namaPmb,
+          driveFolderId,
+          isoDate,
+          mimeType,
+          imageBase64,
+        }),
+      });
+      const text = await upstream.text();
+      let data: Record<string, unknown> = {};
+      try {
+        data = JSON.parse(text) as Record<string, unknown>;
+      } catch {
+        res.status(502).json({ error: 'Respons Google Drive tidak valid. Periksa deployment Apps Script.' });
+        return;
+      }
+      if (!upstream.ok || data.error || !data.photo) {
+        res.status(upstream.ok ? 502 : upstream.status).json({
+          error: typeof data.error === 'string' ? data.error : 'Gagal menyimpan foto ke Google Drive.',
+        });
+        return;
+      }
+      res.json({ photo: data.photo, driveFolderId: data.driveFolderId || driveFolderId });
+    } catch {
+      res.status(502).json({ error: 'Gagal menghubungi jembatan Google Drive. Coba beberapa saat lagi.' });
+    }
   });
 
   // Vite middleware in dev, static dist in production

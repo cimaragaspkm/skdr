@@ -17,6 +17,10 @@ export interface BatchEntryRow {
   umurBulan: string;
   penyakit: string;
   desa: string;
+  dusun: string;
+  rw: string;
+  rt: string;
+  patokanLokasi: string;
   keluhan: string;
   tglPeriksa: string; // YYYY-MM-DD (for <input type="date">)
   catatan: string;
@@ -34,17 +38,49 @@ export function makeEmptyBatchRow(
   return {
     rowId: makeBatchRowId(),
     selected: false,
-    includeSkdr: Boolean(defaultPenyakit),
+    includeSkdr: true,
     nama: '',
     jk: '',
     umurTahun: '',
     umurBulan: '',
-    penyakit: defaultPenyakit,
+    penyakit: defaultPenyakit || 'ISPA',
     desa: defaultDesa,
+    dusun: '',
+    rw: '',
+    rt: '',
+    patokanLokasi: '',
     keluhan: '',
     tglPeriksa: defaultIsoDate,
     catatan: '',
   };
+}
+
+export function formatSbmStyleAddress(parts: {
+  desa?: string;
+  dusun?: string;
+  rw?: string;
+  rt?: string;
+  patokanLokasi?: string;
+}): string {
+  const segs: string[] = [];
+  const desa = (parts.desa || '').trim();
+  const dusun = (parts.dusun || '').trim();
+  const rw = (parts.rw || '').trim();
+  const rt = (parts.rt || '').trim();
+  const patokan = (parts.patokanLokasi || '').trim();
+
+  if (dusun && dusun !== 'Tidak tahu') {
+    segs.push(/^dusun\b/i.test(dusun) ? dusun : `Dusun ${dusun}`);
+  }
+  const rtRw: string[] = [];
+  if (rt && rt !== 'Tidak tahu') rtRw.push(/^rt\b/i.test(rt) ? rt : `RT ${rt}`);
+  if (rw && rw !== 'Tidak tahu') rtRw.push(/^rw\b/i.test(rw) ? rw : `RW ${rw}`);
+  if (rtRw.length > 0) segs.push(rtRw.join(' / '));
+  if (desa && desa !== 'Tidak yakin / belum tahu desa') {
+    segs.push(/^desa\b/i.test(desa) || /^luar wilayah/i.test(desa) ? desa : `Desa ${desa}`);
+  }
+  if (patokan) segs.push(patokan);
+  return segs.join(', ');
 }
 
 export function computeInitialsFromName(nama: string): string {
@@ -95,13 +131,14 @@ function parseAgeToken(raw: string): { tahun: string; bulan: string } {
 }
 
 /**
- * Mengubah tempelan teks dari Excel / Google Sheets / tab-separated (atau koma) menjadi baris tabel input cepat.
+ * Mengubah tempelan teks dari Excel / Google Sheets / tab-separated (atau koma) menjadi baris pasien.
  * Urutan kolom yang didukung: Nama | JK | Usia | Penyakit | Desa | Keluhan
  */
 export function parsePastedRowsToBatch(
   rawText: string,
   defaultIsoDate: string,
   defaultDesa = '',
+  defaultPenyakit = 'ISPA',
 ): BatchEntryRow[] {
   const lines = rawText
     .split(/\r?\n/)
@@ -115,7 +152,7 @@ export function parsePastedRowsToBatch(
     const nama = cols[0] || '';
     const jk = normalizeJk(cols[1] || '');
     const age = parseAgeToken(cols[2] || '');
-    const penyakit = cols[3] || '';
+    const penyakit = cols[3] || defaultPenyakit;
     const desa = cols[4] || defaultDesa;
     const keluhan = cols[5] || '';
 
@@ -129,6 +166,10 @@ export function parsePastedRowsToBatch(
       umurBulan: age.bulan,
       penyakit,
       desa,
+      dusun: '',
+      rw: '',
+      rt: '',
+      patokanLokasi: '',
       keluhan,
       tglPeriksa: defaultIsoDate,
       catatan: '',
@@ -173,6 +214,15 @@ export function buildSkdrCasesFromBatchRows(params: {
     const id = makeStableManualId(faskes, tglDmy, nama, penyakit, idx + 1);
     const umurTahun = Math.max(0, Math.min(150, Math.round(Number(row.umurTahun) || 0)));
     const umurBulan = Math.max(0, Math.min(120, Math.round(Number(row.umurBulan) || 0)));
+    const fullAddr = formatSbmStyleAddress({
+      desa: row.desa,
+      dusun: row.dusun,
+      rw: row.rw,
+      rt: row.rt,
+      patokanLokasi: row.patokanLokasi,
+    });
+    const rtNum = (row.rt || '').replace(/^RT\s*/i, '').trim();
+    const rwNum = (row.rw || '').replace(/^RW\s*/i, '').trim();
 
     results.push({
       id,
@@ -195,10 +245,10 @@ export function buildSkdrCasesFromBatchRows(params: {
       diagnosa: penyakit,
       alertFlagSkdr: '',
       noEbsSkdr: '',
-      matchedErm: Boolean(row.desa.trim()),
-      alamat: row.desa.trim() ? `Desa ${row.desa.trim()}` : '',
-      rt: '',
-      rw: '',
+      matchedErm: Boolean(fullAddr || row.desa.trim()),
+      alamat: fullAddr,
+      rt: rtNum === 'Tidak tahu' ? '' : rtNum.slice(0, 16),
+      rw: rwNum === 'Tidak tahu' ? '' : rwNum.slice(0, 16),
       kelurahan: row.desa.trim(),
       noTelp: '',
       poli: 'PMB / Bidan Desa',
@@ -237,6 +287,10 @@ export function buildSkdrCasesFromPmbReport(
       umurBulan: p.umurBulan > 0 ? String(p.umurBulan) : '',
       penyakit: p.penyakit.trim() || 'Lainnya',
       desa: p.desa.trim() || report.desa,
+      dusun: p.dusun || '',
+      rw: p.rw || '',
+      rt: p.rt || '',
+      patokanLokasi: p.patokanLokasi || '',
       keluhan: p.keluhan.trim(),
       tglPeriksa: dmyToIsoDate(report.tanggalLaporan) || new Date().toISOString().slice(0, 10),
       catatan: `Dari laporan /pmb tiket ${report.tiketKode}`,
