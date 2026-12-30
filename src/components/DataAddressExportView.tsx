@@ -57,8 +57,36 @@ export function DataAddressExportView({
     Record<string, { kelurahan: string; rt: string; rw: string; alamat: string }>
   >({});
 
-  // Hanya tampilkan 5 desa resmi sebagai pilihan cepat (luar wilayah tetap bisa ketik nama desa aslinya!)
+  // Hanya 5 desa resmi sebagai pilihan standar untuk kelompok yang sudah bernama
   const desaOptions = useMemo(() => [...OFFICIAL_DESA_NAMES], []);
+
+  // Daftar desa luar wilayah yang sudah pernah tercatat (untuk dipilih ulang dengan 1 klik)
+  const knownOutsideDesaNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of cases) {
+      const raw = (c.kelurahan || '').trim();
+      if (!raw || raw.toLowerCase() === 'luar wilayah') continue;
+      if (classifyWilayah(raw) === 'Luar Wilayah') {
+        const pretty = formatTitleCaseDesa(raw);
+        const key = pretty.toLowerCase();
+        if (!map.has(key)) map.set(key, pretty);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+  }, [cases]);
+
+  // Khusus untuk (Desa Belum Diisi): tambahkan daftar desa luar wilayah + opsi "Luar Wilayah"
+  const blankDesaOptions = useMemo(
+    () => [
+      ...OFFICIAL_DESA_NAMES.map((name) => ({ value: name, label: name })),
+      ...knownOutsideDesaNames.map((name) => ({
+        value: name,
+        label: `${name} (Luar Wilayah)`,
+      })),
+      { value: 'Luar Wilayah', label: 'Luar Wilayah (Desa tidak diketahui)' },
+    ],
+    [knownOutsideDesaNames],
+  );
 
   const diseaseCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -737,13 +765,23 @@ export function DataAddressExportView({
                       )}
                       {!group.isOfficialExact && (
                         <>
-                          <div className="w-48">
+                          <div className="w-52">
                             <SearchSelect
                               value={targetVal}
                               allowCustom
-                              placeholder={group.isOutsideArea ? 'Koreksi jika salah ketik...' : 'Ubah ke Desa...'}
-                              searchPlaceholder="Pilih desa resmi / ketik lain..."
-                              options={desaOptions}
+                              placeholder={
+                                group.isOutsideArea
+                                  ? 'Koreksi jika salah ketik...'
+                                  : group.isEmpty
+                                    ? 'Pilih / ketik desa...'
+                                    : 'Ubah ke Desa...'
+                              }
+                              searchPlaceholder={
+                                group.isEmpty
+                                  ? 'Pilih atau ketik desa (mis. Situbatu)...'
+                                  : 'Pilih desa resmi / ketik lain...'
+                              }
+                              options={group.isEmpty ? blankDesaOptions : desaOptions}
                               onValueChange={(v) =>
                                 setGroupTargets((prev) => ({ ...prev, [group.rawValue]: v }))
                               }
@@ -794,6 +832,17 @@ export function DataAddressExportView({
                         </button>
                       </div>
 
+                      {group.isEmpty && (
+                        <div className="bg-[#eef5f7] border border-[#cbdce1] rounded-md px-3 py-2 text-[11px] text-[#0f4c5c] leading-relaxed">
+                          <strong>Jika pasien luar wilayah:</strong> pilih nama desa luar yang sudah
+                          tercatat, <strong>ketik nama desanya sendiri</strong> di kotak pencarian
+                          dropdown (mis. <em>Bojongmengger</em>, <em>Hegarmanah</em>,{' '}
+                          <em>Situbatu</em>) lalu klik <strong>Gunakan “…”</strong>, atau pilih{' '}
+                          <strong>Luar Wilayah (Desa tidak diketahui)</strong> bila tidak ada info
+                          desa.
+                        </div>
+                      )}
+
                       <div className="overflow-x-auto border border-slate-200 rounded-md">
                         <table className="w-full text-xs border-collapse min-w-[780px]">
                           <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
@@ -833,8 +882,15 @@ export function DataAddressExportView({
                                     <SearchSelect
                                       value={draft.kelurahan}
                                       allowCustom
-                                      placeholder="Pilih desa..."
-                                      options={desaOptions}
+                                      placeholder={
+                                        group.isEmpty ? 'Pilih / ketik desa...' : 'Pilih desa...'
+                                      }
+                                      searchPlaceholder={
+                                        group.isEmpty
+                                          ? 'Pilih atau ketik desa luar wilayah...'
+                                          : 'Pilih desa resmi / ketik lain...'
+                                      }
+                                      options={group.isEmpty ? blankDesaOptions : desaOptions}
                                       onValueChange={(v) =>
                                         setRowDrafts((prev) => ({
                                           ...prev,
