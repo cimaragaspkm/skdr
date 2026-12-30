@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   Loader2,
   MessageSquareShare,
+  PanelLeft,
   Plus,
   Save,
   Sparkles,
@@ -47,6 +48,8 @@ import { compressImageForVision } from '../utils/imageCompress';
 import {
   buildErmVisitSummaryForFaskes,
   buildSkdrCasesFromBatchRows,
+  buildTemplateRowsFromPmbReport,
+  countPmbReportTargetCases,
   formatSbmStyleAddress,
   makeBatchRowId,
   makeEmptyBatchRow,
@@ -54,6 +57,7 @@ import {
   type BatchEntryRow,
 } from '../utils/pmbHelpers';
 import type { ErmWeekVisitSummary } from '../utils/w2Report';
+import { DrivePhotoSidePanel } from './DrivePhotoSidePanel';
 import { DrivePhotoViewerModal } from './DrivePhotoViewerModal';
 import { PmbDriveGalleryPanel } from './PmbDriveGalleryPanel';
 import { PmbManagerPanel } from './PmbManagerPanel';
@@ -83,6 +87,7 @@ interface ViewerState {
 
 interface PmbQuickEntryViewProps {
   uid: string;
+  cases: SkdrCaseRecord[];
   facilities: PmbFacilityDoc[];
   existingFaskesNames: string[];
   pmbReports: PmbReportDoc[];
@@ -110,6 +115,7 @@ interface PmbQuickEntryViewProps {
 
 export function PmbQuickEntryView({
   uid,
+  cases,
   facilities,
   existingFaskesNames,
   pmbReports,
@@ -131,6 +137,8 @@ export function PmbQuickEntryView({
   const [driveWebhookReady, setDriveWebhookReady] = useState<boolean | null>(null);
   const [galleryFacilityId, setGalleryFacilityId] = useState('');
   const [viewer, setViewer] = useState<ViewerState | null>(null);
+  const [activePmbSource, setActivePmbSource] = useState<PmbReportDoc | null>(null);
+  const [showSidePhoto, setShowSidePhoto] = useState(false);
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [namaFaskes, setNamaFaskes] = useState('');
@@ -535,9 +543,21 @@ export function PmbQuickEntryView({
     }
 
     rememberFaskes(faskes);
-    const res = await onSaveBatch(casesToSave, `Input Cepat ${faskes}`, w2Visit);
+    const res = await onSaveBatch(
+      casesToSave,
+      activePmbSource ? `PMB ${activePmbSource.tiketKode}` : `Input Cepat ${faskes}`,
+      w2Visit,
+    );
     if (res.ok) {
+      if (activePmbSource) {
+        await onUpdatePmbStatus(activePmbSource.id, {
+          status: 'diterima',
+          catatanPetugas: `BNBA sudah dientri (${casesToSave.length} pasien).`,
+        });
+      }
       setLastSavedIds(casesToSave);
+      setActivePmbSource(null);
+      setShowSidePhoto(false);
       setRows([makeEmptyBatchRow(defaultIsoDate, defaultDesa, defaultPenyakit)]);
       setTotalKunjunganInput('');
       setPhotoBlob(null);
@@ -545,6 +565,57 @@ export function PmbQuickEntryView({
       setUploadedDrivePhoto(null);
       setScanSummary(null);
     }
+  }
+
+  function openReportForBnbaEntry(report: PmbReportDoc) {
+    const parsedIso =
+      dmyToIsoDate(parseDateToDmy(report.tanggalLaporan)) || todayIso;
+    const templateRows = buildTemplateRowsFromPmbReport(report);
+    const firstDisease = Object.keys(report.counts || {}).find(
+      (k) => (report.counts?.[k] || 0) > 0,
+    );
+
+    setActivePmbSource(report);
+    setNamaFaskes(report.namaPmb);
+    setDefaultDesa(report.desa || '');
+    setDefaultIsoDate(parsedIso);
+    if (firstDisease) setDefaultPenyakit(firstDisease);
+    setTotalKunjunganInput(
+      report.totalKunjungan > 0 ? String(report.totalKunjungan) : '',
+    );
+    setRows(templateRows);
+    setPhotoBlob(null);
+    setPhotoPreview('');
+    setUploadedDrivePhoto(null);
+    setScanSummary(null);
+    setScanError('');
+    setShowSidePhoto((report.photos || []).length > 0);
+    setSubTab('input');
+    if (templateRows[0]) {
+      setPendingFocusRowId(templateRows[0].rowId);
+    }
+    const targetTotal = countPmbReportTargetCases(report);
+    onNotify(
+      targetTotal > 0
+        ? `Dibuat ${templateRows.length} kartu BNBA sesuai angka laporan ${report.namaPmb}. Lengkapi nama/JK/usia/alamat sambil melihat foto di samping.`
+        : `Siap mengisi BNBA untuk ${report.namaPmb}.`,
+      'info',
+    );
+  }
+
+  function countSavedBnbaForReport(report: PmbReportDoc): number {
+    const normPmb = report.namaPmb.trim().toLowerCase();
+    const normDate = parseDateToDmy(report.tanggalLaporan) || report.tanggalLaporan;
+    return cases.filter((c) => {
+      const sameTicket =
+        Boolean(report.tiketKode) &&
+        ((c.keluhanTambahan || '').includes(report.tiketKode) ||
+          (c.sourceFile || '').includes(report.tiketKode));
+      if (sameTicket) return true;
+      const sameFaskes = (c.namaFaskes || '').trim().toLowerCase() === normPmb;
+      const sameDate = (parseDateToDmy(c.tglPeriksa) || c.tglPeriksa) === normDate;
+      return sameFaskes && sameDate;
+    }).length;
   }
 
   async function copyText(text: string, kind: 'link' | 'wa') {
@@ -623,6 +694,8 @@ export function PmbQuickEntryView({
     let isoOverride = defaultIsoDate;
     let desaOverride = defaultDesa;
     if (srcReport) {
+      setActivePmbSource(srcReport);
+      setShowSidePhoto((srcReport.photos || []).length > 0);
       setNamaFaskes(srcReport.namaPmb);
       if (srcReport.desa) {
         desaOverride = srcReport.desa;
@@ -724,31 +797,88 @@ export function PmbQuickEntryView({
       {/* ================= SUBTAB 1: INPUT PASIEN ALA SBM ================= */}
       {subTab === 'input' && (
         <div className="space-y-4">
-          {lastSavedIds.length > 0 && (
-            <div className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-sm text-[#15803d]">
-              <span>
-                <strong>{lastSavedIds.length} kasus</strong> baru berhasil tersimpan dengan label
-                faskes <strong>{lastSavedIds[0]?.namaFaskes}</strong>.
-              </span>
-              <div className="flex gap-2">
+          {lastSavedIds.length > 0 && (() => {
+            const grouped = new Map<string, Omit<SkdrCaseRecord, 'ebsStatus'>[]>();
+            for (const c of lastSavedIds) {
+              const key = c.kasus || 'Lainnya';
+              const arr = grouped.get(key) || [];
+              arr.push(c);
+              grouped.set(key, arr);
+            }
+            const diseaseEntries = Array.from(grouped.entries());
+            return (
+              <div className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-sm text-[#15803d]">
+                <span>
+                  <strong>{lastSavedIds.length} kasus BNBA</strong> berhasil tersimpan untuk{' '}
+                  <strong>{lastSavedIds[0]?.namaFaskes}</strong>.
+                  {diseaseEntries.length > 1
+                    ? ' Pilih penyakit untuk langsung membuka Formulir EBS:'
+                    : ''}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {diseaseEntries.map(([penyakit, items]) => (
+                    <button
+                      key={penyakit}
+                      type="button"
+                      onClick={() => {
+                        onCreateEbsFromSavedBatch(
+                          items.map((c) => ({ ...c, ebsStatus: 'belum' })),
+                        );
+                        setLastSavedIds((prev) => prev.filter((x) => (x.kasus || 'Lainnya') !== penyakit));
+                      }}
+                      className="px-3 py-1.5 text-xs font-semibold text-white bg-[#15803d] rounded-md hover:bg-[#166534]"
+                    >
+                      Buat EBS: {penyakit} ({items.length})
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setLastSavedIds([])}
+                    className="px-2 py-1.5 text-xs text-[#15803d] hover:underline"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Banner Sumber Laporan PMB yang sedang dilengkapi BNBA-nya */}
+          {activePmbSource && (
+            <div className="bg-[#eef5f7] border border-[#b7d3da] rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+              <div className="min-w-0 text-xs text-[#0f4c5c] space-y-0.5">
+                <div className="font-bold text-sm">
+                  Melengkapi BNBA dari Laporan {activePmbSource.namaPmb} ({activePmbSource.tiketKode})
+                </div>
+                <div>
+                  Tanggal <strong>{activePmbSource.tanggalLaporan}</strong> · Total Kunjungan (X):{' '}
+                  <strong>{activePmbSource.totalKunjungan}</strong>
+                  {Object.entries(activePmbSource.counts || {})
+                    .filter(([, v]) => v > 0)
+                    .map(([k, v]) => ` · ${k}: ${v}`)
+                    .join('')}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                {(activePmbSource.photos || []).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSidePhoto((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0f4c5c] bg-white border border-[#0f4c5c]/40 rounded-md hover:bg-slate-50"
+                  >
+                    <PanelLeft className="w-3.5 h-3.5" />
+                    <span>{showSidePhoto ? 'Sembunyikan Foto' : 'Tampilkan Foto Samping Form'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
-                    onCreateEbsFromSavedBatch(
-                      lastSavedIds.map((c) => ({ ...c, ebsStatus: 'belum' })),
-                    );
-                    setLastSavedIds([]);
+                    setActivePmbSource(null);
+                    setShowSidePhoto(false);
                   }}
-                  className="px-3 py-1.5 text-xs font-semibold text-white bg-[#15803d] rounded-md hover:bg-[#166534]"
+                  className="px-2.5 py-1.5 text-xs text-slate-600 hover:text-slate-900 hover:underline"
                 >
-                  Langsung Buat Formulir EBS
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLastSavedIds([])}
-                  className="px-2 py-1.5 text-xs text-[#15803d] hover:underline"
-                >
-                  Tutup
+                  Lepas Sumber
                 </button>
               </div>
             </div>
@@ -1009,6 +1139,15 @@ export function PmbQuickEntryView({
 
                     <button
                       type="button"
+                      onClick={() => setShowSidePhoto((v) => !v)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0f4c5c] bg-white border border-[#cbdce1] rounded-md hover:bg-[#eef5f7]"
+                    >
+                      <PanelLeft className="w-3.5 h-3.5" />
+                      <span>{showSidePhoto ? 'Tutup Foto Samping' : 'Tampilkan di Samping Form'}</span>
+                    </button>
+
+                    <button
+                      type="button"
                       disabled={scanningPhoto || uploadingToDrive}
                       onClick={() => {
                         setPhotoBlob(null);
@@ -1016,6 +1155,7 @@ export function PmbQuickEntryView({
                         setUploadedDrivePhoto(null);
                         setScanSummary(null);
                         setScanError('');
+                        if (!(activePmbSource?.photos?.length)) setShowSidePhoto(false);
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-2 text-xs text-slate-600 hover:text-[#b91c1c]"
                     >
@@ -1067,8 +1207,41 @@ export function PmbQuickEntryView({
             )}
           </section>
 
-          {/* 3. Form Kartu Pasien + Alamat Lengkap ala SBM */}
-          <section className="space-y-3">
+          {/* 3. Form Kartu Pasien + Alamat Lengkap ala SBM (+ Panel Foto Samping Opsional) */}
+          {(() => {
+            const sideDrivePhotos = activePmbSource?.photos || [];
+            const sideVisible =
+              showSidePhoto && (sideDrivePhotos.length > 0 || Boolean(photoPreview));
+            return (
+              <div
+                className={
+                  sideVisible
+                    ? 'grid grid-cols-1 lg:grid-cols-12 gap-4 items-start'
+                    : 'space-y-3'
+                }
+              >
+                {sideVisible && (
+                  <div className="lg:col-span-5">
+                    <DrivePhotoSidePanel
+                      title={
+                        activePmbSource
+                          ? `${activePmbSource.namaPmb} · ${activePmbSource.tanggalLaporan}`
+                          : namaFaskes || 'Buku Kunjungan'
+                      }
+                      drivePhotos={sideDrivePhotos}
+                      localPreviewUrl={sideDrivePhotos.length === 0 ? photoPreview : undefined}
+                      localBlob={sideDrivePhotos.length === 0 ? photoBlob : undefined}
+                      driveToken={driveToken}
+                      connectingDrive={connectingDrive}
+                      scanningAi={scanningPhoto}
+                      onConnectDrive={onConnectDrive}
+                      onScanBlobWithAi={(blob) => void scanBlobWithAi(blob)}
+                      onClose={() => setShowSidePhoto(false)}
+                    />
+                  </div>
+                )}
+
+                <section className={`space-y-3 ${sideVisible ? 'lg:col-span-7 min-w-0' : ''}`}>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">
@@ -1318,7 +1491,11 @@ export function PmbQuickEntryView({
                           </span>
                         )}
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                      <div
+                        className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${
+                          sideVisible ? '' : 'lg:grid-cols-4'
+                        }`}
+                      >
                         <SearchableSelect
                           label="Desa"
                           value={r.desa}
@@ -1421,7 +1598,10 @@ export function PmbQuickEntryView({
                 </button>
               </div>
             </div>
-          </section>
+                </section>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -1493,6 +1673,9 @@ export function PmbQuickEntryView({
               {pmbReports.map((r) => {
                 const countEntries = Object.entries(r.counts || {}).filter(([, v]) => v > 0);
                 const photos = r.photos || [];
+                const targetCases = countPmbReportTargetCases(r);
+                const savedBnba = countSavedBnbaForReport(r);
+                const bnbaComplete = targetCases > 0 && savedBnba >= targetCases;
                 const statusClass =
                   r.status === 'diterima'
                     ? 'bg-[#ecfdf5] text-[#047857] border-[#a7f3d0]'
@@ -1518,6 +1701,17 @@ export function PmbQuickEntryView({
                         >
                           {PMB_STATUS_LABELS[r.status]}
                         </span>
+                        {targetCases > 0 && (
+                          <span
+                            className={`px-2 py-0.5 text-[11px] font-mono font-medium rounded border ${
+                              bnbaComplete
+                                ? 'bg-[#ecfdf5] text-[#047857] border-[#a7f3d0]'
+                                : 'bg-[#fef2f2] text-[#b91c1c] border-[#fecaca]'
+                            }`}
+                          >
+                            BNBA: {savedBnba}/{targetCases} {bnbaComplete ? 'lengkap' : 'belum lengkap'}
+                          </span>
+                        )}
                       </div>
                       <span className="text-xs font-mono font-semibold text-[#0f4c5c]">
                         Total Kunjungan (X): {r.totalKunjungan}
@@ -1638,15 +1832,27 @@ export function PmbQuickEntryView({
 
                     <div className="pt-1.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openReportForBnbaEntry(r)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642]"
+                        >
+                          <PanelLeft className="w-3.5 h-3.5" />
+                          <span>
+                            {targetCases > 0 && !bnbaComplete
+                              ? `Isi BNBA (${targetCases} kartu + Foto)`
+                              : 'Input BNBA (Lihat Foto)'}
+                          </span>
+                        </button>
                         {r.status !== 'diterima' && (
                           <button
                             type="button"
                             disabled={saving}
                             onClick={() => void onAcceptPmbReport(r)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] disabled:opacity-60"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0f4c5c] bg-white border border-[#0f4c5c]/40 rounded-md hover:bg-[#eef5f7] disabled:opacity-60"
                           >
                             <Check className="w-3.5 h-3.5" />
-                            <span>Terima &amp; Sinkron ke W2 / SKDR</span>
+                            <span>Terima Angka Saja (W2)</span>
                           </button>
                         )}
                         {r.status === 'baru' && (

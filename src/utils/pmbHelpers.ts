@@ -305,6 +305,44 @@ export function buildSkdrCasesFromPmbReport(
   });
 }
 
+export function countPmbReportTargetCases(report: PmbReportDoc): number {
+  const fromCounts = Object.values(report.counts || {}).reduce(
+    (sum, n) => sum + (Number.isFinite(Number(n)) && Number(n) > 0 ? Math.round(Number(n)) : 0),
+    0,
+  );
+  return fromCounts;
+}
+
+/**
+ * Membuat kartu pasien siap isi (BNBA) sesuai jumlah penyakit yang dilaporkan PMB.
+ * Misal PMB melapor ISPA: 4, Diare Akut: 2 -> otomatis terbuat 4 kartu ISPA + 2 kartu Diare Akut
+ * dengan tanggal, desa, dan nama PMB yang sama, tinggal mengisi Nama, JK, Usia & Alamat.
+ */
+export function buildTemplateRowsFromPmbReport(report: PmbReportDoc): BatchEntryRow[] {
+  const isoDate = dmyToIsoDate(report.tanggalLaporan) || new Date().toISOString().slice(0, 10);
+  const desa = (report.desa || '').trim();
+  const rows: BatchEntryRow[] = [];
+
+  for (const [penyakit, rawCount] of Object.entries(report.counts || {})) {
+    const count = Math.max(0, Math.min(50, Math.round(Number(rawCount) || 0)));
+    for (let i = 0; i < count; i += 1) {
+      rows.push({
+        ...makeEmptyBatchRow(isoDate, desa, penyakit),
+        catatan: `Dari laporan /pmb tiket ${report.tiketKode}`,
+      });
+    }
+  }
+
+  if (rows.length === 0) {
+    rows.push({
+      ...makeEmptyBatchRow(isoDate, desa, 'ISPA'),
+      catatan: `Dari laporan /pmb tiket ${report.tiketKode}`,
+    });
+  }
+
+  return rows;
+}
+
 export function buildErmVisitSummaryForFaskes(
   namaFaskes: string,
   dateDmy: string,

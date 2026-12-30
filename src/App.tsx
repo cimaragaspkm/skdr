@@ -9,10 +9,15 @@ import {
   AlertTriangle,
   BarChart3,
   CalendarRange,
+  ChevronDown,
+  ChevronRight,
   Clapperboard,
+  Database,
   Eye,
   EyeOff,
+  FileSpreadsheet,
   FileText,
+  FolderKanban,
   Lock,
   LogOut,
   Megaphone,
@@ -33,6 +38,7 @@ import {
   type DetectedAlertItem,
 } from './components/AlertVerificationView';
 import { DashboardView } from './components/DashboardView';
+import { DataAddressExportView } from './components/DataAddressExportView';
 import { EbsView } from './components/EbsView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PmbQuickEntryView } from './components/PmbQuickEntryView';
@@ -66,7 +72,9 @@ import {
   syncW2TotalKunjunganFromErm,
   updateCaseEbsStatus,
   updateEbsSkdrStatus,
+  updateSkdrCasesAddressBatch,
   upsertSkdrCasesBatch,
+  type CaseAddressPatch,
 } from './services/firestoreService';
 import {
   clearDriveToken,
@@ -124,18 +132,62 @@ interface EbsDraftState {
   linkedCaseIds: string[];
 }
 
-const NAV_ITEMS: Array<{ id: ActiveTab; label: string; icon: React.ElementType }> = [
-  { id: 'ringkasan', label: 'Ringkasan', icon: BarChart3 },
-  { id: 'sbm', label: 'Laporan SBM', icon: Megaphone },
-  { id: 'pmb', label: 'PMB & Input Cepat', icon: Stethoscope },
-  { id: 'upload', label: 'Upload & Kasus', icon: Upload },
-  { id: 'ebs', label: 'Formulir EBS', icon: FileText },
-  { id: 'alert', label: 'Verifikasi Alert', icon: ShieldAlert },
-  { id: 'w2', label: 'Laporan W2', icon: CalendarRange },
-  { id: 'buletin-video', label: 'Buletin Video', icon: Clapperboard },
-  { id: 'atur-alert', label: 'Atur Alert', icon: SlidersHorizontal },
-  { id: 'pengaturan', label: 'Pengaturan', icon: Settings },
+interface NavLeafItem {
+  id: ActiveTab;
+  label: string;
+  icon: React.ElementType;
+}
+
+type NavEntry =
+  | { kind: 'link'; id: ActiveTab; label: string; icon: React.ElementType }
+  | { kind: 'group'; key: string; label: string; icon: React.ElementType; items: NavLeafItem[] };
+
+const NAV_TREE: ReadonlyArray<NavEntry> = [
+  { kind: 'link', id: 'ringkasan', label: 'Ringkasan', icon: BarChart3 },
+  {
+    kind: 'group',
+    key: 'sumber-data',
+    label: 'Sumber Data',
+    icon: Database,
+    items: [
+      { id: 'sbm', label: 'Laporan SBM', icon: Megaphone },
+      { id: 'pmb', label: 'PMB & Input Cepat', icon: Stethoscope },
+      { id: 'upload', label: 'Upload & Kasus', icon: Upload },
+    ],
+  },
+  {
+    kind: 'group',
+    key: 'pelaporan',
+    label: 'Pelaporan SKDR',
+    icon: FolderKanban,
+    items: [
+      { id: 'ebs', label: 'Formulir EBS', icon: FileText },
+      { id: 'alert', label: 'Verifikasi Alert', icon: ShieldAlert },
+      { id: 'w2', label: 'Laporan W2', icon: CalendarRange },
+      { id: 'data-export', label: 'Alamat & Excel', icon: FileSpreadsheet },
+    ],
+  },
+  { kind: 'link', id: 'buletin-video', label: 'Buletin Video', icon: Clapperboard },
+  {
+    kind: 'group',
+    key: 'pengaturan-group',
+    label: 'Pengaturan',
+    icon: Settings,
+    items: [
+      { id: 'atur-alert', label: 'Atur Alert', icon: SlidersHorizontal },
+      { id: 'pengaturan', label: 'Identitas & Profil', icon: Settings },
+    ],
+  },
 ];
+
+function findNavGroupKeyForTab(tab: ActiveTab): string | null {
+  for (const entry of NAV_TREE) {
+    if (entry.kind === 'group' && entry.items.some((i) => i.id === tab)) {
+      return entry.key;
+    }
+  }
+  return null;
+}
 
 const TAB_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
   ringkasan: {
@@ -166,6 +218,10 @@ const TAB_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
     title: 'Laporan Mingguan (W2) SKDR',
     subtitle: 'Kelompokkan Minggu s.d. Sabtu, hitung total kunjungan (X), filter per faskes atau seluruhnya, simpan & cetak PDF.',
   },
+  'data-export': {
+    title: 'Rapikan Alamat & Download Excel',
+    subtitle: 'Croscek ejaan desa dari ePus/SKDR (mis. Bojong Malang → Bojongmalang) dan unduh BNBA lengkap dengan kolom Desa terpisah.',
+  },
   'buletin-video': {
     title: 'Buletin Video Edukasi (Aman Publik)',
     subtitle: 'Salin narasi TTS & prompt motion graphic untuk claude.ai + SRT tanpa identitas pasien.',
@@ -190,7 +246,15 @@ function AppShell() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('ringkasan');
+  const [openNavGroups, setOpenNavGroups] = useState<Record<string, boolean>>({});
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const groupKey = findNavGroupKeyForTab(activeTab);
+    if (groupKey) {
+      setOpenNavGroups((prev) => (prev[groupKey] ? prev : { ...prev, [groupKey]: true }));
+    }
+  }, [activeTab]);
   const [loadingData, setLoadingData] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null);
@@ -578,6 +642,33 @@ function AppShell() {
       flash(`${removed} kasus di luar rentang berhasil dibuang.`);
     } catch (err) {
       flash(err instanceof Error ? err.message : 'Gagal menghapus kasus di luar rentang.', 'err');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleUpdateCaseAddresses(updates: CaseAddressPatch[], successMsg: string) {
+    if (!user || updates.length === 0) return;
+    setSaving(true);
+    try {
+      await updateSkdrCasesAddressBatch(updates);
+      const patchMap = new Map(updates.map((u) => [u.id, u]));
+      setCases((prev) =>
+        prev.map((c) => {
+          const patch = patchMap.get(c.id);
+          if (!patch) return c;
+          return {
+            ...c,
+            kelurahan: patch.kelurahan.trim().slice(0, 80),
+            ...(patch.alamat !== undefined ? { alamat: patch.alamat.trim().slice(0, 300) } : {}),
+            ...(patch.rt !== undefined ? { rt: patch.rt.trim().slice(0, 16) } : {}),
+            ...(patch.rw !== undefined ? { rw: patch.rw.trim().slice(0, 16) } : {}),
+          };
+        }),
+      );
+      flash(successMsg, 'ok');
+    } catch (err) {
+      flash(formatFriendlyError(err, 'Gagal memperbarui alamat kasus'), 'err');
     } finally {
       setSaving(false);
     }
@@ -1190,45 +1281,117 @@ function AppShell() {
           </div>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            const countText =
-              item.id === 'sbm' && pendingSbmCount > 0
-                ? String(pendingSbmCount)
-                : item.id === 'pmb' && pendingPmbCount > 0
-                  ? String(pendingPmbCount)
-                  : item.id === 'ebs' && pendingEbsCount > 0
-                    ? String(pendingEbsCount)
-                    : item.id === 'alert' && detectedAlerts.length > 0
-                      ? String(detectedAlerts.length)
-                      : '';
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-[#eef5f7] text-[#0f4c5c]'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                <span className="flex items-center gap-2.5 truncate">
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </span>
-                {countText && (
-                  <span
-                    className={`text-xs font-mono tabular-nums ${
-                      item.id === 'alert' ? 'text-[#b91c1c] font-semibold' : 'text-[#b45309] font-semibold'
-                    }`}
-                  >
-                    {countText}
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+          {NAV_TREE.map((entry) => {
+            const getTabBadge = (tabId: ActiveTab): { count: number; isAlert: boolean } => {
+              if (tabId === 'sbm' && pendingSbmCount > 0) return { count: pendingSbmCount, isAlert: false };
+              if (tabId === 'pmb' && pendingPmbCount > 0) return { count: pendingPmbCount, isAlert: false };
+              if (tabId === 'ebs' && pendingEbsCount > 0) return { count: pendingEbsCount, isAlert: false };
+              if (tabId === 'alert' && detectedAlerts.length > 0) return { count: detectedAlerts.length, isAlert: true };
+              return { count: 0, isAlert: false };
+            };
+
+            if (entry.kind === 'link') {
+              const Icon = entry.icon;
+              const active = activeTab === entry.id;
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() => setActiveTab(entry.id)}
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-[#eef5f7] text-[#0f4c5c]'
+                      : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{entry.label}</span>
                   </span>
+                </button>
+              );
+            }
+
+            const GroupIcon = entry.icon;
+            const isOpen = Boolean(openNavGroups[entry.key]);
+            const hasActiveChild = entry.items.some((i) => i.id === activeTab);
+            const groupAlertTotal = entry.items.reduce((sum, i) => sum + getTabBadge(i.id).count, 0);
+            const groupHasAlert = entry.items.some((i) => getTabBadge(i.id).isAlert);
+
+            return (
+              <div key={entry.key} className="space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenNavGroups((prev) => ({ ...prev, [entry.key]: !prev[entry.key] }))
+                  }
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+                    hasActiveChild && !isOpen
+                      ? 'bg-[#eef5f7] text-[#0f4c5c]'
+                      : hasActiveChild
+                        ? 'text-[#0f4c5c] hover:bg-slate-50'
+                        : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <GroupIcon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{entry.label}</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    {!isOpen && groupAlertTotal > 0 && (
+                      <span
+                        className={`text-xs font-mono tabular-nums font-semibold ${
+                          groupHasAlert ? 'text-[#b91c1c]' : 'text-[#b45309]'
+                        }`}
+                      >
+                        {groupAlertTotal}
+                      </span>
+                    )}
+                    {isOpen ? (
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                    )}
+                  </span>
+                </button>
+
+                {isOpen && (
+                  <div className="ml-4 pl-2.5 border-l border-slate-200 space-y-0.5">
+                    {entry.items.map((child) => {
+                      const ChildIcon = child.icon;
+                      const active = activeTab === child.id;
+                      const badge = getTabBadge(child.id);
+                      return (
+                        <button
+                          key={child.id}
+                          type="button"
+                          onClick={() => setActiveTab(child.id)}
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-[13px] font-medium rounded-md transition-colors whitespace-nowrap ${
+                            active
+                              ? 'bg-[#eef5f7] text-[#0f4c5c]'
+                              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 truncate">
+                            <ChildIcon className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{child.label}</span>
+                          </span>
+                          {badge.count > 0 && (
+                            <span
+                              className={`text-xs font-mono tabular-nums font-semibold ${
+                                badge.isAlert ? 'text-[#b91c1c]' : 'text-[#b45309]'
+                              }`}
+                            >
+                              {badge.count}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
-              </button>
+              </div>
             );
           })}
         </nav>
@@ -1278,25 +1441,77 @@ function AppShell() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav className="flex-1 px-3 py-4 space-y-1">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = activeTab === item.id;
+            <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+              {NAV_TREE.map((entry) => {
+                if (entry.kind === 'link') {
+                  const Icon = entry.icon;
+                  const active = activeTab === entry.id;
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(entry.id);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md ${
+                        active ? 'bg-[#eef5f7] text-[#0f4c5c]' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{entry.label}</span>
+                    </button>
+                  );
+                }
+
+                const GroupIcon = entry.icon;
+                const isOpen = Boolean(openNavGroups[entry.key]);
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(item.id);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md ${
-                      active ? 'bg-[#eef5f7] text-[#0f4c5c]' : 'text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </button>
+                  <div key={entry.key} className="space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenNavGroups((prev) => ({ ...prev, [entry.key]: !prev[entry.key] }))
+                      }
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-md text-slate-700 hover:bg-slate-50"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <GroupIcon className="w-4 h-4 shrink-0" />
+                        <span>{entry.label}</span>
+                      </span>
+                      {isOpen ? (
+                        <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                      ) : (
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                      )}
+                    </button>
+                    {isOpen && (
+                      <div className="ml-4 pl-2.5 border-l border-slate-200 space-y-0.5">
+                        {entry.items.map((child) => {
+                          const ChildIcon = child.icon;
+                          const active = activeTab === child.id;
+                          return (
+                            <button
+                              key={child.id}
+                              type="button"
+                              onClick={() => {
+                                setActiveTab(child.id);
+                                setMobileMenuOpen(false);
+                              }}
+                              className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-[13px] font-medium rounded-md ${
+                                active
+                                  ? 'bg-[#eef5f7] text-[#0f4c5c]'
+                                  : 'text-slate-600 hover:bg-slate-50'
+                              }`}
+                            >
+                              <ChildIcon className="w-3.5 h-3.5 shrink-0" />
+                              <span>{child.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </nav>
@@ -1424,6 +1639,7 @@ function AppShell() {
           ) : activeTab === 'pmb' ? (
             <PmbQuickEntryView
               uid={user.uid}
+              cases={cases}
               facilities={pmbFacilities}
               existingFaskesNames={existingFaskesNames}
               pmbReports={pmbReports}
@@ -1497,6 +1713,14 @@ function AppShell() {
               onSaveReport={handleSaveW2Report}
               onDeleteReport={handleDeleteW2Report}
               onPrint={handlePrint}
+              onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
+            />
+          ) : activeTab === 'data-export' ? (
+            <DataAddressExportView
+              cases={cases}
+              unitPelapor={profile.unitPelapor}
+              saving={saving}
+              onUpdateAddresses={handleUpdateCaseAddresses}
               onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
             />
           ) : activeTab === 'buletin-video' ? (

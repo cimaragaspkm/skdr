@@ -435,6 +435,44 @@ export async function deleteSkdrCasesBatch(caseIds: string[]): Promise<number> {
   }
 }
 
+export interface CaseAddressPatch {
+  id: string;
+  kelurahan: string;
+  alamat?: string;
+  rt?: string;
+  rw?: string;
+}
+
+export async function updateSkdrCasesAddressBatch(
+  updates: CaseAddressPatch[],
+): Promise<number> {
+  const path = 'skdrCases';
+  if (updates.length === 0) return 0;
+  try {
+    let updated = 0;
+    const chunkSize = 400;
+    for (let i = 0; i < updates.length; i += chunkSize) {
+      const chunk = updates.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (const item of chunk) {
+        const fields: Record<string, unknown> = {
+          kelurahan: item.kelurahan.trim().slice(0, 80),
+          updatedAt: serverTimestamp(),
+        };
+        if (item.alamat !== undefined) fields.alamat = item.alamat.trim().slice(0, 300);
+        if (item.rt !== undefined) fields.rt = item.rt.trim().slice(0, 16);
+        if (item.rw !== undefined) fields.rw = item.rw.trim().slice(0, 16);
+        batch.update(doc(db, path, item.id), fields);
+        updated += 1;
+      }
+      await batch.commit();
+    }
+    return updated;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
 export async function loadAlertRules(uid: string): Promise<AlertRuleDoc[]> {
   const path = 'alertRules';
   try {

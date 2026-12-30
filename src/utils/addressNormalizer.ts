@@ -1,0 +1,339 @@
+import * as XLSX from 'xlsx';
+import { CIMARAGAS_VILLAGE_DIRECTORY } from '../data/sbmCatalog';
+import type { SkdrCaseRecord } from '../types';
+
+export const OFFICIAL_DESA_NAMES: ReadonlyArray<string> = CIMARAGAS_VILLAGE_DIRECTORY.map(
+  (v) => v.desa,
+);
+
+/**
+ * Normalisasi kunci perbandingan nama desa:
+ * Menghapus prefiks "Desa", "Ds.", "Kel.", "Kelurahan", tanda baca, serta spasi berlebih
+ * sehingga "Bojong Malang", "Ds. Bojongmalang", "BOJONGMALANG" semua cocok ke kunci "bojongmalang".
+ */
+export function normalizeVillageKey(raw: string): string {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/\b(desa|ds|kelurahan|kel|kp|kampung)\b\.?/gi, ' ')
+    .replace(/[^a-z0-9]/g, '')
+    .trim();
+}
+
+function levenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i += 1) dp[i][0] = i;
+  for (let j = 0; j <= n; j += 1) dp[0][j] = j;
+  for (let i = 1; i <= m; i += 1) {
+    for (let j = 1; j <= n; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return dp[m][n];
+}
+
+const OFFICIAL_KEY_MAP = new Map<string, string>(
+  OFFICIAL_DESA_NAMES.map((name) => [normalizeVillageKey(name), name]),
+);
+
+/**
+ * Menyarankan nama desa resmi UPTD Puskesmas Cimaragas dari teks mentah (mis. dari ePus/SKDR).
+ * Contoh: "Bojong Malang" -> "Bojongmalang", "Ds. Raksa Baya" -> "Raksabaya", "Cima Ragas" -> "Cimaragas".
+ */
+export function suggestCanonicalDesa(raw: string): string | null {
+  const key = normalizeVillageKey(raw);
+  if (!key) return null;
+
+  const exact = OFFICIAL_KEY_MAP.get(key);
+  if (exact) return exact;
+
+  // Cek apakah nama resmi ada sebagai substring (mis. "Bojong Malang, Kec. Cimaragas")
+  for (const [officialKey, officialName] of OFFICIAL_KEY_MAP.entries()) {
+    if (key.includes(officialKey)) {
+      return officialName;
+    }
+  }
+
+  // Toleransi salah ketik ringan (jarak Levenshtein <= 2 untuk nama panjang)
+  let bestName: string | null = null;
+  let bestDist = Infinity;
+  for (const [officialKey, officialName] of OFFICIAL_KEY_MAP.entries()) {
+    const dist = levenshtein(key, officialKey);
+    const maxAllowed = officialKey.length >= 8 ? 2 : 1;
+    if (dist <= maxAllowed && dist < bestDist) {
+      bestDist = dist;
+      bestName = officialName;
+    }
+  }
+  return bestName;
+}
+
+/**
+ * Mencoba menebak nama desa dari kolom alamat lengkap jika kolom kelurahan kosong.
+ */
+export function inferDesaFromAlamat(alamat: string): string | null {
+  const raw = String(alamat || '').trim();
+  if (!raw) return null;
+  const fromMatch = raw.match(/\b(?:desa|ds\.?|kel\.?|kelurahan)\s+([a-zA-Z\s]{3,28}?)(?:,|$|\brt\b|\brw\b|\bkec\b)/i);
+  if (fromMatch && fromMatch[1]) {
+    const suggested = suggestCanonicalDesa(fromMatch[1]);
+    if (suggested) return suggested;
+  }
+  return suggestCanonicalDesa(raw);
+}
+
+export interface VillageAuditGroup {
+  rawValue: string; // "" untuk data tanpa desa
+  count: number;
+  caseIds: string[];
+  cases: SkdrCaseRecord[];
+  isOfficialExact: boolean;
+  isEmpty: boolean;
+  suggestedDesa: string | null;
+  needsAttention: boolean;
+}
+
+export function buildAddressAuditGroups(cases: SkdrCaseRecord[]): {
+  groups: VillageAuditGroup[];
+  totalCases: number;
+  standardCount: number;
+  variantCount: number;
+  emptyCount: number;
+  autoFixableCount: number;
+} {
+  const map = new Map<string, SkdrCaseRecord[]>();
+  for (const c of cases) {
+    const raw = (c.kelurahan || '').trim();
+    const list = map.get(raw) || [];
+    list.push(c);
+    map.set(raw, list);
+  }
+
+  let standardCount = 0;
+  let variantCount = 0;
+  let emptyCount = 0;
+  let autoFixableCount = 0;
+
+  const groups: VillageAuditGroup[] = Array.from(map.entries()).map(([rawValue, list]) => {
+    const isEmpty = rawValue.length === 0;
+    const isOfficialExact = OFFICIAL_DESA_NAMES.includes(rawValue);
+    let suggestedDesa: string | null = null;
+
+    if (!isEmpty && !isOfficialExact) {
+      suggestedDesa = suggestCanonicalDesa(rawValue);
+      if (suggestedDesa) autoFixableCount += list.length;
+      variantCount += list.length;
+    } else if (isEmpty) {
+      emptyCount += list.length;
+      // Cek apakah semua atau mayoritas bisa ditebak dari alamat
+      const inferredSet = new Set<string>();
+      for (const item of list) {
+        const guess = inferDesaFromAlamat(item.alamat);
+        if (guess) inferredSet.add(guess);
+      }
+      if (inferredSet.size === 1) {
+        suggestedDesa = Array.from(inferredSet)[0];
+      }
+    } else {
+      standardCount += list.length;
+    }
+
+    const needsAttention = !isOfficialExact;
+    return {
+      rawValue,
+      count: list.length,
+      caseIds: list.map((x) => x.id),
+      cases: list,
+      isOfficialExact,
+      isEmpty,
+      suggestedDesa,
+      needsAttention,
+    };
+  });
+
+  // Urutkan: varian yang perlu dirapikan -> kosong -> desa resmi
+  groups.sort((a, b) => {
+    const rank = (g: VillageAuditGroup) => (g.isOfficialExact ? 2 : g.isEmpty ? 1 : 0);
+    const diff = rank(a) - rank(b);
+    if (diff !== 0) return diff;
+    return b.count - a.count || a.rawValue.localeCompare(b.rawValue);
+  });
+
+  return {
+    groups,
+    totalCases: cases.length,
+    standardCount,
+    variantCount,
+    emptyCount,
+    autoFixableCount,
+  };
+}
+
+export function getResolvedDesaForExport(c: SkdrCaseRecord, useAutoClean: boolean): string {
+  const raw = (c.kelurahan || '').trim();
+  if (!useAutoClean) return raw || 'Belum Diisi';
+  if (OFFICIAL_DESA_NAMES.includes(raw)) return raw;
+  if (raw) {
+    return suggestCanonicalDesa(raw) || raw;
+  }
+  return inferDesaFromAlamat(c.alamat) || 'Belum Diisi';
+}
+
+function safeFileSlug(text: string): string {
+  return String(text || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48);
+}
+
+/**
+ * Mengunduh file Excel (.xlsx) berisi 2 sheet:
+ * 1. "Data BNBA" — data pasien lengkap dengan kolom "Desa" terpisah sendiri.
+ * 2. "Rekap per Desa" — ringkasan jumlah kasus per Desa x Penyakit.
+ */
+export function downloadSkdrExcel(params: {
+  cases: SkdrCaseRecord[];
+  selectedDiseaseLabel: string;
+  useAutoCleanDesa: boolean;
+  unitPelapor?: string;
+}): string {
+  const { cases, selectedDiseaseLabel, useAutoCleanDesa } = params;
+
+  const bnbaRows = cases.map((c, idx) => {
+    const desaClean = getResolvedDesaForExport(c, useAutoCleanDesa);
+    return {
+      No: idx + 1,
+      'ID SKDR': c.idSkdr || '',
+      Tahun: c.tahun || '',
+      'Minggu Epi': c.minggu || '',
+      'Tanggal Periksa': c.tglPeriksa || '',
+      'Nama Faskes': c.namaFaskes || '',
+      'Penyakit SKDR': c.kasus || '',
+      Diagnosa: c.diagnosa || '',
+      'ICD-X': c.icdX || '',
+      'Nama Pasien': c.namaPasien || '',
+      Inisial: c.inisial || '',
+      JK: c.jenisKelamin || '',
+      'Umur (Thn)': Number(c.umurTahun) || 0,
+      'Umur (Bln)': Number(c.umurBulan) || 0,
+      Desa: desaClean,
+      RT: c.rt || '',
+      RW: c.rw || '',
+      'Alamat Lengkap': c.alamat || '',
+      'No Telp': c.noTelp || '',
+      'Keluhan Utama': c.keluhanUtama || '',
+      'Lama Sakit': c.lamaSakit || '',
+      Poli: c.poli || '',
+      'Status EBS':
+        c.ebsStatus === 'sudah_diinput'
+          ? 'Sudah Diinput SKDR'
+          : c.ebsStatus === 'dibuat'
+            ? 'Draft EBS Dibuat'
+            : 'Belum',
+      'No EBS SKDR': c.noEbsSkdr || '',
+      'Sumber Data': c.sourceFile || '',
+    };
+  });
+
+  // Sheet 2: Rekap per Desa x Penyakit
+  const diseaseSet = new Set<string>();
+  const desaMap = new Map<string, Map<string, number>>();
+  for (const c of cases) {
+    const desa = getResolvedDesaForExport(c, useAutoCleanDesa);
+    const disease = (c.kasus || 'Lainnya').trim();
+    diseaseSet.add(disease);
+    const inner = desaMap.get(desa) || new Map<string, number>();
+    inner.set(disease, (inner.get(disease) || 0) + 1);
+    desaMap.set(desa, inner);
+  }
+  const diseasesSorted = Array.from(diseaseSet).sort((a, b) => a.localeCompare(b));
+  const desaSorted = Array.from(desaMap.keys()).sort((a, b) => {
+    const aOfficial = OFFICIAL_DESA_NAMES.includes(a);
+    const bOfficial = OFFICIAL_DESA_NAMES.includes(b);
+    if (aOfficial && !bOfficial) return -1;
+    if (!aOfficial && bOfficial) return 1;
+    return a.localeCompare(b);
+  });
+
+  const recapRows = desaSorted.map((desa, idx) => {
+    const inner = desaMap.get(desa)!;
+    let total = 0;
+    const row: Record<string, string | number> = {
+      No: idx + 1,
+      Desa: desa,
+    };
+    for (const d of diseasesSorted) {
+      const n = inner.get(d) || 0;
+      row[d] = n;
+      total += n;
+    }
+    row['Total Kasus'] = total;
+    return row;
+  });
+
+  if (recapRows.length > 0) {
+    const grandRow: Record<string, string | number> = {
+      No: '',
+      Desa: 'TOTAL KESELURUHAN',
+    };
+    let grandTotal = 0;
+    for (const d of diseasesSorted) {
+      const sumD = recapRows.reduce((acc, r) => acc + (Number(r[d]) || 0), 0);
+      grandRow[d] = sumD;
+      grandTotal += sumD;
+    }
+    grandRow['Total Kasus'] = grandTotal;
+    recapRows.push(grandRow);
+  }
+
+  const wb = XLSX.utils.book_new();
+  const wsBnba = XLSX.utils.json_to_sheet(bnbaRows);
+  wsBnba['!cols'] = [
+    { wch: 5 },  // No
+    { wch: 16 }, // ID SKDR
+    { wch: 7 },  // Tahun
+    { wch: 10 }, // Minggu
+    { wch: 14 }, // Tgl
+    { wch: 22 }, // Faskes
+    { wch: 22 }, // Penyakit
+    { wch: 20 }, // Diagnosa
+    { wch: 9 },  // ICD
+    { wch: 24 }, // Nama
+    { wch: 8 },  // Inisial
+    { wch: 5 },  // JK
+    { wch: 10 }, // Thn
+    { wch: 10 }, // Bln
+    { wch: 18 }, // Desa (terpisah khusus!)
+    { wch: 6 },  // RT
+    { wch: 6 },  // RW
+    { wch: 36 }, // Alamat Lengkap
+    { wch: 14 }, // Telp
+    { wch: 24 }, // Keluhan
+    { wch: 12 }, // Lama sakit
+    { wch: 16 }, // Poli
+    { wch: 18 }, // Status EBS
+    { wch: 14 }, // No EBS
+    { wch: 24 }, // Sumber
+  ];
+  XLSX.utils.book_append_sheet(wb, wsBnba, 'Data BNBA');
+
+  const wsRecap = XLSX.utils.json_to_sheet(recapRows);
+  wsRecap['!cols'] = [
+    { wch: 5 },
+    { wch: 22 },
+    ...diseasesSorted.map((d) => ({ wch: Math.max(12, Math.min(26, d.length + 2)) })),
+    { wch: 13 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsRecap, 'Rekap per Desa');
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const slug = safeFileSlug(selectedDiseaseLabel || 'Semua_Penyakit') || 'Semua_Penyakit';
+  const fileName = `BNBA_SKDR_${slug}_${todayStr}.xlsx`;
+  XLSX.writeFile(wb, fileName);
+  return fileName;
+}
