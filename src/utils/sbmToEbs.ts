@@ -98,8 +98,26 @@ export function generateEbsPayloadFromSbm(
     tanggalRumorDiketahui: sbm.tanggalLapor,
     sumberInformasi: SBM_SOURCE_LABEL,
     sumberVerifikasi: 'Petugas Puskesmas',
-    provinsiDomisili: profile.provinsi || 'JAWA BARAT',
-    kabKotaDomisili: profile.kabKota || 'KAB. CIAMIS',
+    provinsiDomisili:
+      sbm.desa && !/luar wilayah|tidak yakin|belum tahu/i.test(sbm.desa)
+        ? profile.provinsi || 'JAWA BARAT'
+        : '',
+    kabKotaDomisili:
+      sbm.desa && !/luar wilayah|tidak yakin|belum tahu/i.test(sbm.desa)
+        ? profile.kabKota || 'KAB. CIAMIS'
+        : '',
+    kecamatanDomisili:
+      sbm.desa && !/luar wilayah|tidak yakin|belum tahu/i.test(sbm.desa)
+        ? profile.kecamatan || 'CIMARAGAS'
+        : '',
+    alamatDomisiliKasus: [
+      sbm.dusun ? `Dsn. ${sbm.dusun}` : '',
+      sbm.rt || sbm.rw ? `RT ${sbm.rt || '-'}/RW ${sbm.rw || '-'}` : '',
+      sbm.desa ? `Ds. ${sbm.desa}` : '',
+      sbm.patokanLokasi ? `(${sbm.patokanLokasi})` : '',
+    ]
+      .filter(Boolean)
+      .join(', '),
 
     penyakitRumor: sbm.penyakitEbs || 'Kluster penyakit yang tidak lazim',
     penyakitTerverifikasi: sbm.penyakitEbs || 'Kluster penyakit yang tidak lazim',

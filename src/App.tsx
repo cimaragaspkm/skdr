@@ -1632,6 +1632,7 @@ function AppShell() {
                 }
               }}
               onGoToCalendar={() => setActiveTab('kalender-epi')}
+              onGoToDataExport={() => setActiveTab('data-export')}
               onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
             />
           ) : activeTab === 'sbm' ? (

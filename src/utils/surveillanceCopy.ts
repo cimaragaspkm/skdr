@@ -16,6 +16,98 @@ import {
   subtractDaysDmy,
   titleCasePlace,
 } from './fileParser';
+import {
+  classifyWilayah,
+  formatTitleCaseDesa,
+  inferDesaFromAlamat,
+} from './addressNormalizer';
+
+/**
+ * Menghitung field Domisili Kasus (Provinsi, Kab/Kota, Kecamatan, & 17. Alamat Domisili Kasus)
+ * secara otomatis dari kumpulan kasus BNBA:
+ * - Jika SEMUA kasus berada dalam wilayah kerja Puskesmas (5 desa resmi), semua field terisi sampai Kecamatan.
+ * - Jika campuran atau luar wilayah, Provinsi/Kab/Kota/Kecamatan dikosongkan dan cukup Alamat Domisili Kasus (no. 17) yang diisi.
+ */
+export function computeDomisiliFromCases(
+  cases: SkdrCaseRecord[],
+  profile: UnitProfile,
+): {
+  provinsiDomisili: string;
+  kabKotaDomisili: string;
+  kecamatanDomisili: string;
+  alamatDomisiliKasus: string;
+  allInsideWilayah: boolean;
+} {
+  if (cases.length === 0) {
+    return {
+      provinsiDomisili: '',
+      kabKotaDomisili: '',
+      kecamatanDomisili: '',
+      alamatDomisiliKasus: '',
+      allInsideWilayah: false,
+    };
+  }
+
+  let hasOutsideOrUnknown = false;
+  const addressParts: string[] = [];
+  const seenParts = new Set<string>();
+
+  for (const c of cases) {
+    const rawKel = (c.kelurahan || '').trim();
+    const status = classifyWilayah(rawKel);
+    let resolvedDesa = '';
+
+    if (status === 'Dalam Wilayah') {
+      resolvedDesa = formatTitleCaseDesa(rawKel);
+    } else if (status === 'Luar Wilayah') {
+      hasOutsideOrUnknown = true;
+      resolvedDesa = formatTitleCaseDesa(rawKel);
+    } else {
+      const guessed = inferDesaFromAlamat(c.alamat);
+      if (guessed) {
+        resolvedDesa = guessed;
+      } else {
+        hasOutsideOrUnknown = true;
+      }
+    }
+
+    const baseAddr = (c.alamat || '').replace(/\s+/g, ' ').trim();
+    const rtRw =
+      c.rt || c.rw ? `RT ${c.rt || '-'}/RW ${c.rw || '-'}` : '';
+    const desaLabel = resolvedDesa
+      ? resolvedDesa.toLowerCase() === 'luar wilayah'
+        ? 'Luar Wilayah'
+        : `Ds. ${resolvedDesa}`
+      : '';
+
+    const piece = [baseAddr, rtRw, desaLabel].filter(Boolean).join(', ');
+    if (piece) {
+      const key = piece.toLowerCase();
+      if (!seenParts.has(key)) {
+        seenParts.add(key);
+        addressParts.push(piece);
+      }
+    }
+  }
+
+  let alamatDomisiliKasus = '';
+  if (addressParts.length <= 6) {
+    alamatDomisiliKasus = addressParts.join('; ');
+  } else {
+    // Jika banyak kasus berbeda, tampilkan ringkasan 5 alamat + jumlah sisanya agar tetap rapi di SKDR
+    alamatDomisiliKasus = `${addressParts.slice(0, 5).join('; ')}; dan ${addressParts.length - 5} alamat lain (lihat lampiran BNBA)`;
+  }
+
+  const allInsideWilayah = !hasOutsideOrUnknown;
+
+  return {
+    provinsiDomisili: allInsideWilayah ? profile.provinsi || 'JAWA BARAT' : '',
+    kabKotaDomisili: allInsideWilayah ? profile.kabKota || 'KAB. CIAMIS' : '',
+    kecamatanDomisili: allInsideWilayah ? profile.kecamatan || 'CIMARAGAS' : '',
+    alamatDomisiliKasus,
+    allInsideWilayah,
+  };
+}
 
 export function emptyAgeBuckets(): AgeSexBuckets {
   return {
@@ -295,6 +387,8 @@ export function generateEbsPayloadFromCases(
     ? `${profile.namaPelapor} - ${profile.unitPelapor.replace(/^PKM\.?\s*/i, 'PKM ')}`
     : '';
 
+  const domisili = computeDomisiliFromCases(sorted, profile);
+
   return {
     tanggalLaporan,
     jenisUnitPelapor: profile.jenisUnitPelapor || 'Puskesmas',
@@ -308,8 +402,10 @@ export function generateEbsPayloadFromCases(
     tanggalRumorDiketahui: tanggalLaporan,
     sumberInformasi: 'Petugas Puskesmas',
     sumberVerifikasi: 'Petugas Puskesmas',
-    provinsiDomisili: profile.provinsi || 'JAWA BARAT',
-    kabKotaDomisili: profile.kabKota || 'KAB. CIAMIS',
+    provinsiDomisili: domisili.provinsiDomisili,
+    kabKotaDomisili: domisili.kabKotaDomisili,
+    kecamatanDomisili: domisili.kecamatanDomisili,
+    alamatDomisiliKasus: domisili.alamatDomisiliKasus,
 
     penyakitRumor: mappedDisease,
     penyakitTerverifikasi: mappedDisease,
@@ -626,7 +722,8 @@ export function formatEbsFullCopyText(p: EbsFormPayload, nomorEbsResmi?: string)
     `Status Kejadian: ${p.statusKejadian}`,
     `Tanggal Rumor Diketahui: ${p.tanggalRumorDiketahui}`,
     `Sumber Informasi / Verifikasi: ${p.sumberInformasi} / ${p.sumberVerifikasi}`,
-    `Domisili Kasus: ${p.kabKotaDomisili}, ${p.provinsiDomisili}`,
+    `Domisili Kasus: ${[p.kecamatanDomisili, p.kabKotaDomisili, p.provinsiDomisili].filter(Boolean).join(', ') || '(Campuran / luar wilayah)'}`,
+    `17. Alamat Domisili Kasus: ${p.alamatDomisiliKasus || '-'}`,
     ``,
     `Penyakit Rumor: ${p.penyakitRumor}`,
     `Penyakit Terverifikasi: ${p.penyakitTerverifikasi}`,

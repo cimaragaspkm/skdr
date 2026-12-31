@@ -184,6 +184,8 @@ export interface EbsFormPayload {
   sumberVerifikasi: string;
   provinsiDomisili: string;
   kabKotaDomisili: string;
+  kecamatanDomisili?: string;
+  alamatDomisiliKasus?: string;
 
   // Bagian II: Informasi Penyakit, Lab, Tata Laksana & Status KLB
   penyakitRumor: string;

@@ -23,6 +23,7 @@ import { isSbmEbsReport } from '../utils/sbmToEbs';
 import { buildSafeBulletinDataset } from '../utils/videoBulletin';
 import { getEpiWeekFromDmy, getEpiWeekFromYearWeek, getEpiWeekSunSat } from '../utils/w2Report';
 import type { DetectedAlertItem } from './AlertVerificationView';
+import { QuickDiseaseVillageCard } from './QuickDiseaseVillageCard';
 import { WeeklyAiAnalysisCard } from './WeeklyAiAnalysisCard';
 
 interface DashboardViewProps {
@@ -38,6 +39,7 @@ interface DashboardViewProps {
   onGoToEbs: (report?: EbsReportDoc) => void;
   onGoToAlert: (item?: DetectedAlertItem) => void;
   onGoToCalendar?: () => void;
+  onGoToDataExport?: () => void;
   onNotify?: (text: string, kind?: 'ok' | 'err' | 'info') => void;
 }
 
@@ -54,6 +56,7 @@ export function DashboardView({
   onGoToEbs,
   onGoToAlert,
   onGoToCalendar,
+  onGoToDataExport,
   onNotify,
 }: DashboardViewProps) {
   const ebsBelum = ebsReports.filter((r) => r.skdrStatus === 'belum_diinput');
@@ -339,6 +342,11 @@ export function DashboardView({
         </section>
       ) : (
         <>
+          <QuickDiseaseVillageCard
+            cases={cases}
+            onGoToDataExport={onGoToDataExport}
+          />
+
           <WeeklyAiAnalysisCard
             dataset={latestSafeDataset}
             onNotify={onNotify}

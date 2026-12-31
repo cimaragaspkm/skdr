@@ -33,6 +33,7 @@ import type {
   UnitProfile,
 } from '../types';
 import {
+  computeDomisiliFromCases,
   downloadCsvFile,
   formatBnbaAsCsv,
   formatBnbaAsTsv,
@@ -1302,29 +1303,151 @@ export function EbsView({
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="block text-xs text-slate-600 mb-1">Provinsi Domisili</label>
+                          <label className="block text-xs text-slate-600 mb-1">14. Provinsi Domisili</label>
                           <SearchSelect
                             value={draft.payload.provinsiDomisili}
                             onChange={(e) => updatePayload('provinsiDomisili', e.target.value)}
+                            placeholder="Kosongkan jika campuran"
                             className="w-full px-2 py-2 text-xs border border-slate-300 rounded-md bg-white"
                           >
+                            <option value="">-- Kosong (luar / campuran) --</option>
                             {PROVINSI_OPTIONS.map((opt) => (
                               <option key={opt} value={opt}>{opt}</option>
                             ))}
                           </SearchSelect>
                         </div>
                         <div>
-                          <label className="block text-xs text-slate-600 mb-1">Kab/Kota Domisili</label>
+                          <label className="block text-xs text-slate-600 mb-1">15. Kab/Kota Domisili</label>
                           <SearchSelect
                             value={draft.payload.kabKotaDomisili}
                             onChange={(e) => updatePayload('kabKotaDomisili', e.target.value)}
+                            placeholder="Kosongkan jika campuran"
                             className="w-full px-2 py-2 text-xs border border-slate-300 rounded-md bg-white"
                           >
+                            <option value="">-- Kosong (luar / campuran) --</option>
                             {KAB_KOTA_OPTIONS.map((opt) => (
                               <option key={opt} value={opt}>{opt}</option>
                             ))}
                           </SearchSelect>
                         </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-slate-600 mb-1">16. Kecamatan Domisili Kasus</label>
+                        <input
+                          type="text"
+                          value={draft.payload.kecamatanDomisili || ''}
+                          onChange={(e) => updatePayload('kecamatanDomisili', e.target.value)}
+                          placeholder="Otomatis Cimaragas jika dalam wilayah (kosong jika campuran)"
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
+                        />
+                      </div>
+                      <div className="md:col-span-2 lg:col-span-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                          <label className="text-xs font-medium text-slate-700">
+                            17. Alamat Domisili Kasus <span className="text-slate-400 font-normal">(mix dari BNBA)</span>
+                          </label>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const linkedSet = new Set(draft.linkedCaseIds || []);
+                                const matchedCases = cases.filter((c) => linkedSet.has(c.id));
+                                const fallbackCases =
+                                  matchedCases.length > 0
+                                    ? matchedCases
+                                    : (draft.payload.bnbaSnapshot || []).map((b, i) => ({
+                                        id: b.idSkdr || `snap-${i}`,
+                                        ownerId: '',
+                                        idSkdr: b.idSkdr || '',
+                                        tahun: b.tahun || draft.tahun,
+                                        minggu: b.minggu || draft.minggu,
+                                        tglPeriksa: b.tglPeriksa || '',
+                                        namaPasien: b.namaPasien || '',
+                                        inisial: b.inisial || '',
+                                        jenisKelamin: (b.jenisKelamin === 'L' || b.jenisKelamin === 'P'
+                                          ? b.jenisKelamin
+                                          : '') as '' | 'L' | 'P',
+                                        umurTahun: 0,
+                                        umurBulan: 0,
+                                        umurHari: 0,
+                                        kasus: b.kasus || '',
+                                        keluhanUtama: '',
+                                        keluhanTambahan: '',
+                                        lamaSakit: '',
+                                        icdX: '',
+                                        diagnosa: '',
+                                        alertFlagSkdr: '',
+                                        noEbsSkdr: '',
+                                        matchedErm: b.matchedErm,
+                                        alamat:
+                                          b.alamatLengkap === 'Belum terdata di eRM'
+                                            ? ''
+                                            : b.alamatLengkap || '',
+                                        rt: '',
+                                        rw: '',
+                                        kelurahan: b.kelurahan || '',
+                                        noTelp: '',
+                                        poli: '',
+                                        triage: '',
+                                        kesadaran: '',
+                                        suhu: '',
+                                        nafas: '',
+                                        nadi: '',
+                                        tekananDarah: '',
+                                        terapi: '',
+                                        resep: '',
+                                        edukasi: '',
+                                        noErm: '',
+                                        nikMasked: '',
+                                        sourceFile: '',
+                                        ebsStatus: 'belum' as const,
+                                      }));
+                                if (fallbackCases.length === 0) {
+                                  onNotify?.('Belum ada data BNBA pada formulir EBS ini.', 'err');
+                                  return;
+                                }
+                                const dom = computeDomisiliFromCases(fallbackCases, profile);
+                                onUpdateDraft({
+                                  ...draft,
+                                  payload: {
+                                    ...draft.payload,
+                                    provinsiDomisili: dom.provinsiDomisili,
+                                    kabKotaDomisili: dom.kabKotaDomisili,
+                                    kecamatanDomisili: dom.kecamatanDomisili,
+                                    alamatDomisiliKasus: dom.alamatDomisiliKasus,
+                                  },
+                                });
+                                onNotify?.(
+                                  dom.allInsideWilayah
+                                    ? 'Semua kasus dalam wilayah: Prov/Kab/Kecamatan (Cimaragas) & Alamat no. 17 terisi otomatis.'
+                                    : 'Campuran/luar wilayah terdeteksi: Prov/Kab/Kec dikosongkan, Alamat no. 17 tetap terisi mix BNBA.',
+                                  'ok',
+                                );
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#0f4c5c] bg-[#eef5f7] border border-[#cbdce1] rounded hover:bg-[#dcecef]"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                              <span>Isi Otomatis dari BNBA</span>
+                            </button>
+                            <CopyButton
+                              text={draft.payload.alamatDomisiliKasus || ''}
+                              label="Salin"
+                            />
+                          </div>
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={draft.payload.alamatDomisiliKasus || ''}
+                          onChange={(e) => updatePayload('alamatDomisiliKasus', e.target.value)}
+                          placeholder="Gabungan alamat dari BNBA (mis. Dsn. Karanganyar RT 02/01, Ds. Bojongmalang; ...)"
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
+                        />
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          Otomatis: jika semua kasus berada di 5 desa wilayah kerja Puskesmas,{' '}
+                          <strong>Provinsi, Kab/Kota, &amp; Kecamatan (Cimaragas)</strong> terisi otomatis.
+                          Jika campuran dengan luar wilayah, ketiga pilihan itu boleh dikosongkan — cukup{' '}
+                          <strong>nomor 17</strong> yang diisi.
+                        </p>
                       </div>
                     </div>
                   </div>

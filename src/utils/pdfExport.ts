@@ -370,6 +370,8 @@ export async function downloadEbsPdf(
       ['13', 'Sumber Verifikasi', sanitizePdfText(payload.sumberVerifikasi || '-')],
       ['14', 'Provinsi Domisili Kasus', sanitizePdfText(payload.provinsiDomisili || '-')],
       ['15', 'Kab/Kota Domisili Kasus', sanitizePdfText(payload.kabKotaDomisili || '-')],
+      ['16', 'Kecamatan Domisili Kasus', sanitizePdfText(payload.kecamatanDomisili || '-')],
+      ['17', 'Alamat Domisili Kasus', sanitizePdfText(payload.alamatDomisiliKasus || '-')],
     ],
     columnStyles: {
       0: { cellWidth: 10, halign: 'center' },

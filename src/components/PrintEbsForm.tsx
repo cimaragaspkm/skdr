@@ -142,6 +142,16 @@ export function PrintEbsForm({
             <td>Kab/Kota Domisili Kasus</td>
             <td>{payload.kabKotaDomisili || '-'}</td>
           </tr>
+          <tr>
+            <td className="text-center">16</td>
+            <td>Kecamatan Domisili Kasus</td>
+            <td>{payload.kecamatanDomisili || '-'}</td>
+          </tr>
+          <tr>
+            <td className="text-center">17</td>
+            <td>Alamat Domisili Kasus</td>
+            <td>{payload.alamatDomisiliKasus || '-'}</td>
+          </tr>
         </tbody>
       </table>
 

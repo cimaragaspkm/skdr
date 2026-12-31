@@ -6,6 +6,7 @@ import {
   Clapperboard,
   Download,
   FileDown,
+  Film,
   Loader2,
   MapPin,
   RefreshCw,
@@ -61,6 +62,7 @@ import {
 } from '../utils/videoBulletin';
 import { getEpiWeekFromDmy, getEpiWeekFromYearWeek } from '../utils/w2Report';
 import { CopyButton } from './CopyButton';
+import { SbmTutorialStudio } from './SbmTutorialStudio';
 import { WeeklyAiAnalysisCard } from './WeeklyAiAnalysisCard';
 
 interface VideoBulletinViewProps {
@@ -95,6 +97,7 @@ export function VideoBulletinView({
   const [fps, setFps] = useState<30 | 60>(30);
   const [includeW2Visits, setIncludeW2Visits] = useState(true);
   const [includeDesaAggregate, setIncludeDesaAggregate] = useState(false);
+  const [studioMode, setStudioMode] = useState<'bulletin' | 'sbm-tutorial'>('bulletin');
   const [subTab, setSubTab] = useState<'narasi' | 'prompt' | 'pratinjau' | 'pdf'>('narasi');
 
   // Koreksi wilayah kerja (5 desa resmi + luar wilayah + catatan klarifikasi)
@@ -392,6 +395,38 @@ export function VideoBulletinView({
 
   return (
     <div className="space-y-5">
+      {/* Pemilih Mode Studio Video */}
+      <div className="bg-white border border-slate-200 rounded-lg p-1.5 inline-flex flex-wrap gap-1 w-fit">
+        <button
+          type="button"
+          onClick={() => setStudioMode('bulletin')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md transition-colors ${
+            studioMode === 'bulletin'
+              ? 'bg-[#0f4c5c] text-white'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+          }`}
+        >
+          <Clapperboard className="w-3.5 h-3.5" />
+          <span>Buletin Mingguan SKDR</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setStudioMode('sbm-tutorial')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md transition-colors ${
+            studioMode === 'sbm-tutorial'
+              ? 'bg-[#0f4c5c] text-white'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+          }`}
+        >
+          <Film className="w-3.5 h-3.5" />
+          <span>Tutorial SBM (9:16 WA &amp; 16:9 TV/YouTube)</span>
+        </button>
+      </div>
+
+      {studioMode === 'sbm-tutorial' ? (
+        <SbmTutorialStudio onNotify={onNotify} />
+      ) : (
+      <>
       {/* Alur kerja ringkas */}
       <section className="bg-white border border-slate-200 rounded-lg p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1311,6 +1346,8 @@ export function VideoBulletinView({
             </div>
           )}
         </section>
+      )}
+      </>
       )}
     </div>
   );
