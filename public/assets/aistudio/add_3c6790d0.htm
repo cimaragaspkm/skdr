@@ -1,0 +1,2975 @@
+	<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="UTF-8">
+		<title>Add | Form Ebs New | Form Ebs New</title>
+		<link rel="shortcut icon" href="https://skdr.kemkes.go.id/themes/default/assets/img/favicon.ico" />
+		
+		<link href="https://skdr.kemkes.go.id/themes/default/assets/css/bootstrap.min.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/css/font-awesome.min.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/css/droid-sans-mono/css/fonts.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/css/ubuntu-condensed/css/fonts.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/css/ionicons.min.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/css/flags/flag-icon.min.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/css/AdminLTE.min.css?v=20260921h" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/css/skins/skin-black.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/plugin/iCheck/square/blue.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/plugin/toastr-master/toastr.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/plugin/datetimepicker/jquery.datetimepicker.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/plugin/bootstrap-colorpicker/css/colorpicker.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/plugin/jquery-hover/css/hover.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/plugin/select2/css/select2.min.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/css/awesome-bootstrap-checkbox.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/plugin/nestable/jquery.nestable.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/plugin/sweetalert/sweetalert.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/css/icomoon/styles.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/plugin/fullcalendar/fullcalendar.min.css" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/css/style.css?v=20260921h" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/css/skdr-tema-2026.css?v=1797399595" rel="stylesheet" type="text/css" />
+<link href="https://skdr.kemkes.go.id/themes/default/assets/css/skdr-tema-2026-terang.css?v=1794890019" rel="stylesheet" type="text/css" />
+<style>
+#skdr-pilih-tema{position:fixed;right:14px;bottom:14px;z-index:2050;display:flex;align-items:center;gap:2px;padding:4px;background:#fff;border:1px solid #DDE6E5;border-radius:22px;box-shadow:0 4px 16px rgba(0,40,40,.18);font:600 12px "Segoe UI",Roboto,Arial,sans-serif}
+#skdr-pilih-tema span{padding:0 8px 0 10px;color:#5E6B6A;font-weight:400}
+#skdr-pilih-tema a{padding:5px 11px;border-radius:18px;color:#005050;text-decoration:none}
+#skdr-pilih-tema a:hover{background:#EEF8F7}
+#skdr-pilih-tema a.aktif{background:#007E78;color:#fff}
+#skdr-pilih-tema a.tutup{color:#8A9897;font-weight:400;padding:5px 9px}
+@media print{#skdr-pilih-tema{display:none}}
+</style>
+<script>
+(function () { var t = 'terang';
+  function pasang() { if (document.getElementById('skdr-pilih-tema')) { return; }
+    var q = location.search.replace(/([?&])tema=[^&]*/g, '$1').replace(/&&+/g, '&').replace(/\?&/, '?').replace(/[?&]$/, '');
+    var u = location.pathname + q, s = q.indexOf('?') < 0 ? '?' : '&';
+    var o = [['lama', 'Lama', 'lama'], ['5', 'Toska', 'toska'], ['6', 'Terang', 'terang'], ['tutup', '×', '-']];
+    var d = document.createElement('div'), j = document.createElement('span'); d.id = 'skdr-pilih-tema';
+    j.appendChild(document.createTextNode('Tema')); d.appendChild(j);
+    for (var i = 0; i < o.length; i++) { var a = document.createElement('a'); a.setAttribute('href', u + s + 'tema=' + o[i][0]);
+      a.appendChild(document.createTextNode(o[i][1])); if (o[i][2] === t) { a.className = 'aktif'; }
+      if (o[i][0] === 'tutup') { a.className = 'tutup'; a.setAttribute('title', 'Sembunyikan pemilih tema'); } d.appendChild(a); }
+    document.body.appendChild(d); }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', pasang); } else { pasang(); }
+})();
+</script>
+<style>/* patch 129: pembungkus isi bersarang (modul zoonosis) tidak menggeser dua kali */ .content-wrapper .content-wrapper{margin-left:0 !important}</style>
+		<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/jQuery/jQuery-2.1.4.min.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/js/bootstrap.min.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/js/accounting.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/sweetalert/sweetalert.min.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/chartjs/Chart.min.js"></script>
+		<!-- HTML5 Shim and Respond.js IE8 support of HTML5 elements and media queries -->
+		<!-- WARNING: Respond.js doesn't work if you view the page via file:// -->
+		<!--[if lt IE 9]>
+		  <script src="https://oss.maxcdn.com/libs/html5shiv/3.7.0/html5shiv.js"></script>
+		  <script src="https://oss.maxcdn.com/libs/respond.js/1.3.0/respond.min.js"></script>
+		<![endif]-->
+		<!-- Google tag (gtag.js) -->
+		<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-HEXPHZQ4FL"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-HEXPHZQ4FL');
+</script>
+
+	</head>
+	<body class="skin-black sidebar-mini wysihtml5-supported">
+	<div class="loader"></div>
+    <!-- Site wrapper -->
+    <div class="wrapper">
+		
+<!-- header logo: style can be found in header.less -->
+<!--header start-->
+<header class="main-header">
+        <!-- Logo -->
+        <a href="https://skdr.kemkes.go.id/" class="logo">
+          <!-- mini logo for sidebar mini 50x50 pixels -->
+          <span class="logo-mini text-center"><strong>SKDR</strong></span>
+          <!-- logo for regular state and mobile devices -->
+          <span class="logo-lg text-center"><b>SKDR</b></span>
+        </a>
+        <!-- Header Navbar: style can be found in header.less -->
+        <nav class="navbar navbar-static-top" role="navigation">
+			<a href="#" class="sidebar-toggle" data-toggle="offcanvas" role="button">
+				<span class="sr-only">Toggle navigation</span>
+				<span class="icon-bar"></span>
+				<span class="icon-bar"></span>
+				<span class="icon-bar"></span>
+			  </a>
+			<div class="collapse navbar-collapse pull-left" id="navbar-collapse">
+				<ul class="nav navbar-nav">
+					<li><a><strong>SISTEM SURVEILANS PENYAKIT POTENSIAL KLB/WABAH</strong></a></li>
+														</ul>
+			</div>
+          <!-- Sidebar toggle button-->
+		  <div class="navbar-custom-menu">
+            <ul class="nav navbar-nav">
+              <!-- Messages: style can be found in dropdown.less-->
+                            <li>
+                <a href="https://skdr.kemkes.go.id/lock-screen?redirect_to=https://skdr.kemkes.go.id/form-ebs-new/add" class="dropdown-toggle">
+                  <i class="fa fa-key"></i>
+                </a>
+              </li>
+              <!-- User Account: style can be found in dropdown.less -->
+			                <li class="dropdown">
+				<a href="#" class="dropdown-toggle" data-toggle="dropdown">Bahasa				<span class="caret"></span>
+				</a>
+                <ul class="dropdown-menu">
+                  <!-- User image -->
+				  					<li>
+						<a href="https://skdr.kemkes.go.id/auth/language/english?redirect_to=https://skdr.kemkes.go.id/form-ebs-new/add" style="padding-left:10px;">
+						&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;						<img src="https://skdr.kemkes.go.id/themes/default/assets/img/lang-english.png">&nbsp;&nbsp;
+						English						</a>
+					</li>
+										<li>
+						<a href="https://skdr.kemkes.go.id/auth/language/id?redirect_to=https://skdr.kemkes.go.id/form-ebs-new/add" style="padding-left:10px;">
+						<i class="fa fa-check text-primary"></i>						<img src="https://skdr.kemkes.go.id/themes/default/assets/img/lang-id.png">&nbsp;&nbsp;
+						Indonesia						</a>
+					</li>
+									  </ul>
+			  </li>
+			  <li class="dropdown">
+                <a href="#" class="dropdown-toggle" data-toggle="dropdown">
+                 <span class="hidden-xs">Rian Rimenda, S. KM</span>
+				 <span class="caret"></span>
+                </a>
+                <ul class="dropdown-menu">
+                  <!-- User image -->
+					<li>
+						<a href="https://skdr.kemkes.go.id/profile">Profile</a>
+					</li>
+                    <li>
+                      <a href="https://skdr.kemkes.go.id/change-password">Ganti Pass</a>
+					 </li>
+					 <li>
+                      <a href="https://skdr.kemkes.go.id/auth/logout">Keluar</a>
+                    </li>
+                </ul>
+              </li>
+              <!-- Control Sidebar Toggle Button -->
+              <li class="hide">
+                <a href="#" data-toggle="control-sidebar"><i class="fa fa-gears"></i></a>
+              </li>
+            </ul>
+          </div>
+        </nav>
+      </header>
+	  
+<script>
+	$(function(){
+		$(".dropdown-menu > li > a.trigger").on("click",function(e){
+			var current=$(this).next();
+			var grandparent=$(this).parent().parent();
+			if($(this).hasClass('left-caret')||$(this).hasClass('right-caret'))
+				$(this).toggleClass('right-caret left-caret');
+			grandparent.find('.left-caret').not(this).toggleClass('right-caret left-caret');
+			grandparent.find(".sub-menu:visible").not(current).hide();
+			current.toggle();
+			e.stopPropagation();
+		});
+		$(".dropdown-menu > li > a:not(.trigger)").on("click",function(){
+			var root=$(this).closest('.dropdown');
+			root.find('.left-caret').toggleClass('right-caret left-caret');
+			root.find('.sub-menu:visible').hide();
+		});
+	});
+</script>		  <!-- Left side column. contains the sidebar -->
+      <aside class="main-sidebar">
+        <!-- sidebar: style can be found in sidebar.less -->
+        <section class="sidebar">
+          <!-- Sidebar user panel -->
+			<div class="logo-lg user-panel">
+				<div class="user-photo" style="background-image: url('https://skdr.kemkes.go.id/themes/default/assets/img/logo.png');" data-toggle="tooltip" data-placement="right" title=""></div>
+			</div>
+			<div class="menu-header pointer">
+				<strong>Minggu : 51 Tahun : 2026</strong>			</div>
+			<div class="menu-header pointer">
+				MENU UTAMA
+			</div>
+          <!-- /.search form -->
+          <!-- sidebar menu: : style can be found in sidebar.less -->
+		  <ul class="sidebar-menu" data-parent="0"><li id="menu-0">
+							<a href="https://skdr.kemkes.go.id/dashboard" style="color:#E6F260 !important;">
+							<i class="fa fa-dashboard"></i> &nbsp;<span>Dashboard</span>
+							</a>
+						</li><li class='treeview' data-modul='#'><a href='#' title='Dashboard 2'  class='dropdown-toggle' data-toggle='dropdown' ><i class="fa fa-calendar-o"></i>  <span>Dashboard 2</span> <i class="fa fa-angle-left pull-right"></i></a><ul class="treeview-menu" data-id="0" data-parent="0"><li class='treeview' data-modul='dashboard-tren'><a href='https://skdr.kemkes.go.id/dashboard-tren' title='Tren' ><i class="fa fa-angle-double-right"></i>  <span>Tren</span> </a></li><li class='treeview' data-modul='dashboard-distribusi'><a href='https://skdr.kemkes.go.id/dashboard-distribusi' title='Distribusi' ><i class="fa fa-angle-double-right"></i>  <span>Distribusi</span> </a></li><li class='treeview' data-modul='buletin'><a href='https://skdr.kemkes.go.id/buletin' title='Buletin SKDR' ><i class="fa fa-laptop"></i>  <span>Buletin SKDR</span> </a></li><li class='treeview' data-modul='buletin/tren'><a href='https://skdr.kemkes.go.id/buletin/tren' title='Tren Penyakit IBS SKDR' ><i class="fa fa-pie-chart"></i>  <span>Tren Penyakit IBS SKDR</span> </a></li><li class='treeview' data-modul='buletin/trencds'><a href='https://skdr.kemkes.go.id/buletin/trencds' title='Tren CDS Penyakit IBS SKDR' ><i class="fa fa-pie-chart"></i>  <span>Tren CDS Penyakit IBS SKDR</span> </a></li><li class='treeview' data-modul='buletin/infografis'><a href='https://skdr.kemkes.go.id/buletin/infografis' title='INFOGRAFIS SKDR' ><i class="fa fa-barcode"></i>  <span>INFOGRAFIS SKDR</span> </a></li><li class='treeview' data-modul='ebs717'><a href='https://skdr.kemkes.go.id/ebs717' title='WHO 7-1-7 Framework' ><i class="fa fa-barcode"></i>  <span>WHO 7-1-7 Framework</span> </a></li><li class='treeview' data-modul='ebs-analytics'><a href='https://skdr.kemkes.go.id/ebs-analytics' title='Analisa EBS Lanjutan' ><i class="fa fa-barcode"></i>  <span>Analisa EBS Lanjutan</span> </a></li><li class='treeview' data-modul='hotspot'><a href='https://skdr.kemkes.go.id/hotspot' title='SKDR - HOTSPOT - ISPA' ><i class="fa fa-pie-chart"></i>  <span>SKDR - HOTSPOT - ISPA</span> </a></li></ul></li><li class='treeview' data-modul='#'><a href='#' title='Manajemen Daerah'  class='dropdown-toggle' data-toggle='dropdown' ><i class="icon-map5"></i>  <span>Manajemen Daerah</span> <i class="fa fa-angle-left pull-right"></i></a><ul class="treeview-menu" data-id="0" data-parent="0"><li class='treeview' data-modul='propinsi'><a href='https://skdr.kemkes.go.id/propinsi' title='Provinsi' ><i class="fa fa-angle-double-right"></i>  <span>Provinsi</span> </a></li><li class='treeview' data-modul='kota'><a href='https://skdr.kemkes.go.id/kota' title='Kota' ><i class="fa fa-angle-double-right"></i>  <span>Kota</span> </a></li><li class='treeview' data-modul='kecamatan'><a href='https://skdr.kemkes.go.id/kecamatan' title='Kecamatan' ><i class="fa fa-angle-double-right"></i>  <span>Kecamatan</span> </a></li><li class='treeview' data-modul='puskesmas'><a href='https://skdr.kemkes.go.id/puskesmas' title='Unit Pelapor' ><i class="fa fa-angle-double-right"></i>  <span>Unit Pelapor</span> </a></li><li class='treeview' data-modul='petugas-puskesmas'><a href='https://skdr.kemkes.go.id/petugas-puskesmas' title='Petugas Unit Pelapor' ><i class="fa fa-angle-double-right"></i>  <span>Petugas Unit Pelapor</span> </a></li><li class='treeview' data-modul='populasi'><a href='https://skdr.kemkes.go.id/populasi' title='Populasi' ><i class="fa fa-angle-double-right"></i>  <span>Populasi</span> </a></li><li class='treeview' data-modul='#'><a href='#' title='EBS'  class='dropdown-toggle' data-toggle='dropdown' ><i class="fa fa-angle-double-right"></i>  <span>EBS</span> <i class="fa fa-angle-left pull-right"></i></a><ul class="treeview-menu" data-id="23" data-parent="23"><li class='treeview' data-modul='form-ebs'><a href='https://skdr.kemkes.go.id/form-ebs' title='Formulir EBS' ><i class="fa fa-angle-double-right"></i>  <span>Formulir EBS</span> </a></li><li class='treeview' data-modul='analisa-ebs'><a href='https://skdr.kemkes.go.id/analisa-ebs' title='Analisa EBS' ><i class="fa fa-angle-double-right"></i>  <span>Analisa EBS</span> </a></li></ul></li><li class='treeview' data-modul='operator'><a href='https://skdr.kemkes.go.id/operator' title='Pengguna' ><i class="fa fa-angle-double-right"></i>  <span>Pengguna</span> </a></li><li class='treeview' data-modul='tgc'><a href='https://skdr.kemkes.go.id/tgc' title='TGC' ><i class="fa fa-angle-double-right"></i>  <span>TGC</span> </a></li><li class='treeview' data-modul='speedtest'><a href='https://skdr.kemkes.go.id/speedtest' title='Speed Test SKDR' ><i class="fa fa-download"></i>  <span>Speed Test SKDR</span> </a></li><li class='treeview' data-modul='kalender'><a href='https://skdr.kemkes.go.id/kalender' title='Kalender Epid dan SKDR' ><i class="fa fa-calendar"></i>  <span>Kalender Epid dan SKDR</span> </a></li></ul></li><li class='treeview' data-modul='#'><a href='#' title='SKDR - EBS'  class='dropdown-toggle' data-toggle='dropdown' ><i class="fa fa-file"></i>  <span>SKDR - EBS</span> <i class="fa fa-angle-left pull-right"></i></a><ul class="treeview-menu" data-id="0" data-parent="0"><li class='treeview' data-modul='form-ebs-new'><a href='https://skdr.kemkes.go.id/form-ebs-new' title='Formulir EBS' ><i class="fa fa-angle-double-right"></i>  <span>Formulir EBS</span> </a></li><li class='treeview' data-modul='analisa-ebs-new'><a href='https://skdr.kemkes.go.id/analisa-ebs-new' title='Analisa EBS New' ><i class="fa fa-angle-double-right"></i>  <span>Analisa EBS New</span> </a></li><li class='treeview' data-modul='laporan-hewan'><a href='https://skdr.kemkes.go.id/laporan-hewan' title='Alert Hewan (SIZE)' ><i class="fa fa-angle-double-right"></i>  <span>Alert Hewan (SIZE)</span> </a></li></ul></li><li class='treeview' data-modul='#'><a href='#' title='SKDR - IBS'  class='dropdown-toggle' data-toggle='dropdown' ><i class="fa  fa-folder"></i>  <span>SKDR - IBS</span> <i class="fa fa-angle-left pull-right"></i></a><ul class="treeview-menu" data-id="0" data-parent="0"><li class='treeview' data-modul='agregate-puskesmas'><a href='https://skdr.kemkes.go.id/agregate-puskesmas' title='Data Agregate' ><i class="fa fa-angle-double-right"></i>  <span>Data Agregate</span> </a></li><li class='treeview' data-modul='agregate-puskesmas/add'><a href='https://skdr.kemkes.go.id/agregate-puskesmas/add' title='Entri Data Agregate' ><i class="fa fa-calendar-o"></i>  <span>Entri Data Agregate</span> </a></li><li class='treeview' data-modul='analisa-puskesmas'><a href='https://skdr.kemkes.go.id/analisa-puskesmas' title='Analisa Data' ><i class="fa fa-angle-double-right"></i>  <span>Analisa Data</span> </a></li><li class='treeview' data-modul='form-individu-agregat'><a href='https://skdr.kemkes.go.id/form-individu-agregat' title='Form Individu Agregat' ><i class="fa fa-angle-double-right"></i>  <span>Form Individu Agregat</span> </a></li><li class='treeview' data-modul='mobile'><a href='https://skdr.kemkes.go.id/mobile' title='SKDR - Mobile' ><i class="fa fa-angle-double-right"></i>  <span>SKDR - Mobile</span> </a></li></ul></li><li class='treeview' data-modul='#'><a href='#' title='Media Monitoring'  class='dropdown-toggle' data-toggle='dropdown' ><i class="fa  fa-folder"></i>  <span>Media Monitoring</span> <i class="fa fa-angle-left pull-right"></i></a><ul class="treeview-menu" data-id="0" data-parent="0"><li class='treeview' data-modul='medmon'><a href='https://skdr.kemkes.go.id/medmon' title='Antrean Berita' ><i class=""></i>  <span>Antrean Berita</span> </a></li><li class='treeview' data-modul='medmon/daftar'><a href='https://skdr.kemkes.go.id/medmon/daftar' title='Daftar Informasi' ><i class=""></i>  <span>Daftar Informasi</span> </a></li><li class='treeview' data-modul='medmon/laporan'><a href='https://skdr.kemkes.go.id/medmon/laporan' title='Laporan Periodik' ><i class=""></i>  <span>Laporan Periodik</span> </a></li></ul></li><li class='treeview' data-modul='#'><a href='#' title='Program MBG'  class='dropdown-toggle' data-toggle='dropdown' ><i class="fa fa-laptop"></i>  <span>Program MBG</span> <i class="fa fa-angle-left pull-right"></i></a><ul class="treeview-menu" data-id="0" data-parent="0"><li class='treeview' data-modul='form-mbg'><a href='https://skdr.kemkes.go.id/form-mbg' title='Keracunan Pangan MBG' ><i class="fa fa-angle-double-right"></i>  <span>Keracunan Pangan MBG</span> </a></li><li class='treeview' data-modul='form-slhs'><a href='https://skdr.kemkes.go.id/form-slhs' title='Pemeriksaan LAB SLHS' ><i class="fa fa-angle-double-right"></i>  <span>Pemeriksaan LAB SLHS</span> </a></li><li class='treeview' data-modul='dashboard-mbg'><a href='https://skdr.kemkes.go.id/dashboard-mbg' title='Dashboard MBG' ><i class="fa fa-angle-double-right"></i>  <span>Dashboard MBG</span> </a></li><li class='treeview' data-modul='sppg'><a href='https://skdr.kemkes.go.id/sppg' title='SPPG' ><i class="fa fa-angle-double-right"></i>  <span>SPPG</span> </a></li><li class='treeview' data-modul='sekolah'><a href='https://skdr.kemkes.go.id/sekolah' title='SEKOLAH' ><i class="fa fa-angle-double-right"></i>  <span>SEKOLAH</span> </a></li></ul></li><li class='treeview' data-modul='#'><a href='#' title='Whatsapp Gateway'  class='dropdown-toggle' data-toggle='dropdown' ><i class="fa fa-envelope"></i>  <span>Whatsapp Gateway</span> <i class="fa fa-angle-left pull-right"></i></a><ul class="treeview-menu" data-id="0" data-parent="0"><li class='treeview' data-modul='#'><a href='#' title='Inbox WA'  class='dropdown-toggle' data-toggle='dropdown' ><i class="fa fa-inbox"></i>  <span>Inbox WA</span> <i class="fa fa-angle-left pull-right"></i></a><ul class="treeview-menu" data-id="71" data-parent="71"><li class='treeview' data-modul='wa-inbox'><a href='https://skdr.kemkes.go.id/wa-inbox' title='Pelaporan' ><i class="fa fa-calendar-o"></i>  <span>Pelaporan</span> </a></li><li class='treeview' data-modul='wa_other'><a href='https://skdr.kemkes.go.id/wa_other' title='Other' ><i class="fa fa-file"></i>  <span>Other</span> </a></li></ul></li><li class='treeview' data-modul='wa-send'><a href='https://skdr.kemkes.go.id/wa-send' title='Sent Items' ><i class="fa fa-inbox"></i>  <span>Sent Items</span> </a></li></ul></li><li class='treeview' data-modul='#'><a href='#' title='Link External'  class='dropdown-toggle' data-toggle='dropdown' ><i class="fa fa-bookmark"></i>  <span>Link External</span> <i class="fa fa-angle-left pull-right"></i></a><ul class="treeview-menu" data-id="0" data-parent="0"><li class='treeview'><a href='https://pheoc.surveilans.org/dhis-web-login/' target='_blank'><i class='fa fa-angle-double-right'></i> SKDR Situasi Khusus (SITUS)</a></li><li class='treeview'><a href='https://surveilans-zoonosis.kemkes.go.id/dhis-web-commons/security/login.action' target='_blank'><i class='fa fa-angle-double-right'></i> Surveilans Zoonosis</a></li><li class='treeview'><a href='https://allrecord-tc19.kemkes.go.id' target='_blank'><i class='fa fa-angle-double-right'></i> All Record</a></li><li class='treeview'><a href='https://drive.google.com/drive/folders/1Qu9GUMlk3vyNGxStOOUB3rWipqoMSKuF?usp=sharing' target='_blank'><i class='fa fa-angle-double-right'></i> Bulletin SKDR Nasional</a></li><li class='treeview'><a href='https://www.healthmap.org/en/' target='_blank'><i class='fa fa-angle-double-right'></i> Health Map</a></li><li class='treeview'><a href='https://news.google.com/search?q=KLB%20penyakit&hl=en-ID&gl=ID&ceid=ID%3Aen' target='_blank'><i class='fa fa-angle-double-right'></i> Media Monitoring KLB Penyakit</a></li><li class='treeview'><a href='https://news.google.com/search?q=Dengue&hl=id&gl=ID&ceid=ID%3Aid' target='_blank'><i class='fa fa-angle-double-right'></i> Media Monitoring Dengue</a></li><li class='treeview'><a href='https://www.who.int/emergencies/disease-outbreak-news' target='_blank'><i class='fa fa-angle-double-right'></i> WHO Outbreak News</a></li><li class='treeview'><a href='https://cutt.ly/FormulirPemeriksaanLab' target='_blank'><i class='fa fa-angle-double-right'></i> Formulir Pemeriksaan Lab</a></li><li class='treeview'><a href='https://drive.google.com/file/d/16cIVmeFEwoLS77lqFgrNM_ecJrasE0ui/view?usp=sharing' target='_blank'><i class='fa fa-angle-double-right'></i> Formulir W2</a></li><li class='treeview'><a href='https://docs.google.com/document/d/1HuXI6EDK8Pa5EaFycaNYPOaEp5WmhWX0Iz-VP-1hKdk/edit?usp=sharing' target='_blank'><i class='fa fa-angle-double-right'></i> Template Bulletin SKDR</a></li><li class='treeview'><a href='https://drive.google.com/drive/folders/1LoQTye9biyJMG5qGNMHPkcyI-NcYssNG?usp=drive_link' target='_blank'><i class='fa fa-angle-double-right'></i> Pedoman SKDR dan Algoritma</a></li><li class='treeview'><a href='https://docs.google.com/document/d/1U-9Kd2okAc6OmM9VYKqy3To465oexPeAJ_GCoYvcGnA/edit?usp=sharing' target='_blank'><i class='fa fa-angle-double-right'></i> Pelatihan SKDR</a></li><li class='treeview'><a href='https://drive.google.com/drive/folders/1x5kuOgPYIcmDtyZO4_Q2rw818GaND5Tq?usp=sharing' target='_blank'><i class='fa fa-angle-double-right'></i> Latihan Mandiri SKDR</a></li><li class='treeview'><a href='https://lookerstudio.google.com/reporting/f1e1ae49-d24b-4e91-8ca4-f9e0c02dcbc0' target='_blank'><i class='fa fa-angle-double-right'></i> Lapor Bulletin SKDR</a></li><li class='treeview'><a href='https://docs.google.com/spreadsheets/d/1JHKNbQsxE-S6DqAEVcZf4krAoJtrud5sNuPcSqM7x7k/edit?usp=sharing' target='_blank'><i class='fa fa-angle-double-right'></i> Template SKDR Situasi Khusus</a></li><li class='treeview'><a href='https://sites.google.com/view/panduansurveilans?usp=sharing' target='_blank'><i class='fa fa-angle-double-right'></i> Surveilans Working Tools</a></li><li class='treeview'><a href='https://youtube.com/playlist?list=PLdowFgzzj7M5-AETPmD89WOViL11qC0lc' target='_blank'><i class='fa fa-angle-double-right'></i> Video Panduan SKDR v2</a></li><li class='treeview'><a href='https://drive.google.com/drive/folders/12kZ5MguFKZAx7oj-G8kURTDN5mlWd7CJ' target='_blank'><i class='fa fa-angle-double-right'></i> Lembar Balik Digital SKDR</a></li><li class='treeview'><a href='https://drive.google.com/drive/folders/1A228O-cODrZ0chAh2efvf1DLs33WVFDB' target='_blank'><i class='fa fa-angle-double-right'></i> Buletin BKK dan LABKESMAS</a></li><li class='treeview'><a href='https://forms.gle/UEVGL4zLEn61FeiCA' target='_blank'><i class='fa fa-angle-double-right'></i> Upload Buletin BKK dan LABKESMAS</a></li><li class='treeview'><a href='https://surveilans.kemkes.go.id/assets/publikasi/juknis-monitoring-evaluasi-skdr.pdf' target='_blank'><i class='fa fa-angle-double-right'></i> JUKNIS MONITORING DAN EVALUASI SKDR </a></li><li class='treeview'><a href='https://surveilans.kemkes.go.id/assets/publikasi/pedoman-penilaian-risiko-awal-initial-risk-assessme' target='_blank'><i class='fa fa-angle-double-right'></i> PEDOMAN IRA dan RRA pada KLB</a></li><li class='treeview'><a href='https://drive.google.com/drive/folders/1w7hcXhc3RhVWyXu7bPPZ0buGhBjswCbE' target='_blank'><i class='fa fa-angle-double-right'></i> SOP DAN TOOLS PE KERPANG</a></li><li class='treeview'><a href='https://drive.google.com/file/d/1J2ex2hdeRP9LbIHdFLziHOibG7uguP3T/view?usp=sharing' target='_blank'><i class='fa fa-angle-double-right'></i> Vidio Tutorial Input Data TGC SKDR</a></li><li class='treeview'><a href='https://onedrive.live.com/:x:/g/personal/a639dbde1d572b63/IQCal4wiEbLrRLAO1x5Av4j6AaVVOcRXpa_EVrcsVs' target='_blank'><i class='fa fa-angle-double-right'></i> Form W1 dan Form Penyelidikan Epidemiologi Umum</a></li></ul></li><li>
+                            <a href="https://skdr.kemkes.go.id/skrining/" target="_blank">
+                            <i class="fa fa-stethoscope"></i> &nbsp;<span>Skrining SKDR</span>
+                            </a>
+                        </li><li>
+                            <a href="https://allrecord-tc19.kemkes.go.id/" target="_blank">
+                            <i class="fa fa-link"></i> &nbsp;<span>All Record</span>
+                            </a>
+                        </li><li>
+						<a href="https://skdr.kemkes.go.id/auth/logout" style="color:#E6F260 !important;" id="logout"><i class="fa fa-sign-out" style=" " ></i><span> Logout </span></a>
+					</li></ul><hr/><span style="color:white;padding-left:10px;"><strong>PHEOC INDONESIA</strong><br/>&nbsp;&nbsp;&nbsp;&nbsp;<i class="fa fa-fw fa-phone"></i> : 0877-7759-1097<br/>&nbsp;&nbsp;&nbsp;&nbsp;<i class="fa fa-fw fa-envelope"></i> : <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="7f0f171a101c5116111b10111a0c161e3f18121e1613511c1012">[email&#160;protected]</a></span><hr/><span style="color:white;padding-left:10px;"><i class="fa fa-fw fa-users"></i> <strong>User Online:</strong> <span id="user_online_count">9</span></span>        </section>
+        <!-- /.sidebar -->
+      </aside>
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script >
+	var data="";
+	var sts=0;
+	var modul="";
+	for(i=1;i<4;i++){
+		if (i==1){
+			modul ="form-ebs-new";
+		}else if (i==2){
+			modul ="form-ebs-new/add";
+		}else if (i==3){
+			modul ="form-ebs-new/add/";
+		}
+		$('ul.sidebar-menu').each(function() {
+			$(this).find('li').each(function(){
+				data = $(this).attr('data-modul');
+				if (data==modul){
+					$(this).addClass('active');
+					$(this).parent().closest("li").addClass("active");
+					$(this).parent().parent().closest("li").addClass("active");
+					$(this).parent().parent().parent().closest("li").addClass("active");
+					$(this).parent().parent().parent().parent().closest("li").addClass("active");
+					$(this).parent().parent().parent().parent().parent().closest("li").addClass("active");
+					sts=1;
+					return false;
+				}
+			});
+		});	
+		if(sts==1)
+			i=100;
+	}
+	
+	$('#txt_Change_Cabang').change(function(){
+		var id = $(this).val();
+		var url=base_url + "ajax/ganti-cabang/" + id;
+		looding('light',$("body"));
+		$.ajax({
+			type:'post',
+			url:url,
+			data:data,
+			success:function(result){
+				
+			},
+			complete:function(){
+				window.location.href = window.location.href;
+			}
+			
+		})
+	})
+	
+	$('#label_cabang').click(function(){
+		$(this).addClass('hide');
+		$("#txt_Change_Cabang").removeClass('hide');
+	})
+</script>		<div class="content-wrapper">
+			<section class="content-header">
+	<div class="row"> <div class="col-sm-12"><span class="label label-success pull-right">  Level : Puskesmas [JAWA BARAT - KAB. CIAMIS - CIMARAGAS - PKM. CIMARAGAS]  </span></div></div>
+</section>
+	<section class="content-header">
+	<ol class="breadcrumb">
+		<li><a href="https://skdr.kemkes.go.id/"><i class="fa fa-dashboard"></i> Awal</a></li>
+		<li><a href="/form-ebs-new/" class="text-primary">form-ebs-new</a></li><li class="active">add</li>	</ol>
+	 <h1>
+	Formulir Surveilans Berbasis Kejadian (EBS)   </h1>
+</section>
+		
+		
+ <section class="content">
+		<script>
+	$(function() {
+		var err="";
+		var sts="";
+		if (err.length>0)
+			pesan_toastr(err,sts);
+	});
+</script>
+
+<form action="https://skdr.kemkes.go.id/form-ebs-new/add" id="form_input" class="form-horizontal" enctype="multipart/form-data" method="post" accept-charset="utf-8">
+	<div class="box box-warning" id="scrollingDiv">
+		<div class="box-header" style="z-index:1000;">
+			<button type='submit' class='delete btn btn-success btn-flat' value='Simpan' name='l_save' data-toggle='popover' data-content='Simpan Perubahan'><i class='fa fa-floppy-o'></i> Simpan</button>&nbsp;&nbsp;<button type='submit' class='btn btn-warning btn-flat' name='l_save' value='Simpan_Quit' data-toggle='popover' data-content='Simpan Dan Keluar'><i class='fa fa-floppy-o'></i> Simpan Dan Keluar</button>&nbsp;&nbsp;<a class="add btn btn-primary btn-flat" href="https://skdr.kemkes.go.id/form-ebs-new/add" data-toggle="popover" data-content="Buat Data Baru"><i class="fa fa-plus"></i>Tambah</a>&nbsp;&nbsp;<a class='danger btn btn-default  btn-flat' href='https://skdr.kemkes.go.id/form-ebs-new' data-toggle='popover' data-content='Kembali Ke Daftar'><i class='fa fa-sign-out'></i>Kembali Ke Daftar</a>&nbsp;&nbsp;			<span class="pull-right">
+							</span>
+			<br>
+		</div>		
+	</div>
+	<div class="box box-primary" style="margin-bottom:0;">
+	   	<div class="row">
+			<div class="col-xs-12">
+				<div class="box-header">
+					<h3 class="box-title">
+						Tambah Data Baru
+<input type="hidden" name="l_id" value="" />
+
+<input type="hidden" name="l_tgl_laporan" value="2027-01-01" />
+
+<input type="hidden" name="l_tahun_lap" value="2027" />
+
+<input type="hidden" name="l_bulan_lap" value="01" />
+
+<input type="hidden" name="l_create_date" value="2027-01-01 05:08:01" />
+
+<input type="hidden" name="l_umur7" value="" />
+
+<input type="hidden" name="l_umur28" value="" />
+
+<input type="hidden" name="l_umur1" value="" />
+
+<input type="hidden" name="l_umur4" value="" />
+
+<input type="hidden" name="l_umur9" value="" />
+
+<input type="hidden" name="l_umur14" value="" />
+
+<input type="hidden" name="l_umur19" value="" />
+
+<input type="hidden" name="l_umur44" value="" />
+
+<input type="hidden" name="l_umur54" value="" />
+
+<input type="hidden" name="l_umur69" value="" />
+
+<input type="hidden" name="l_umur70" value="" />
+
+<input type="hidden" name="l_umur7w" value="" />
+
+<input type="hidden" name="l_umur28w" value="" />
+
+<input type="hidden" name="l_umur1w" value="" />
+
+<input type="hidden" name="l_umur4w" value="" />
+
+<input type="hidden" name="l_umur9w" value="" />
+
+<input type="hidden" name="l_umur14w" value="" />
+
+<input type="hidden" name="l_umur19w" value="" />
+
+<input type="hidden" name="l_umur44w" value="" />
+
+<input type="hidden" name="l_umur54w" value="" />
+
+<input type="hidden" name="l_umur69w" value="" />
+
+<input type="hidden" name="l_umur70w" value="" />
+
+<input type="hidden" name="l_data_pendukung" value="" />
+
+<input type="hidden" name="l_user_no" value="20184" />
+
+<input type="hidden" name="l_file_pe" value="" />
+
+<input type="hidden" name="l_file_hasil_lab" value="" />
+
+<input type="hidden" name="l_tgl_pengobatan" value="" />
+
+<input type="hidden" name="l_distrik" value="" />
+
+<input type="hidden" name="l_kota" value="" />
+
+<input type="hidden" name="l_propinsi" value="" />
+
+<input type="hidden" name="l_nama_lengkap" value="" />
+
+<input type="hidden" name="l_id" value="0" />
+
+<input type="hidden" name="sts_simpan" value="add" />
+					</h3>
+				</div>
+
+									
+				<div class="box-body">
+											<div class="nav-tabs-custom">
+							<ul class="nav nav-tabs">
+																<li id="tab-00" class=" active "><a href="#tab_1" data-toggle="tab">  <i class="fa fa-list"></i>  Informasi Dasar</a></li>
+																	<li id="tab-01" class=""><a href="#tab_2" data-toggle="tab">  <i class="fa fa-list"></i>  Informasi Penyakit</a></li>
+																	<li id="tab-02" class=""><a href="#tab_3" data-toggle="tab">  <i class="fa fa-list"></i>  Upload File</a></li>
+																	<li id="tab-03" class=""><a href="#tab_4" data-toggle="tab">  <i class="fa fa-exchange"></i>  Respon SIZE</a></li>
+															</ul>
+						</div>
+						<div class="tab-content">
+															<div class="tab-pane  active " id="tab_1">
+																				
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_no_ebs_label" style="text-align:left !important;">
+								1. Nomor EBS <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_no_ebs_parent" class="input-group">
+								<input type="text" name="l_no_ebs" value=""   size=30 class='form-control  text-center  '   readonly=""  id=l_no_ebs  autofocus  style='width: !important;'  />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_entri_laporan_label" style="text-align:left !important;">
+								2. Tanggal Laporan <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_entri_laporan_parent" class="input-group">
+								<input type="text" name="l_tgl_entri_laporan" value="01-01-2027"   size=15 class='form-control  text-left  '   readonly="readonly"  id=l_tgl_entri_laporan  autofocus  style='width: !important;'  />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_id_unit_label" style="text-align:left !important;">
+								3. Jenis Unit Pelapor <sup><span class="required"> *</span></sup><span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_id_unit_parent" class="no-input-group">
+								<select name="l_id_unit" id=l_id_unit  class=' form-control select2' style=' width:100%;'   autofocus   >
+<option value="2">Puskesmas</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_id_prop_label" style="text-align:left !important;">
+								4. Provinsi <sup><span class="required"> *</span></sup><span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_id_prop_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_id_prop" id=l_id_prop  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="9">JAWA BARAT</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_id_kota_label" style="text-align:left !important;">
+								5. Kab/Kota <sup><span class="required"> *</span></sup><span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_id_kota_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_id_kota" id=l_id_kota  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="85">KAB. CIAMIS</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_id_distrik_label" style="text-align:left !important;">
+								6. Kecamatan <sup><span class="required"> *</span></sup><span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_id_distrik_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_id_distrik" id=l_id_distrik  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="979">CIMARAGAS</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_id_puskesmas_label" style="text-align:left !important;">
+								7. Unit Pelapor <sup><span class="required"> *</span></sup><span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_id_puskesmas_parent" class="no-input-group">
+								<select name="l_id_puskesmas" id=l_id_puskesmas  class=' form-control select2' style=' width:100%;'   autofocus   >
+<option value="1862">PKM. CIMARAGAS</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_nama_pelapor_label" style="text-align:left !important;">
+								8. Nama dan Institusi Pelapor <sup><span class="required"> *</span></sup><span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_nama_pelapor_parent" class="input-group">
+								<input type="text" name="l_nama_pelapor" value=""   size=60 class='form-control  text-left  '     id=l_nama_pelapor  autofocus  style='width: !important;'  />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_telp_pelapor_label" style="text-align:left !important;">
+								9. No Handphone Pelapor <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_telp_pelapor_parent" class="input-group">
+								<input type="text" name="l_telp_pelapor" value=""   size=20 class='form-control  text-left  '     id=l_telp_pelapor  autofocus  style='width: !important;'  />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_sts_rumor_no_label" style="text-align:left !important;">
+								10. Status Kejadian <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_sts_rumor_no_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_sts_rumor_no" id=l_sts_rumor_no  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="" selected="selected"> - Pilih - </option>
+<option value="94">Dalam investigasi</option>
+<option value="95">Discarded</option>
+<option value="93">Terverifikasi</option>
+<option value="169">Terverifikasi dan sudah dilakukan koordinasi lintas sektor</option>
+<option value="192">Terverifikasi Penyakit Infeksi Emerging</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_diketahui_label" style="text-align:left !important;">
+								11. Tanggal Rumor Diketahui <sup><span class="required"> *</span></sup><span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_diketahui_parent" class="input-group">
+								<input type="text" name="l_tgl_diketahui" value=""   id=l_tgl_diketahui size=15 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_sumber_laporan_no_label" style="text-align:left !important;">
+								12. Sumber Informasi <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_sumber_laporan_no_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_sumber_laporan_no" id=l_sumber_laporan_no  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="" selected="selected"> - Pilih - </option>
+<option value="96">Alert SKDR</option>
+<option value="97">BBLK
+</option>
+<option value="391">BBLKL</option>
+<option value="98">BBTKL PP
+</option>
+<option value="392">BLKM</option>
+<option value="157">BTKL PP</option>
+<option value="251">EIOS</option>
+<option value="250">Google Alert</option>
+<option value="125">IDAI</option>
+<option value="167">Kementerian Kesehatan Website</option>
+<option value="385">Klinik</option>
+<option value="236">Labkesda Kab/Kota</option>
+<option value="237">Labkesda Provinsi</option>
+<option value="235">lainnya</option>
+<option value="99">Litbangkes
+</option>
+<option value="100">Media Massa</option>
+<option value="101">Petugas KKP
+</option>
+<option value="102">Petugas Puskesmas
+</option>
+<option value="164">Petugas PUSTU</option>
+<option value="103">Petugas RS
+</option>
+<option value="104">Petugas Surv Kab
+</option>
+<option value="105">Petugas Surv Prov
+</option>
+<option value="106">Petugas Surv Prov dan Kab
+</option>
+<option value="200">Praktek Dokter Swasta</option>
+<option value="401">SIZE</option>
+<option value="107">Subdit PIE
+</option>
+<option value="108">Subdit Surveilans
+</option>
+<option value="165">Surveilans Berbasis Masyarakat (SBM)</option>
+<option value="405">Surveilans Serotyping Dengue</option>
+<option value="114">Tim AFP Data</option>
+<option value="234">Tim Komli</option>
+<option value="115">WHO Indonesia</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_sumber_verifikasi_no_label" style="text-align:left !important;">
+								13. SumberVerifikasi <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_sumber_verifikasi_no_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_sumber_verifikasi_no" id=l_sumber_verifikasi_no  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="" selected="selected"> - Pilih - </option>
+<option value="96">Alert SKDR</option>
+<option value="97">BBLK
+</option>
+<option value="391">BBLKL</option>
+<option value="98">BBTKL PP
+</option>
+<option value="392">BLKM</option>
+<option value="157">BTKL PP</option>
+<option value="251">EIOS</option>
+<option value="250">Google Alert</option>
+<option value="125">IDAI</option>
+<option value="167">Kementerian Kesehatan Website</option>
+<option value="385">Klinik</option>
+<option value="236">Labkesda Kab/Kota</option>
+<option value="237">Labkesda Provinsi</option>
+<option value="235">lainnya</option>
+<option value="99">Litbangkes
+</option>
+<option value="100">Media Massa</option>
+<option value="101">Petugas KKP
+</option>
+<option value="102">Petugas Puskesmas
+</option>
+<option value="164">Petugas PUSTU</option>
+<option value="103">Petugas RS
+</option>
+<option value="104">Petugas Surv Kab
+</option>
+<option value="105">Petugas Surv Prov
+</option>
+<option value="106">Petugas Surv Prov dan Kab
+</option>
+<option value="200">Praktek Dokter Swasta</option>
+<option value="401">SIZE</option>
+<option value="107">Subdit PIE
+</option>
+<option value="108">Subdit Surveilans
+</option>
+<option value="165">Surveilans Berbasis Masyarakat (SBM)</option>
+<option value="405">Surveilans Serotyping Dengue</option>
+<option value="114">Tim AFP Data</option>
+<option value="234">Tim Komli</option>
+<option value="115">WHO Indonesia</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_kd_prop_kasus_label" style="text-align:left !important;">
+								14. Provinsi Domisili Kasus <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_kd_prop_kasus_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_kd_prop_kasus" id=l_kd_prop_kasus  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="" selected="selected"> - Pilih - </option>
+<option value="1">ACEH</option>
+<option value="2">BALI</option>
+<option value="3">BANGKA BELITUNG</option>
+<option value="4">BANTEN</option>
+<option value="5">BENGKULU</option>
+<option value="33">DI YOGYAKARTA</option>
+<option value="6">GORONTALO</option>
+<option value="7">JAKARTA</option>
+<option value="8">JAMBI</option>
+<option value="9">JAWA BARAT</option>
+<option value="10">JAWA TENGAH</option>
+<option value="11">JAWA TIMUR</option>
+<option value="12">KALIMANTAN BARAT</option>
+<option value="13">KALIMANTAN SELATAN</option>
+<option value="14">KALIMANTAN TENGAH</option>
+<option value="15">KALIMANTAN TIMUR</option>
+<option value="49">KALIMANTAN UTARA</option>
+<option value="16">KEPULAUAN RIAU</option>
+<option value="17">LAMPUNG</option>
+<option value="18">MALUKU</option>
+<option value="19">MALUKU UTARA</option>
+<option value="20">NUSA TENGGARA BARAT</option>
+<option value="21">NUSA TENGGARA TIMUR</option>
+<option value="22">PAPUA</option>
+<option value="23">PAPUA BARAT</option>
+<option value="68">PAPUA BARAT DAYA</option>
+<option value="67">PAPUA PEGUNUNGAN</option>
+<option value="66">PAPUA SELATAN</option>
+<option value="65">PAPUA TENGAH</option>
+<option value="24">RIAU</option>
+<option value="25">SULAWESI BARAT</option>
+<option value="26">SULAWESI SELATAN</option>
+<option value="27">SULAWESI TENGAH</option>
+<option value="28">SULAWESI TENGGARA</option>
+<option value="29">SULAWESI UTARA</option>
+<option value="30">SUMATERA BARAT</option>
+<option value="31">SUMATERA SELATAN</option>
+<option value="32">SUMATERA UTARA</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_kd_kota_kasus_label" style="text-align:left !important;">
+								15. Kab/Kota Domisili Kasus <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_kd_kota_kasus_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_kd_kota_kasus" id=l_kd_kota_kasus  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="" selected="selected"> - Pilih - </option>
+<option value="1">KAB. ACEH BARAT</option>
+<option value="2">KAB. ACEH BARAT DAYA</option>
+<option value="3">KAB. ACEH BESAR</option>
+<option value="499">KAB. ACEH JAYA</option>
+<option value="5">KAB. ACEH SELATAN</option>
+<option value="6">KAB. ACEH SINGKIL</option>
+<option value="7">KAB. ACEH TAMIANG</option>
+<option value="8">KAB. ACEH TENGAH</option>
+<option value="9">KAB. ACEH TENGGARA</option>
+<option value="10">KAB. ACEH TIMUR</option>
+<option value="11">KAB. ACEH UTARA</option>
+<option value="426">KAB. AGAM</option>
+<option value="286">KAB. ALOR</option>
+<option value="460">KAB. ASAHAN</option>
+<option value="307">KAB. ASMAT</option>
+<option value="24">KAB. BADUNG</option>
+<option value="194">KAB. BALANGAN</option>
+<option value="81">KAB. BANDUNG</option>
+<option value="82">KAB. BANDUNG BARAT</option>
+<option value="388">KAB. BANGGAI</option>
+<option value="389">KAB. BANGGAI KEPULAUAN</option>
+<option value="525">KAB. BANGGAI LAUT</option>
+<option value="33">KAB. BANGKA</option>
+<option value="34">KAB. BANGKA BARAT</option>
+<option value="35">KAB. BANGKA SELATAN</option>
+<option value="36">KAB. BANGKA TENGAH</option>
+<option value="142">KAB. BANGKALAN</option>
+<option value="25">KAB. BANGLI</option>
+<option value="195">KAB. BANJAR</option>
+<option value="107">KAB. BANJARNEGARA</option>
+<option value="364">KAB. BANTAENG</option>
+<option value="493">KAB. BANTUL</option>
+<option value="445">KAB. BANYUASIN</option>
+<option value="108">KAB. BANYUMAS</option>
+<option value="143">KAB. BANYUWANGI</option>
+<option value="196">KAB. BARITO KUALA</option>
+<option value="207">KAB. BARITO SELATAN</option>
+<option value="208">KAB. BARITO TIMUR</option>
+<option value="209">KAB. BARITO UTARA</option>
+<option value="365">KAB. BARRU</option>
+<option value="109">KAB. BATANG</option>
+<option value="70">KAB. BATANG HARI</option>
+<option value="461">KAB. BATU BARA</option>
+<option value="83">KAB. BEKASI</option>
+<option value="37">KAB. BELITUNG</option>
+<option value="38">KAB. BELITUNG TIMUR</option>
+<option value="287">KAB. BELU</option>
+<option value="12">KAB. BENER MERIAH</option>
+<option value="347">KAB. BENGKALIS</option>
+<option value="180">KAB. BENGKAYANG</option>
+<option value="48">KAB. BENGKULU SELATAN</option>
+<option value="49">KAB. BENGKULU TENGAH</option>
+<option value="221">KAB. BERAU</option>
+<option value="308">KAB. BIAK NUMFOR</option>
+<option value="276">KAB. BIMA</option>
+<option value="235">KAB. BINTAN</option>
+<option value="13">KAB. BIREUEN</option>
+<option value="144">KAB. BLITAR</option>
+<option value="110">KAB. BLORA</option>
+<option value="58">KAB. BOALEMO</option>
+<option value="84">KAB. BOGOR</option>
+<option value="145">KAB. BOJONEGORO</option>
+<option value="411">KAB. BOLAANG MONGONDOW</option>
+<option value="412">KAB. BOLAANG MONGONDOW SELATAN</option>
+<option value="413">KAB. BOLAANG MONGONDOW TIMUR</option>
+<option value="414">KAB. BOLAANG MONGONDOW UTARA</option>
+<option value="399">KAB. BOMBANA</option>
+<option value="146">KAB. BONDOWOSO</option>
+<option value="366">KAB. BONE</option>
+<option value="59">KAB. BONE BOLANGO</option>
+<option value="309">KAB. BOVEN DIGOEL</option>
+<option value="111">KAB. BOYOLALI</option>
+<option value="112">KAB. BREBES</option>
+<option value="26">KAB. BULELENG</option>
+<option value="367">KAB. BULUKUMBA</option>
+<option value="222">KAB. BULUNGAN</option>
+<option value="71">KAB. BUNGO</option>
+<option value="390">KAB. BUOL</option>
+<option value="256">KAB. BURU</option>
+<option value="257">KAB. BURU SELATAN</option>
+<option value="400">KAB. BUTON</option>
+<option value="501">KAB. BUTON SELATAN</option>
+<option value="502">KAB. BUTON TENGAH</option>
+<option value="401">KAB. BUTON UTARA</option>
+<option value="85">KAB. CIAMIS</option>
+<option value="86">KAB. CIANJUR</option>
+<option value="113">KAB. CILACAP</option>
+<option value="87">KAB. CIREBON</option>
+<option value="462">KAB. DAIRI</option>
+<option value="310">KAB. DEIYAI</option>
+<option value="463">KAB. DELI SERDANG</option>
+<option value="114">KAB. DEMAK</option>
+<option value="427">KAB. DHARMAS RAYA</option>
+<option value="311">KAB. DOGIYAI</option>
+<option value="277">KAB. DOMPU</option>
+<option value="391">KAB. DONGGALA</option>
+<option value="446">KAB. E. LAWANG</option>
+<option value="288">KAB. ENDE</option>
+<option value="368">KAB. ENREKANG</option>
+<option value="336">KAB. FAK-FAK</option>
+<option value="289">KAB. FLORES TIMUR</option>
+<option value="88">KAB. GARUT</option>
+<option value="14">KAB. GAYO LUES</option>
+<option value="27">KAB. GIANYAR</option>
+<option value="60">KAB. GORONTALO</option>
+<option value="61">KAB. GORONTALO UTARA</option>
+<option value="369">KAB. GOWA</option>
+<option value="147">KAB. GRESIK</option>
+<option value="115">KAB. GROBOGAN</option>
+<option value="494">KAB. GUNUNG KIDUL</option>
+<option value="210">KAB. GUNUNG MAS</option>
+<option value="267">KAB. HALMAHERA BARAT</option>
+<option value="268">KAB. HALMAHERA SELATAN</option>
+<option value="269">KAB. HALMAHERA TENGAH</option>
+<option value="270">KAB. HALMAHERA TIMUR</option>
+<option value="271">KAB. HALMAHERA UTARA</option>
+<option value="197">KAB. HULU SUNGAI SELATAN</option>
+<option value="198">KAB. HULU SUNGAI TENGAH</option>
+<option value="199">KAB. HULU SUNGAI UTARA</option>
+<option value="464">KAB. HUMBANG HASUNDUTAN</option>
+<option value="348">KAB. INDRAGIRI HILIR</option>
+<option value="349">KAB. INDRAGIRI HULU</option>
+<option value="89">KAB. INDRAMAYU</option>
+<option value="312">KAB. INTAN JAYA</option>
+<option value="313">KAB. JAYAPURA</option>
+<option value="314">KAB. JAYAWIJAYA</option>
+<option value="148">KAB. JEMBER</option>
+<option value="28">KAB. JEMBRANA</option>
+<option value="370">KAB. JENEPONTO</option>
+<option value="116">KAB. JEPARA</option>
+<option value="149">KAB. JOMBANG</option>
+<option value="337">KAB. KAIMANA</option>
+<option value="350">KAB. KAMPAR</option>
+<option value="211">KAB. KAPUAS</option>
+<option value="181">KAB. KAPUAS HULU</option>
+<option value="29">KAB. KARANG ASEM</option>
+<option value="117">KAB. KARANGANYAR</option>
+<option value="90">KAB. KARAWANG</option>
+<option value="236">KAB. KARIMUN</option>
+<option value="465">KAB. KARO</option>
+<option value="212">KAB. KATINGAN</option>
+<option value="51">KAB. KAUR</option>
+<option value="182">KAB. KAYONG UTARA</option>
+<option value="118">KAB. KEBUMEN</option>
+<option value="150">KAB. KEDIRI</option>
+<option value="315">KAB. KEEROM</option>
+<option value="119">KAB. KENDAL</option>
+<option value="237">KAB. KEP. ANAMBAS</option>
+<option value="52">KAB. KEPAHIANG</option>
+<option value="258">KAB. KEPULAUAN ARU</option>
+<option value="428">KAB. KEPULAUAN MENTAWAI</option>
+<option value="351">KAB. KEPULAUAN MERANTI</option>
+<option value="415">KAB. KEPULAUAN SANGIHE</option>
+<option value="64">KAB. KEPULAUAN SERIBU</option>
+<option value="272">KAB. KEPULAUAN SULA</option>
+<option value="416">KAB. KEPULAUAN TALAUD</option>
+<option value="72">KAB. KERINCI</option>
+<option value="183">KAB. KETAPANG</option>
+<option value="120">KAB. KLATEN</option>
+<option value="30">KAB. KLUNGKUNG</option>
+<option value="402">KAB. KOLAKA</option>
+<option value="500">KAB. KOLAKA TIMUR</option>
+<option value="403">KAB. KOLAKA UTARA</option>
+<option value="404">KAB. KONAWE</option>
+<option value="405">KAB. KONAWE SELATAN</option>
+<option value="406">KAB. KONAWE UTARA</option>
+<option value="200">KAB. KOTA BARU</option>
+<option value="213">KAB. KOTAWARINGIN BARAT</option>
+<option value="214">KAB. KOTAWARINGIN TIMUR</option>
+<option value="352">KAB. KUANTAN SINGINGI</option>
+<option value="184">KAB. KUBU RAYA</option>
+<option value="121">KAB. KUDUS</option>
+<option value="495">KAB. KULON PROGO</option>
+<option value="91">KAB. KUNINGAN</option>
+<option value="290">KAB. KUPANG</option>
+<option value="223">KAB. KUTAI BARAT</option>
+<option value="224">KAB. KUTAI KARTANEGARA</option>
+<option value="225">KAB. KUTAI TIMUR</option>
+<option value="466">KAB. LABUHAN BATU</option>
+<option value="467">KAB. LABUHAN BATU SELATAN</option>
+<option value="468">KAB. LABUHAN BATU UTARA</option>
+<option value="447">KAB. LAHAT</option>
+<option value="215">KAB. LAMANDAU</option>
+<option value="151">KAB. LAMONGAN</option>
+<option value="242">KAB. LAMPUNG BARAT</option>
+<option value="243">KAB. LAMPUNG SELATAN</option>
+<option value="244">KAB. LAMPUNG TENGAH</option>
+<option value="245">KAB. LAMPUNG TIMUR</option>
+<option value="246">KAB. LAMPUNG UTARA</option>
+<option value="185">KAB. LANDAK</option>
+<option value="469">KAB. LANGKAT</option>
+<option value="316">KAB. LANIJAYA</option>
+<option value="40">KAB. LEBAK</option>
+<option value="53">KAB. LEBONG</option>
+<option value="291">KAB. LEMBATA</option>
+<option value="429">KAB. LIMA PULUH KOTA</option>
+<option value="238">KAB. LINGGA</option>
+<option value="278">KAB. LOMBOK BARAT</option>
+<option value="279">KAB. LOMBOK TENGAH</option>
+<option value="280">KAB. LOMBOK TIMUR</option>
+<option value="281">KAB. LOMBOK UTARA</option>
+<option value="152">KAB. LUMAJANG</option>
+<option value="371">KAB. LUWU</option>
+<option value="372">KAB. LUWU TIMUR</option>
+<option value="373">KAB. LUWU UTARA</option>
+<option value="153">KAB. MADIUN</option>
+<option value="122">KAB. MAGELANG</option>
+<option value="154">KAB. MAGETAN</option>
+<option value="92">KAB. MAJALENGKA</option>
+<option value="359">KAB. MAJENE</option>
+<option value="523">KAB. MALAKA</option>
+<option value="155">KAB. MALANG</option>
+<option value="226">KAB. MALINAU</option>
+<option value="259">KAB. MALUKU BARAT DAYA</option>
+<option value="260">KAB. MALUKU TENGAH</option>
+<option value="261">KAB. MALUKU TENGGARA</option>
+<option value="360">KAB. MAMASA</option>
+<option value="361">KAB. MAMUJU</option>
+<option value="498">KAB. MAMUJU TENGAH</option>
+<option value="470">KAB. MANDAILING NATAL</option>
+<option value="292">KAB. MANGGARAI</option>
+<option value="293">KAB. MANGGARAI BARAT</option>
+<option value="294">KAB. MANGGARAI TIMUR</option>
+<option value="338">KAB. MANOKWARI</option>
+<option value="510">KAB. MANOKWARI SELATAN</option>
+<option value="317">KAB. MAPPI</option>
+<option value="374">KAB. MAROS</option>
+<option value="339">KAB. MAYBRAT</option>
+<option value="186">KAB. MELAWI</option>
+<option value="318">KAB. MEMBERAMO RAYA</option>
+<option value="319">KAB. MEMBRAMO TENGAH</option>
+<option value="187">KAB. MEMPAWAH</option>
+<option value="73">KAB. MERANGIN</option>
+<option value="320">KAB. MERAUKE</option>
+<option value="247">KAB. MESUJI</option>
+<option value="321">KAB. MIMIKA</option>
+<option value="417">KAB. MINAHASA</option>
+<option value="418">KAB. MINAHASA SELATAN</option>
+<option value="419">KAB. MINAHASA TENGGARA</option>
+<option value="420">KAB. MINAHASA UTARA</option>
+<option value="156">KAB. MOJOKERTO</option>
+<option value="392">KAB. MOROWALI</option>
+<option value="524">KAB. MOROWALI UTARA</option>
+<option value="448">KAB. MUARA ENIM</option>
+<option value="74">KAB. MUARO JAMBI</option>
+<option value="449">KAB. MUBA</option>
+<option value="54">KAB. MUKO-MUKO</option>
+<option value="407">KAB. MUNA</option>
+<option value="503">KAB. MUNA BARAT</option>
+<option value="508">KAB. MURATARA</option>
+<option value="216">KAB. MURUNG RAYA</option>
+<option value="450">KAB. MUSI RAWAS</option>
+<option value="322">KAB. NABIRE</option>
+<option value="15">KAB. NAGAN RAYA</option>
+<option value="295">KAB. NAGEKEO</option>
+<option value="239">KAB. NATUNA</option>
+<option value="323">KAB. NDUGA</option>
+<option value="296">KAB. NGADA</option>
+<option value="157">KAB. NGANJUK</option>
+<option value="158">KAB. NGAWI</option>
+<option value="471">KAB. NIAS</option>
+<option value="472">KAB. NIAS BARAT</option>
+<option value="473">KAB. NIAS SELATAN</option>
+<option value="474">KAB. NIAS UTARA</option>
+<option value="227">KAB. NUNUKAN</option>
+<option value="451">KAB. OGAN ILIR</option>
+<option value="452">KAB. OKI</option>
+<option value="453">KAB. OKU</option>
+<option value="454">KAB. OKU SELATAN</option>
+<option value="455">KAB. OKU TIMUR</option>
+<option value="159">KAB. PACITAN</option>
+<option value="475">KAB. PADANG LAWAS</option>
+<option value="476">KAB. PADANG LAWAS UTARA</option>
+<option value="430">KAB. PADANG PARIAMAN</option>
+<option value="477">KAB. PAKPAK BHARAT</option>
+<option value="507">KAB. PALI</option>
+<option value="160">KAB. PAMEKASAN</option>
+<option value="41">KAB. PANDEGLANG</option>
+<option value="519">KAB. PANGANDARAN</option>
+<option value="375">KAB. PANGKAJENE KEPULAUAN</option>
+<option value="324">KAB. PANIAI</option>
+<option value="393">KAB. PARIGI MOUTONG</option>
+<option value="431">KAB. PASAMAN</option>
+<option value="432">KAB. PASAMAN BARAT</option>
+<option value="362">KAB. PASANGKAYU</option>
+<option value="228">KAB. PASIR</option>
+<option value="161">KAB. PASURUAN</option>
+<option value="123">KAB. PATI</option>
+<option value="511">KAB. PEGUNUNGAN ARFAK</option>
+<option value="325">KAB. PEGUNUNGAN BINTANG</option>
+<option value="124">KAB. PEKALONGAN</option>
+<option value="353">KAB. PELALAWAN</option>
+<option value="125">KAB. PEMALANG</option>
+<option value="229">KAB. PENAJAM PASER UTARA</option>
+<option value="248">KAB. PESAWARAN</option>
+<option value="433">KAB. PESISIR SELATAN</option>
+<option value="16">KAB. PIDIE</option>
+<option value="17">KAB. PIDIE JAYA</option>
+<option value="376">KAB. PINRANG</option>
+<option value="62">KAB. POHUWATO</option>
+<option value="363">KAB. POLEWALI MANDAR</option>
+<option value="162">KAB. PONOROGO</option>
+<option value="394">KAB. POSO</option>
+<option value="249">KAB. PRINGSEWU</option>
+<option value="163">KAB. PROBOLINGGO</option>
+<option value="217">KAB. PULANG PISAU</option>
+<option value="273">KAB. PULAU MOROTAI</option>
+<option value="326">KAB. PUNCAK</option>
+<option value="327">KAB. PUNCAK JAYA</option>
+<option value="126">KAB. PURBALINGGA</option>
+<option value="93">KAB. PURWAKARTA</option>
+<option value="127">KAB. PURWOREJO</option>
+<option value="340">KAB. RAJA AMPAT</option>
+<option value="55">KAB. REJANG LEBONG</option>
+<option value="128">KAB. REMBANG</option>
+<option value="354">KAB. ROKAN HILIR</option>
+<option value="355">KAB. ROKAN HULU</option>
+<option value="297">KAB. ROTE NDAO</option>
+<option value="298">KAB. SABU RAIJUA</option>
+<option value="188">KAB. SAMBAS</option>
+<option value="478">KAB. SAMOSIR</option>
+<option value="164">KAB. SAMPANG</option>
+<option value="189">KAB. SANGGAU</option>
+<option value="328">KAB. SARMI</option>
+<option value="75">KAB. SAROLANGUN</option>
+<option value="190">KAB. SEKADAU</option>
+<option value="377">KAB. SELAYAR</option>
+<option value="56">KAB. SELUMA</option>
+<option value="129">KAB. SEMARANG</option>
+<option value="263">KAB. SERAM BAGIAN BARAT</option>
+<option value="264">KAB. SERAM BAGIAN TIMUR</option>
+<option value="42">KAB. SERANG</option>
+<option value="479">KAB. SERDANG BEDAGAI</option>
+<option value="218">KAB. SERUYAN</option>
+<option value="356">KAB. SIAK</option>
+<option value="421">KAB. SIAU TAGULANDANG BIARO</option>
+<option value="378">KAB. SIDENRENG RAPPANG</option>
+<option value="165">KAB. SIDOARJO</option>
+<option value="395">KAB. SIGI</option>
+<option value="434">KAB. SIJUNJUNG</option>
+<option value="299">KAB. SIKKA</option>
+<option value="480">KAB. SIMALUNGUN</option>
+<option value="18">KAB. SIMEULUE</option>
+<option value="379">KAB. SINJAI</option>
+<option value="191">KAB. SINTANG</option>
+<option value="166">KAB. SITUBONDO</option>
+<option value="496">KAB. SLEMAN</option>
+<option value="435">KAB. SOLOK</option>
+<option value="436">KAB. SOLOK SELATAN</option>
+<option value="380">KAB. SOPPENG</option>
+<option value="341">KAB. SORONG</option>
+<option value="342">KAB. SORONG SELATAN</option>
+<option value="130">KAB. SRAGEN</option>
+<option value="94">KAB. SUBANG</option>
+<option value="95">KAB. SUKABUMI</option>
+<option value="219">KAB. SUKAMARA</option>
+<option value="131">KAB. SUKOHARJO</option>
+<option value="300">KAB. SUMBA BARAT</option>
+<option value="301">KAB. SUMBA BARAT DAYA</option>
+<option value="302">KAB. SUMBA TENGAH</option>
+<option value="303">KAB. SUMBA TIMUR</option>
+<option value="282">KAB. SUMBAWA</option>
+<option value="283">KAB. SUMBAWA BARAT</option>
+<option value="96">KAB. SUMEDANG</option>
+<option value="167">KAB. SUMENEP</option>
+<option value="329">KAB. SUPIORI</option>
+<option value="201">KAB. TABALONG</option>
+<option value="31">KAB. TABANAN</option>
+<option value="381">KAB. TAKALAR</option>
+<option value="343">KAB. TAMBRAUW</option>
+<option value="230">KAB. TANA TIDUNG</option>
+<option value="382">KAB. TANA TORAJA</option>
+<option value="202">KAB. TANAH BUMBU</option>
+<option value="203">KAB. TANAH LAUT</option>
+<option value="43">KAB. TANGERANG</option>
+<option value="250">KAB. TANGGAMUS</option>
+<option value="76">KAB. TANJUNG JABUNG BARAT</option>
+<option value="77">KAB. TANJUNG JABUNG TIMUR</option>
+<option value="481">KAB. TAPANULI SELATAN</option>
+<option value="482">KAB. TAPANULI TENGAH</option>
+<option value="483">KAB. TAPANULI UTARA</option>
+<option value="204">KAB. TAPIN</option>
+<option value="97">KAB. TASIKMALAYA</option>
+<option value="78">KAB. TEBO</option>
+<option value="132">KAB. TEGAL</option>
+<option value="344">KAB. TELUK BINTUNI</option>
+<option value="345">KAB. TELUK WONDAMA</option>
+<option value="133">KAB. TEMANGGUNG</option>
+<option value="304">KAB. TIMOR TENGAH SELATAN</option>
+<option value="305">KAB. TIMOR TENGAH UTARA</option>
+<option value="484">KAB. TOBA</option>
+<option value="396">KAB. TOJO UNA-UNA</option>
+<option value="397">KAB. TOLI-TOLI</option>
+<option value="330">KAB. TOLIKARA</option>
+<option value="383">KAB. TORAJA UTARA</option>
+<option value="168">KAB. TRENGGALEK</option>
+<option value="169">KAB. TUBAN</option>
+<option value="251">KAB. TULANG BAWANG</option>
+<option value="252">KAB. TULANG BAWANG BARAT</option>
+<option value="170">KAB. TULUNGAGUNG</option>
+<option value="384">KAB. WAJO</option>
+<option value="408">KAB. WAKATOBI</option>
+<option value="331">KAB. WAROPEN</option>
+<option value="253">KAB. WAY KANAN</option>
+<option value="134">KAB. WONOGIRI</option>
+<option value="135">KAB. WONOSOBO</option>
+<option value="332">KAB. YAHUKIMO</option>
+<option value="333">KAB. YALIMO</option>
+<option value="334">KAB. YAPEN</option>
+<option value="50">KAB.BENGKULU UTARA</option>
+<option value="522">KAB.MAHAKAM ULU</option>
+<option value="505">KAB.PESISIR BARAT</option>
+<option value="509">KAB.PULAU TALIABU</option>
+<option value="437">KAB.TANAH DATAR</option>
+<option value="262">KEPULAUAN TANIMBAR</option>
+<option value="504">KONAWE KEPULAUAN</option>
+<option value="485">KOTA  GUNUNG SITOLI</option>
+<option value="486">KOTA  PADANG SIDEMPUAN</option>
+<option value="487">KOTA  PEMATANG SIANTAR</option>
+<option value="488">KOTA  SIBOLGA</option>
+<option value="489">KOTA  TANJUNG BALAI</option>
+<option value="265">KOTA AMBON</option>
+<option value="232">KOTA BALIKPAPAN</option>
+<option value="19">KOTA BANDA ACEH</option>
+<option value="254">KOTA BANDAR LAMPUNG</option>
+<option value="98">KOTA BANDUNG</option>
+<option value="99">KOTA BANJAR</option>
+<option value="205">KOTA BANJARBARU</option>
+<option value="206">KOTA BANJARMASIN</option>
+<option value="240">KOTA BATAM</option>
+<option value="171">KOTA BATU</option>
+<option value="409">KOTA BAU-BAU</option>
+<option value="100">KOTA BEKASI</option>
+<option value="57">KOTA BENGKULU</option>
+<option value="284">KOTA BIMA</option>
+<option value="490">KOTA BINJAI</option>
+<option value="422">KOTA BITUNG</option>
+<option value="172">KOTA BLITAR</option>
+<option value="101">KOTA BOGOR</option>
+<option value="233">KOTA BONTANG</option>
+<option value="438">KOTA BUKITTINGGI</option>
+<option value="44">KOTA CILEGON</option>
+<option value="102">KOTA CIMAHI</option>
+<option value="103">KOTA CIREBON</option>
+<option value="32">KOTA DENPASAR</option>
+<option value="104">KOTA DEPOK</option>
+<option value="357">KOTA DUMAI</option>
+<option value="63">KOTA GORONTALO</option>
+<option value="65">KOTA JAKARTA BARAT</option>
+<option value="66">KOTA JAKARTA PUSAT</option>
+<option value="67">KOTA JAKARTA SELATAN</option>
+<option value="68">KOTA JAKARTA TIMUR</option>
+<option value="69">KOTA JAKARTA UTARA</option>
+<option value="512">KOTA JAMBI</option>
+<option value="335">KOTA JAYAPURA</option>
+<option value="173">KOTA KEDIRI</option>
+<option value="410">KOTA KENDARI</option>
+<option value="423">KOTA KOTAMOBAGU</option>
+<option value="306">KOTA KUPANG</option>
+<option value="456">KOTA L. LINGGAU</option>
+<option value="20">KOTA LANGSA</option>
+<option value="21">KOTA LHOKSUMAWE</option>
+<option value="174">KOTA MADIUN</option>
+<option value="136">KOTA MAGELANG</option>
+<option value="385">KOTA MAKASSAR</option>
+<option value="175">KOTA MALANG</option>
+<option value="424">KOTA MANADO</option>
+<option value="285">KOTA MATARAM</option>
+<option value="491">KOTA MEDAN</option>
+<option value="255">KOTA METRO</option>
+<option value="176">KOTA MOJOKERTO</option>
+<option value="439">KOTA PADANG</option>
+<option value="440">KOTA PADANG PANJANG</option>
+<option value="457">KOTA PAGAR ALAM</option>
+<option value="220">KOTA PALANGKA RAYA</option>
+<option value="458">KOTA PALEMBANG</option>
+<option value="386">KOTA PALOPO</option>
+<option value="398">KOTA PALU</option>
+<option value="39">KOTA PANGKAL PINANG</option>
+<option value="387">KOTA PARE-PARE</option>
+<option value="441">KOTA PARIAMAN</option>
+<option value="177">KOTA PASURUAN</option>
+<option value="442">KOTA PAYAKUMBUH</option>
+<option value="137">KOTA PEKALONGAN</option>
+<option value="358">KOTA PEKAN BARU</option>
+<option value="192">KOTA PONTIANAK</option>
+<option value="459">KOTA PRABUMULIH</option>
+<option value="178">KOTA PROBOLINGGO</option>
+<option value="22">KOTA SABANG</option>
+<option value="138">KOTA SALATIGA</option>
+<option value="234">KOTA SAMARINDA</option>
+<option value="443">KOTA SAWAH LUNTO</option>
+<option value="139">KOTA SEMARANG</option>
+<option value="45">KOTA SERANG</option>
+<option value="193">KOTA SINGKAWANG</option>
+<option value="444">KOTA SOLOK</option>
+<option value="346">KOTA SORONG</option>
+<option value="23">KOTA SUBULUSSALAM</option>
+<option value="105">KOTA SUKABUMI</option>
+<option value="80">KOTA SUNGAI PENUH</option>
+<option value="179">KOTA SURABAYA</option>
+<option value="140">KOTA SURAKARTA</option>
+<option value="46">KOTA TANGERANG</option>
+<option value="47">KOTA TANGERANG SELATAN</option>
+<option value="241">KOTA TANJUNG PINANG</option>
+<option value="231">KOTA TARAKAN</option>
+<option value="106">KOTA TASIKMALAYA</option>
+<option value="492">KOTA TEBING TINGGI</option>
+<option value="141">KOTA TEGAL</option>
+<option value="274">KOTA TERNATE</option>
+<option value="275">KOTA TIDORE KEPULAUAN</option>
+<option value="425">KOTA TOMOHON</option>
+<option value="266">KOTA TUAL</option>
+<option value="497">KOTA YOGYAKARTA</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_id_kecamatan_kasus_label" style="text-align:left !important;">
+								16. Kecamatan Domisili Kasus <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_id_kecamatan_kasus_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_id_kecamatan_kasus" id=l_id_kecamatan_kasus  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="" selected="selected"> - Pilih - </option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_alamat_kasus_label" style="text-align:left !important;">
+								17. Alamat Domisili Kasus <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_alamat_kasus_parent" class="no-input-group">
+								<input type="text" name="l_alamat_kasus" value=""   size=100 class='form-control  text-left  '     id=l_alamat_kasus  autofocus  style='width:100% !important;'  />
+																</div>
+																							</div>
+						</div>
+																						</div>
+															<div class="tab-pane " id="tab_2">
+																				
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_diagnosa_no_label" style="text-align:left !important;">
+								1. Penyakit Rumor <sup><span class="required"> *</span></sup><span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_diagnosa_no_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_diagnosa_no" id=l_diagnosa_no  class=' form-control xs' style=' width:100%  !important;'   autofocus   >
+<option value="" selected="selected"> - Pilih - </option>
+<option value="11">Acute Flaccid Paralysis (AFP)</option>
+<option value="13">Campak</option>
+<option value="14">Chikungunya</option>
+<option value="238">Conjunctivitis</option>
+<option value="166">COVID-19</option>
+<option value="193">Demam Kuning (Yellow Fever)</option>
+<option value="194">Demam Lassa</option>
+<option value="15">Dengue</option>
+<option value="16">Diare Akut</option>
+<option value="202">Diare Berdarah/ Disentri</option>
+<option value="17">Difteri</option>
+<option value="127">Difteri Konfirm Laboratorium</option>
+<option value="133">Difteri Observasi</option>
+<option value="126">Difteri Probable</option>
+<option value="179">Gangguan Ginjal Akut Misterius</option>
+<option value="18">Gigitan Hewan Penular Rabies (GHPR)</option>
+<option value="396">Gigitan Ular</option>
+<option value="197">Hantavirus</option>
+<option value="19">Hepatitis A</option>
+<option value="404">Hepatitis E</option>
+<option value="290">Hewan Ternak Sakit/Mati Mendadak</option>
+<option value="20">HFMD</option>
+<option value="168">ILI (Penyakit Serupa Influenza)</option>
+<option value="21">Influenza A</option>
+<option value="403">Influenza B</option>
+<option value="249">ISPA/Pneumoni (dengan hasil lab)</option>
+<option value="205">Japanese encephalitis</option>
+<option value="22">Keracunan Pangan</option>
+<option value="23">Kluster penyakit yang tidak lazim</option>
+<option value="216">Kolera</option>
+<option value="294">Konfirmasi Anthraks</option>
+<option value="32">Konfirmasi Avian Influenza</option>
+<option value="198">Legionellosis</option>
+<option value="24">Leptospirosis</option>
+<option value="25">Malaria</option>
+<option value="26">Meningitis Streptococcus Suis</option>
+<option value="33">Meningitis/Encephalitis</option>
+<option value="27">MERS-CoV</option>
+<option value="175">Mpox</option>
+<option value="38">Penyakit lain-lain</option>
+<option value="195">Penyakit Virus Ebola (PVE/EVD)</option>
+<option value="28">Pertusis</option>
+<option value="29">PES (Sampar)</option>
+<option value="30">Pnemonia</option>
+<option value="293">Polio</option>
+<option value="400">Pontensial Zoonosis - Penyakit Infeksius Baru</option>
+<option value="408">Probable Anthraks</option>
+<option value="409">Probable Avian Influenza</option>
+<option value="407">Probable Leptospirosis</option>
+<option value="406">Rabies Klinis</option>
+<option value="31">Rabies Konfirmasi</option>
+<option value="393">Rubella</option>
+<option value="402">Suspek Anthraks</option>
+<option value="226">Suspek Avian Influenza</option>
+<option value="220">Suspek Campak</option>
+<option value="221">Suspek Difteri</option>
+<option value="232">Suspek Hanta</option>
+<option value="227">Suspek Japanese encephalitis</option>
+<option value="233">Suspek Kolera</option>
+<option value="231">Suspek Legionellosis</option>
+<option value="222">Suspek Leptospirosis</option>
+<option value="228">Suspek Meninghitis</option>
+<option value="224">Suspek MERS-CoV</option>
+<option value="230">Suspek MPox</option>
+<option value="243">Suspek Mumps</option>
+<option value="196">Suspek Penyakit Virus Nipah</option>
+<option value="225">Suspek Pertusis</option>
+<option value="244">Suspek Varicella</option>
+<option value="229">Suspek Zika</option>
+<option value="160">Syndrome Jaundice Acute</option>
+<option value="34">Tetanus</option>
+<option value="35">Tetanus Neonatorum</option>
+<option value="36">Tifoid</option>
+<option value="291">Unggas Sakit/Mati Mendadak</option>
+<option value="292">Virus Marburg</option>
+<option value="37">Zika</option>
+</select>
+								<span id="span_l_diagnosa_no" class="input-group-addon"> <span class="pointer text-primary " id="l_sop"> Show SOP </span> </span>								</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_verifikasi_no_label" style="text-align:left !important;">
+								2. Penyakit Terverifikasi <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_verifikasi_no_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_verifikasi_no" id=l_verifikasi_no  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="" selected="selected"> - Pilih - </option>
+<option value="11">Acute Flaccid Paralysis (AFP)</option>
+<option value="13">Campak</option>
+<option value="14">Chikungunya</option>
+<option value="238">Conjunctivitis</option>
+<option value="166">COVID-19</option>
+<option value="193">Demam Kuning (Yellow Fever)</option>
+<option value="194">Demam Lassa</option>
+<option value="15">Dengue</option>
+<option value="16">Diare Akut</option>
+<option value="202">Diare Berdarah/ Disentri</option>
+<option value="17">Difteri</option>
+<option value="127">Difteri Konfirm Laboratorium</option>
+<option value="133">Difteri Observasi</option>
+<option value="126">Difteri Probable</option>
+<option value="179">Gangguan Ginjal Akut Misterius</option>
+<option value="18">Gigitan Hewan Penular Rabies (GHPR)</option>
+<option value="396">Gigitan Ular</option>
+<option value="197">Hantavirus</option>
+<option value="19">Hepatitis A</option>
+<option value="404">Hepatitis E</option>
+<option value="290">Hewan Ternak Sakit/Mati Mendadak</option>
+<option value="20">HFMD</option>
+<option value="168">ILI (Penyakit Serupa Influenza)</option>
+<option value="21">Influenza A</option>
+<option value="403">Influenza B</option>
+<option value="249">ISPA/Pneumoni (dengan hasil lab)</option>
+<option value="205">Japanese encephalitis</option>
+<option value="22">Keracunan Pangan</option>
+<option value="23">Kluster penyakit yang tidak lazim</option>
+<option value="216">Kolera</option>
+<option value="294">Konfirmasi Anthraks</option>
+<option value="32">Konfirmasi Avian Influenza</option>
+<option value="198">Legionellosis</option>
+<option value="24">Leptospirosis</option>
+<option value="25">Malaria</option>
+<option value="26">Meningitis Streptococcus Suis</option>
+<option value="33">Meningitis/Encephalitis</option>
+<option value="27">MERS-CoV</option>
+<option value="175">Mpox</option>
+<option value="38">Penyakit lain-lain</option>
+<option value="195">Penyakit Virus Ebola (PVE/EVD)</option>
+<option value="28">Pertusis</option>
+<option value="29">PES (Sampar)</option>
+<option value="30">Pnemonia</option>
+<option value="293">Polio</option>
+<option value="400">Pontensial Zoonosis - Penyakit Infeksius Baru</option>
+<option value="408">Probable Anthraks</option>
+<option value="409">Probable Avian Influenza</option>
+<option value="407">Probable Leptospirosis</option>
+<option value="406">Rabies Klinis</option>
+<option value="31">Rabies Konfirmasi</option>
+<option value="393">Rubella</option>
+<option value="402">Suspek Anthraks</option>
+<option value="226">Suspek Avian Influenza</option>
+<option value="220">Suspek Campak</option>
+<option value="221">Suspek Difteri</option>
+<option value="232">Suspek Hanta</option>
+<option value="227">Suspek Japanese encephalitis</option>
+<option value="233">Suspek Kolera</option>
+<option value="231">Suspek Legionellosis</option>
+<option value="222">Suspek Leptospirosis</option>
+<option value="228">Suspek Meninghitis</option>
+<option value="224">Suspek MERS-CoV</option>
+<option value="230">Suspek MPox</option>
+<option value="243">Suspek Mumps</option>
+<option value="196">Suspek Penyakit Virus Nipah</option>
+<option value="225">Suspek Pertusis</option>
+<option value="244">Suspek Varicella</option>
+<option value="229">Suspek Zika</option>
+<option value="160">Syndrome Jaundice Acute</option>
+<option value="34">Tetanus</option>
+<option value="35">Tetanus Neonatorum</option>
+<option value="36">Tifoid</option>
+<option value="291">Unggas Sakit/Mati Mendadak</option>
+<option value="292">Virus Marburg</option>
+<option value="37">Zika</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_jml_kasus_label" style="text-align:left !important;">
+								3. Jumlah Kasus <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_jml_kasus_parent" class="input-group">
+								<input type="number" name="l_jml_kasus" value="0"    class='form-control numeric  text-left'  size=75 style='width:75px !important;' id=l_jml_kasus  autofocus   min='0' max='5000'  step='1'   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_jml_kematian_label" style="text-align:left !important;">
+								4. Jumlah Kematian <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_jml_kematian_parent" class="input-group">
+								<input type="number" name="l_jml_kematian" value="0"    class='form-control numeric  text-left'  size=75 style='width:75px !important;' id=l_jml_kematian  autofocus   min='0' max='500'  step='1'   />
+																</div>
+																							</div>
+						</div>
+						
+										<table class="table borderless no-border">
+						<tr>
+							<td colspan="3" style="text-align:left;">
+								<div style="width:100%;">
+								<label class="">
+									<strong></strong>
+								</label>
+								</div>
+							</td>
+						</tr>
+						<tr>
+							<td colspan="3">
+								<div style="width:100%;" id="l_umur_detail">
+									<strong>Data Berdasarkan Usia dan Jenis Kelamin</strong><br/>
+<strong>PRIA</strong><br/>
+
+<table class="table">
+	<thead>
+		<tr>
+			<th class="text-center">0-7 hr</th>
+			<th class="text-center">8-28 hr</th>
+			<th class="text-center">< 1 th</th>
+			<th class="text-center">1-4 th</th>
+			<th class="text-center">5-9 th</th>
+			<th class="text-center">10-14 th</th>
+			<th class="text-center">15-19 th</th>
+			<th class="text-center">20-44 th</th>
+			<th class="text-center">45-54 th</th>
+			<th class="text-center">55-69 th</th>
+			<th class="text-center">> 70 th</th>
+		</tr>
+	</thead>
+	<tbody>
+		<tr>
+			<td class="text-center"><input type="text" name="l_umur7" value=""  class="form-control text-center "  id="l_umur7" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur28" value=""  class="form-control text-center "  id="l_umur28" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur1" value=""  class="form-control text-center "  id="l_umur1" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur4" value=""  class="form-control text-center "  id="l_umur4" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur9" value=""  class="form-control text-center "  id="l_umur9" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur14" value=""  class="form-control text-center "  id="l_umur14" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur19" value=""  class="form-control text-center "  id="l_umur19" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur44" value=""  class="form-control text-center "  id="l_umur44" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur54" value=""  class="form-control text-center "  id="l_umur54" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur69" value=""  class="form-control text-center "  id="l_umur69" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur70" value=""  class="form-control text-center "  id="l_umur70" />
+</td>
+		</tr>
+	</tbody>
+</table>
+<hr/>
+<strong>WANITA</strong><br/>
+<table class="table">
+	<thead>
+		<tr>
+			<th class="text-center">0-7 hr</th>
+			<th class="text-center">8-28 hr</th>
+			<th class="text-center">< 1 th</th>
+			<th class="text-center">1-4 th</th>
+			<th class="text-center">5-9 th</th>
+			<th class="text-center">10-14 th</th>
+			<th class="text-center">15-19 th</th>
+			<th class="text-center">20-44 th</th>
+			<th class="text-center">45-54 th</th>
+			<th class="text-center">55-69 th</th>
+			<th class="text-center">> 70 th</th>
+		</tr>
+	</thead>
+	<tbody>
+		<tr>
+			<td class="text-center"><input type="text" name="l_umur7w" value=""  class="form-control text-center "  id="l_umur7w" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur28w" value=""  class="form-control text-center "  id="l_umur28w" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur1w" value=""  class="form-control text-center "  id="l_umur1w" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur4w" value=""  class="form-control text-center "  id="l_umur4w" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur9w" value=""  class="form-control text-center "  id="l_umur9w" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur14w" value=""  class="form-control text-center "  id="l_umur14w" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur19w" value=""  class="form-control text-center "  id="l_umur19w" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur44w" value=""  class="form-control text-center "  id="l_umur44w" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur54w" value=""  class="form-control text-center "  id="l_umur54w" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur69w" value=""  class="form-control text-center "  id="l_umur69w" />
+</td>
+			<td class="text-center"><input type="text" name="l_umur70w" value=""  class="form-control text-center "  id="l_umur70w" />
+</td>
+		</tr>
+	</tbody>
+</table>
+		
+
+<script>$(document).ready(function(){
+var ids=["7","28","1","4","9","14","19","44","54","69","70"];
+function nilai(sel){return parseInt($(sel).val(),10)||0;}
+function totalUmur(){var t=0;$.each(ids,function(i,a){t+=nilai("#l_umur"+a)+nilai("#l_umur"+a+"w");});return t;}
+function snap(){var a=[nilai("[name=l_jml_kasus]")];$.each(ids,function(i,x){a.push(nilai("#l_umur"+x));a.push(nilai("#l_umur"+x+"w"));});return a.join("|");}
+var awal=snap();
+function cekUmurKasus(){
+var $k=$("[name=l_jml_kasus]");
+if(!$k.length||!$("#l_umur7").length){return true;}
+var $w=$("#warn-umur-kasus");
+if(!$w.length){$w=$("<div/>",{id:"warn-umur-kasus"}).css({"margin-top":"4px","padding":"6px 10px","background":"#f8d7da","border-left":"3px solid #d32f2f","font-size":"11px","color":"#721c24","border-radius":"3px"}).hide().appendTo($k.closest(".form-group"));}
+if(snap()===awal){$w.hide();return true;}
+var k=nilai($k),t=totalUmur();
+if(k!==t){$w.html("<b>Tidak dapat disimpan:</b> Jumlah Kasus ("+k+") harus sama dengan total isian kelompok umur Pria + Wanita ("+t+").").show();return false;}
+$w.hide();return true;}
+$(document).on("change blur keyup","[name=l_jml_kasus], input[id^=l_umur]",cekUmurKasus);
+$(document).on("click","button.simpan, .btn-simpan, .save, button[value=Save]",function(e){if(!cekUmurKasus()){e.preventDefault();e.stopImmediatePropagation();return false;}});
+$(document).on("submit","form",function(e){if(!cekUmurKasus()){e.preventDefault();e.stopImmediatePropagation();return false;}});
+});</script>
+
+<script>$(function(){
+var ids=["7","28","1","4","9","14","19","44","54","69","70"];
+function nilai(sel){return parseInt($(sel).val(),10)||0;}
+function sumJk(suf){var t=0;$.each(ids,function(i,a){t+=nilai("#l_umur"+a+suf);});return t;}
+var $tp=$("#l_umur7").closest("table"),$tw=$("#l_umur7w").closest("table");
+if(!$tp.length||!$tw.length){return;}
+var css={"text-align":"right","font-weight":"bold","padding":"4px 8px","margin-bottom":"6px"};
+var $p=$("<div/>",{id:"total-umur-pria"}).css(css).insertAfter($tp);
+var $w=$("<div/>",{id:"total-umur-wanita"}).css(css).insertAfter($tw);
+var $t=$("<div/>",{id:"total-umur-semua"}).css(css).css({"border-top":"1px solid #ccc","margin-top":"6px"}).insertAfter($w);
+function hitung(){
+var p=sumJk(""),w=sumJk("w"),t=p+w,k=nilai("[name=l_jml_kasus]");
+$p.text("Total Pria: "+p);
+$w.text("Total Wanita: "+w);
+$t.text("Total Pria + Wanita: "+t+"   |   Jumlah Kasus: "+k).css("color",(t===k)?"#2e7d32":"#c62828");
+}
+$(document).on("keyup change blur input","input[id^=l_umur], [name=l_jml_kasus]",hitung);
+hitung();
+});</script>
+									&nbsp;&nbsp; 								</div>
+															</td>
+						</tr>
+						</table>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_gejala_label" style="text-align:left !important;">
+								6. Gejala <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_gejala_parent" class="no-input-group">
+								<textarea name='l_gejala'  id='l_gejala' class='form-control' rows='10'  autofocus   style='width:100%;'></textarea>																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_bergejala_label" style="text-align:left !important;">
+								7. Tanggal Mulai Bergejala <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_bergejala_parent" class="input-group">
+								<input type="text" name="l_tgl_bergejala" value=""   id=l_tgl_bergejala size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_meninggal_label" style="text-align:left !important;">
+								8. Tanggal Meninggal <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_meninggal_parent" class="input-group">
+								<input type="text" name="l_tgl_meninggal" value=""   id=l_tgl_meninggal size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_datang_faskes_label" style="text-align:left !important;">
+								9. Tanggal Datang ke Faskes <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_datang_faskes_parent" class="input-group">
+								<input type="text" name="l_tgl_datang_faskes" value=""   id=l_tgl_datang_faskes size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_informasi_label" style="text-align:left !important;">
+								10. Informasi dan Kronologi Kejadian <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_informasi_parent" class="no-input-group">
+								<textarea name='l_informasi'  id='l_informasi' class='form-control' rows='10'  autofocus   style='width:100%;'></textarea>																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_view_data_pendukung_label" style="text-align:left !important;">
+								11. Data Pendukung <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_view_data_pendukung_parent" class="no-input-group">
+																								</div>
+																							</div>
+						</div>
+						
+											<div class="form-group clearfix ">
+								<div class="col-sm-12">
+									<strong class="text-primary">A. DUKUNGAN LABORATORIUM</strong>
+																		<hr style="border:1px solid #e7e7e7;margin-top:5px;margin-bottom:5px !important;"/>
+								</div>
+							</div>
+												<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_sts_lab_no_label" style="text-align:left !important;">
+								12. Pengambilan Specimen <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_sts_lab_no_parent" class="input-group">
+								<select name="l_sts_lab_no" id=l_sts_lab_no  style='height:30px;width:60px' class='form-control'  autofocus  >
+<option value="-1" selected="selected">-</option>
+<option value="0">Tidak</option>
+<option value="1">Ya</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_jml_orang_periksa_label" style="text-align:left !important;">
+								13. Jumlah Orang diperiksa <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_jml_orang_periksa_parent" class="input-group">
+								<input type="text" name="l_jml_orang_periksa" value=""   class='form-control angka  text-right'   size=30  id=l_jml_orang_periksa   autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_ambil_hasil_lab_label" style="text-align:left !important;">
+								14. Tanggal pengambilan Specimen <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_ambil_hasil_lab_parent" class="input-group">
+								<input type="text" name="l_tgl_ambil_hasil_lab" value=""   id=l_tgl_ambil_hasil_lab size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_kirim_lab_label" style="text-align:left !important;">
+								15. Tanggal pengiriman specimen <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_kirim_lab_parent" class="input-group">
+								<input type="text" name="l_tgl_kirim_lab" value=""   id=l_tgl_kirim_lab size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_hasil_lab_label" style="text-align:left !important;">
+								16. Tanggal Hasil Lab <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_hasil_lab_parent" class="input-group">
+								<input type="text" name="l_tgl_hasil_lab" value=""   id=l_tgl_hasil_lab size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_hasil_lab_no_label" style="text-align:left !important;">
+								17. Hasil Laboratorium <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_hasil_lab_no_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_hasil_lab_no" id=l_hasil_lab_no  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="" selected="selected"> - Pilih - </option>
+<option value="69">Cryptococcus neoformans</option>
+<option value="42">Cryptosporidium </option>
+<option value="55">DBD</option>
+<option value="54">Demam Dengue</option>
+<option value="60">Demam Kuning</option>
+<option value="46">disentriae</option>
+<option value="67">E. coli </option>
+<option value="39">Entero Toxin Escherichia coli (ETEC)</option>
+<option value="40">Enteropathogenic Escherechia coli (EPEC)</option>
+<option value="61">GHPR</option>
+<option value="43">Giardia lamblia</option>
+<option value="64">Hemophilus influenzae</option>
+<option value="56">Hepatitis A</option>
+<option value="173">Hepatitis Akut yang tidak diketahui etiologinya</option>
+<option value="57">Hepatitis B</option>
+<option value="58">Hepatitis C</option>
+<option value="59">Hepatitis E</option>
+<option value="70">Japanese encephalitis</option>
+<option value="68">Kelompok streptococci </option>
+<option value="72">Keracunan karena paparan zat berbahaya</option>
+<option value="73">Keracunan oleh obat-obatan dan bahan biologi</option>
+<option value="71">Keracunan pangan</option>
+<option value="62">Lyssa</option>
+<option value="53">Mix</option>
+<option value="178">Monkeypox</option>
+<option value="75">Negatif
+</option>
+<option value="65">Neisseria meningitidis</option>
+<option value="49">P. falciparum</option>
+<option value="52">P. knowlesi</option>
+<option value="50">P. malariae</option>
+<option value="51">P. ovale</option>
+<option value="48">P. vivax</option>
+<option value="174">Pending</option>
+<option value="176">Pertusis</option>
+<option value="384">Pneumonia Hasil Foto Thorax</option>
+<option value="74">Positif</option>
+<option value="279">Positif Antrax</option>
+<option value="41">Rotavirus </option>
+<option value="47">Salmonella typhi</option>
+<option value="45">Shigella</option>
+<option value="66">Staphylococcus sp.</option>
+<option value="63">Streptococcus pneumoniae </option>
+<option value="76">Tidak memerlukan pemeriksaan lab
+</option>
+<option value="44">Vibrio cholera</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_jml_orang_hasil_lab_label" style="text-align:left !important;">
+								18. Jumlah Orang Hasil Lab Positif <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_jml_orang_hasil_lab_parent" class="input-group">
+								<input type="text" name="l_jml_orang_hasil_lab" value=""   class='form-control angka  text-right'   size=30  id=l_jml_orang_hasil_lab   autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+											<div class="form-group clearfix ">
+								<div class="col-sm-12">
+									<strong class="text-primary">B. TATA LAKSANA KASUS</strong>
+																		<hr style="border:1px solid #e7e7e7;margin-top:5px;margin-bottom:5px !important;"/>
+								</div>
+							</div>
+												<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_sts_tata_laksana_kasus_label" style="text-align:left !important;">
+								19. Dilakukan tata laksana kasus ? <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_sts_tata_laksana_kasus_parent" class="input-group">
+								<select name="l_sts_tata_laksana_kasus" id=l_sts_tata_laksana_kasus  style='height:30px;width:60px' class='form-control'  autofocus  >
+<option value="-1" selected="selected">-</option>
+<option value="0">Tidak</option>
+<option value="1">Ya</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_tata_laksana_kasus_label" style="text-align:left !important;">
+								20. Tanggal Tatalaksana Kasus <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_tata_laksana_kasus_parent" class="input-group">
+								<input type="text" name="l_tgl_tata_laksana_kasus" value=""   id=l_tgl_tata_laksana_kasus size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_jenis_tata_laksana_kasus_label" style="text-align:left !important;">
+								21. Jenis Tata laksana Kasus <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_jenis_tata_laksana_kasus_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_jenis_tata_laksana_kasus" id=l_jenis_tata_laksana_kasus  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="" selected="selected"> - Pilih - </option>
+<option value="387">Isolasi</option>
+<option value="388">Karantina</option>
+<option value="389">Pengobatan</option>
+<option value="390">Rujukan</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+											<div class="form-group clearfix ">
+								<div class="col-sm-12">
+									<strong class="text-primary">C. STATUS KLB</strong>
+																		<hr style="border:1px solid #e7e7e7;margin-top:5px;margin-bottom:5px !important;"/>
+								</div>
+							</div>
+												<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_klb_label" style="text-align:left !important;">
+								22. Apakah memenuhi kriteria Kejadian Luar Biasa (KLB) ? <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_klb_parent" class="input-group">
+								<select name="l_klb" id=l_klb  style='height:30px;width:60px' class='form-control'  autofocus  >
+<option value="-1" selected="selected">-</option>
+<option value="0">Tidak</option>
+<option value="1">Ya</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_formw1_label" style="text-align:left !important;">
+								23. Formulir W1 <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_formw1_parent" class="input-group">
+								<select name="l_formw1" id=l_formw1  style='height:30px;width:60px' class='form-control'  autofocus  >
+<option value="-1" selected="selected">-</option>
+<option value="0">Tidak</option>
+<option value="1">Ya</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_sumber_w1_label" style="text-align:left !important;">
+								24. Sumber W1 <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_sumber_w1_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_sumber_w1" id=l_sumber_w1  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="" selected="selected"> - Pilih - </option>
+<option value="398">Dinkes Kako</option>
+<option value="399">Puskesmas</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_w1_label" style="text-align:left !important;">
+								25. Tanggal Formulir W1 <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_w1_parent" class="input-group">
+								<input type="text" name="l_tgl_w1" value=""   id=l_tgl_w1 size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_sk_klb_label" style="text-align:left !important;">
+								26. SK KLB <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_sk_klb_parent" class="input-group">
+								<select name="l_sk_klb" id=l_sk_klb  style='height:30px;width:60px' class='form-control'  autofocus  >
+<option value="-1" selected="selected">-</option>
+<option value="0">Tidak</option>
+<option value="1">Ya</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_mulai_label" style="text-align:left !important;">
+								27. Tgl KLB Dimulai <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_mulai_parent" class="input-group">
+								<input type="text" name="l_tgl_mulai" value=""   id=l_tgl_mulai size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_pe_label" style="text-align:left !important;">
+								28. Tanggal Penyelidikan Epidemiologi (PE) <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_pe_parent" class="input-group">
+								<input type="text" name="l_tgl_pe" value=""   id=l_tgl_pe size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_sk_tgc_label" style="text-align:left !important;">
+								29. Mobilisasi TGC <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_sk_tgc_parent" class="input-group">
+								<select name="l_sk_tgc" id=l_sk_tgc  style='height:30px;width:60px' class='form-control'  autofocus  >
+<option value="-1" selected="selected">-</option>
+<option value="0">Tidak</option>
+<option value="1">Ya</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgc_id_label" style="text-align:left !important;">
+								30. Tanggal Mobilisasi TGC <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgc_id_parent" class="input-group">
+								<input type="text" name="l_tgc_id" value=""   id=l_tgc_id size=50 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_sts_klb_ebs_label" style="text-align:left !important;">
+								31. Status KLB saat ini <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_sts_klb_ebs_parent" class="input-group">
+								<div id="loadingmessage" class="waitting" style="display: none;"></div><select name="l_sts_klb_ebs" id=l_sts_klb_ebs  class=' form-control xs' style=' width:auto  !important;'   autofocus   >
+<option value="" selected="selected"> - Pilih - </option>
+<option value="113">Berakhir</option>
+<option value="112">Masih Berlangsung</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_akhir_label" style="text-align:left !important;">
+								32. Tanggal KLB Berakhir <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_akhir_parent" class="input-group">
+								<input type="text" name="l_tgl_akhir" value=""   id=l_tgl_akhir size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_id_klb_label" style="text-align:left !important;">
+								33. No ID KLB <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_id_klb_parent" class="input-group">
+								<input type="text" name="l_id_klb" value=""   size=20 class='form-control  text-left  '     id=l_id_klb  autofocus  style='width: !important;'  />
+																</div>
+																							</div>
+						</div>
+						
+											<div class="form-group clearfix ">
+								<div class="col-sm-12">
+									<strong class="text-primary">D. TINDAKAN YANG SUDAH DILAKUKAN</strong>
+																		<hr style="border:1px solid #e7e7e7;margin-top:5px;margin-bottom:5px !important;"/>
+								</div>
+							</div>
+												<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_sts_faktor_resiko_label" style="text-align:left !important;">
+								34. Pengendalian faktor risiko <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_sts_faktor_resiko_parent" class="input-group">
+								<select name="l_sts_faktor_resiko" id=l_sts_faktor_resiko  style='height:30px;width:60px' class='form-control'  autofocus  >
+<option value="-1" selected="selected">-</option>
+<option value="0">Tidak</option>
+<option value="1">Ya</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_faktor_resiko_label" style="text-align:left !important;">
+								35. Tanggal pengendalian faktor risiko <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_faktor_resiko_parent" class="input-group">
+								<input type="text" name="l_tgl_faktor_resiko" value=""   id=l_tgl_faktor_resiko size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_faktor_resiko_label" style="text-align:left !important;">
+								36. Pengendalian faktor risiko <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_faktor_resiko_parent" class="no-input-group">
+								<input type="text" name="l_faktor_resiko" value=""   size=100 class='form-control  text-left  '     id=l_faktor_resiko  autofocus  style='width:100% !important;'  />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_sts_kominikasi_resiko_label" style="text-align:left !important;">
+								37. Komunikasi Risiko <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_sts_kominikasi_resiko_parent" class="input-group">
+								<select name="l_sts_kominikasi_resiko" id=l_sts_kominikasi_resiko  style='height:30px;width:60px' class='form-control'  autofocus  >
+<option value="-1" selected="selected">-</option>
+<option value="0">Tidak</option>
+<option value="1">Ya</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_penyuluhan_label" style="text-align:left !important;">
+								38. Tanggal Penyuluhan (Komunikasi Risiko) <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_penyuluhan_parent" class="input-group">
+								<input type="text" name="l_tgl_penyuluhan" value=""   id=l_tgl_penyuluhan size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_sts_kood_lintas_label" style="text-align:left !important;">
+								39. Koordinasi Lintas Sektor / LP <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_sts_kood_lintas_parent" class="input-group">
+								<select name="l_sts_kood_lintas" id=l_sts_kood_lintas  style='height:30px;width:60px' class='form-control'  autofocus  >
+<option value="-1" selected="selected">-</option>
+<option value="0">Tidak</option>
+<option value="1">Ya</option>
+</select>
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_tgl_koord_lp_label" style="text-align:left !important;">
+								40. Tanggal Koordinasi Rapat LP/LS <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_tgl_koord_lp_parent" class="input-group">
+								<input type="text" name="l_tgl_koord_lp" value=""   id=l_tgl_koord_lp size=20 class='form-control  datepicker'  style='width:130px;'    autofocus   />
+																</div>
+																							</div>
+						</div>
+																						</div>
+															<div class="tab-pane " id="tab_3">
+																				
+										<table class="table borderless no-border">
+						<tr>
+							<td colspan="3" style="text-align:left;">
+								<div style="width:100%;">
+								<label class="">
+									<strong></strong>
+								</label>
+								</div>
+							</td>
+						</tr>
+						<tr>
+							<td colspan="3">
+								<div style="width:100%;" id="l_file_ebs_detail">
+									<table class="table table-striped table-hover" id="detail_file">
+	<thead>
+	<tr>
+		<th width="5%">No</th>
+		<th width="10%">&nbsp;</th>
+		<th width="15%">File</th>
+		<th>Judul</th>
+		<th width="8%">Aksi</th>
+	</tr>
+	</thead>
+	<tbody>
+		</tbody>
+</table>
+<center>
+	<button type="button" class="btn btn-flat btn-primary text-center" onClick="add_install()" value="Add Product" style="margin-bottom:5px;">Add</button>
+</center>
+
+<script>
+	var file='<input type=\"file\" name=\"file_arsip[]\"  />';
+	var title='<input type=\"text\" name=\"title[]\" value=\"\"  class=\"form-control\" />';
+	var edit='<input type=\"hidden\" name=\"id_edit[]\" value=\"0\" /><input type=\"hidden\" name=\"sts_file[]\" value=\"1\" />';
+</script>									&nbsp;&nbsp; 								</div>
+															</td>
+						</tr>
+						</table>
+																						</div>
+															<div class="tab-pane " id="tab_4">
+																				
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_size_ref_id_label" style="text-align:left !important;">
+								1. ID Referensi SIZE <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_size_ref_id_parent" class="input-group">
+								<input type="text" name="l_size_ref_id" value=""   size=20 class='form-control  text-left  '   readonly="readonly"  id=l_size_ref_id  autofocus  style='width: !important;'  />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_size_update_by_label" style="text-align:left !important;">
+								2. Diupdate oleh SIZE <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_size_update_by_parent" class="input-group">
+								<input type="text" name="l_size_update_by" value=""   size=20 class='form-control  text-left  '   readonly="readonly"  id=l_size_update_by  autofocus  style='width: !important;'  />
+																</div>
+																							</div>
+						</div>
+						
+										<div class="form-group clearfix ">
+							<label class="col-sm-2 control-label text-left" id="l_size_update_date_label" style="text-align:left !important;">
+								3. Tanggal Update SIZE <span class="pull-right">:</span>
+							</label>
+							<div class="col-sm-10  x">
+								<div id="l_size_update_date_parent" class="input-group">
+								<input type="text" name="l_size_update_date" value=""   size=20 class='form-control  text-left  '   readonly="readonly"  id=l_size_update_date  autofocus  style='width: !important;'  />
+																</div>
+																							</div>
+						</div>
+						
+										<table class="table borderless no-border">
+						<tr>
+							<td colspan="3" style="text-align:left;">
+								<div style="width:100%;">
+								<label class="">
+									<strong></strong>
+								</label>
+								</div>
+							</td>
+						</tr>
+						<tr>
+							<td colspan="3">
+								<div style="width:100%;" id="l_size_respon_detail_detail">
+									<div style="color:#888;padding:8px"><i>Belum ada respon dari SIZE</i></div>									&nbsp;&nbsp; 								</div>
+															</td>
+						</tr>
+						</table>
+																						</div>
+													</div>
+					
+										<hr>
+					
+				</div>
+				
+									
+				<div class="loading-img hide" id="loading"></div>
+				
+				
+					<sup style="color:red;">*) Wajib diisi</sup>
+										<span class="pull-right"><em><strong><i class="fa fa-user"></i> Dibuat oleh : <span class="label label-info"></span> , <i class="fa fa-calendar"></i> Dibuat tanggal : <span class="label label-info"></span> <span></strong></em></span>
+
+			</div>
+		</div> 
+		<div class="overlay hide" id="overlay">
+			<i class="fa fa-refresh fa-spin"></i>
+		</div>
+	</div>
+</form><script>
+	$("form").submit(function(){
+		pesan_toastr('Mohon Tunggu','info','Prosess','toast-top-center');
+		loading(true);
+		$("button, a").each(function(key,value){
+			$(this).addClass('disabled');
+		})
+		return true;
+	});
+</script>
+<script>
+// noWheelChange: cegah scroll mouse mengubah nilai input tanggal/angka yang sedang fokus
+document.addEventListener("wheel", function(e){
+  var el = document.activeElement;
+  if(el && el.tagName === "INPUT" && /^(date|datetime-local|month|week|time|number)$/i.test(el.type)){ el.blur(); }
+}, {passive:true});
+</script>
+<script>
+// noWheelCapture: scroll mouse di atas input tanggal tidak boleh mengubah nilai (xdsoft scrollInput)
+(function(){
+  function blockWheel(e){
+    var t = e.target;
+    if(t && t.tagName === "INPUT" && (/(^|\s)(datepicker|datetimepicker)(\s|$)/.test(t.className) || /^(date|datetime-local|month|week|time|number)$/i.test(t.type))){
+      e.stopImmediatePropagation();
+      e.stopPropagation();
+    }
+  }
+  ["wheel","mousewheel","DOMMouseScroll"].forEach(function(ev){
+    window.addEventListener(ev, blockWheel, true);
+  });
+})();
+</script>
+<script>console.log('MODULE:','form_ebs_new');</script><script>
+$(document).ready(function(){
+  // ===== SHOW/HIDE FIELD FORM EBS =====
+  function toggleFields(triggerId, fieldIds, showVal){
+    var val = $("#"+triggerId).val();
+    fieldIds.forEach(function(fid){
+      var row = $("#"+fid).closest(".form-group");
+      if(val == showVal){ row.show(); }
+      else { row.hide(); }
+    });
+  }
+
+  // 12. Lab: hide 13-18 bila Tidak/-
+  function toggleLab(){
+    toggleFields("l_sts_lab_no",
+      ["l_jml_orang_periksa","l_tgl_ambil_hasil_lab","l_tgl_kirim_lab",
+       "l_tgl_hasil_lab","l_hasil_lab_no","l_jml_orang_hasil_lab"], "1");
+  }
+
+  // 19. Tata laksana: hide 20-21 bila Tidak/-
+  function toggleTataLaksana(){
+    toggleFields("l_sts_tata_laksana_kasus",
+      ["l_tgl_tata_laksana_kasus","l_jenis_tata_laksana_kasus"], "1");
+  }
+
+  // 22. KLB: hide 23-25, 29-31 bila Tidak/-
+  function toggleKlb(){
+    // Field 23-27 selalu tampil, apa pun pilihan KLB
+    ["l_formw1","l_sumber_w1","l_tgl_w1","l_sk_klb","l_tgl_mulai"].forEach(function(fid){
+      $("#"+fid).closest(".form-group").show();
+    });
+    // Sisanya tetap mengikuti pilihan KLB
+    toggleFields("l_klb", ["l_sts_klb_ebs","l_tgl_akhir","l_id_klb"], "1");
+  }
+
+  // 27. TGC: hide 28 bila Tidak/-
+  function toggleTgc(){
+    toggleFields("l_sk_tgc", ["l_tgc_id"], "1");
+  }
+
+  // 32. Faktor risiko: hide 33-34 bila Tidak/-
+  function toggleFaktorResiko(){
+    toggleFields("l_sts_faktor_resiko",
+      ["l_tgl_faktor_resiko","l_faktor_resiko"], "1");
+  }
+
+  // 35. Komunikasi risiko: hide 36 bila Tidak/-
+  function toggleKomunikasi(){
+    toggleFields("l_sts_kominikasi_resiko", ["l_tgl_penyuluhan"], "1");
+  }
+
+  // 37. Koordinasi LS: hide 38 bila Tidak/-
+  function toggleKoordLintas(){
+    toggleFields("l_sts_kood_lintas", ["l_tgl_koord_lp"], "1");
+  }
+
+  // Init semua saat load
+  function initEbsToggle(){
+    if($("#l_sts_lab_no").length){
+      toggleLab(); toggleTataLaksana(); toggleKlb();
+      toggleTgc(); toggleFaktorResiko(); toggleKomunikasi(); toggleKoordLintas();
+    }
+  }
+  initEbsToggle();
+
+  // Bind semua trigger
+  $(document).on("change","#l_sts_lab_no", toggleLab);
+  $(document).on("change","#l_sts_tata_laksana_kasus", toggleTataLaksana);
+  $(document).on("change","#l_klb", toggleKlb);
+  $(document).on("change","#l_sk_tgc", toggleTgc);
+  $(document).on("change","#l_sts_faktor_resiko", toggleFaktorResiko);
+  $(document).on("change","#l_sts_kominikasi_resiko", toggleKomunikasi);
+  $(document).on("change","#l_sts_kood_lintas", toggleKoordLintas);
+  function parseDate(val){
+    if(!val) return null;
+    var parts = val.split('-');
+    if(parts.length !== 3) return null;
+    if(parts[0].length === 4) return new Date(parts[0], parseInt(parts[1])-1, parseInt(parts[2]));
+    return new Date(parts[2], parseInt(parts[1])-1, parseInt(parts[0]));
+  }
+  function getRefDate(){
+    var el = $("#l_tgl_entri_laporan");
+    if(el.length && el.val()) return parseDate(el.val());
+    var d = new Date(); d.setHours(0,0,0,0); return d;
+  }
+  function showWarn(warnId, el, msg){
+    if(!$("#"+warnId).length){
+      el.closest(".form-group").append('<div id="'+warnId+'" style="margin-top:4px;padding:6px 10px;background:#f8d7da;border-left:3px solid #d32f2f;font-size:11px;color:#721c24;border-radius:3px;display:none;"></div>');
+    }
+    $("#"+warnId).html('<i class="fa fa-exclamation-triangle"></i> '+msg).show();
+  }
+  function hideWarn(warnId){ $("#"+warnId).hide(); }
+  function fmtD(d){ function z(n){return (n<10?"0":"")+n;} return z(d.getDate())+"-"+z(d.getMonth()+1)+"-"+d.getFullYear(); }
+  function refLabel(){
+    var r = getRefDate();
+    return r ? fmtD(r) : fmtD(new Date());
+  }
+  function stopLoadingUi(){
+    try{ if(typeof loading === "function") loading(false); }catch(e){}
+    try{ if(typeof toastr !== "undefined") toastr.clear(); }catch(e){}
+    $("button, a").removeClass("disabled");
+  }
+  function checkTglDiketahui(){
+    var el = $("#l_tgl_diketahui");
+    if(!el.length || !el.val()) return true;
+    var tglD = parseDate(el.val());
+    if(!tglD) return true;
+    var ref = getRefDate();
+    var diff = Math.floor((ref - tglD)/(1000*60*60*24));
+    if(diff < 0){
+      showWarn("warn-tgl-diketahui", el, "<b>Tidak dapat disimpan:</b> Tanggal Rumor Diketahui ("+el.val()+") tidak boleh melebihi tanggal laporan ("+refLabel()+").");
+      return false;
+    } else if(diff > 30){
+      showWarn("warn-tgl-diketahui", el, "<b>Tidak dapat disimpan:</b> Tanggal Rumor Diketahui ("+el.val()+") melebihi 30 hari sebelum tanggal laporan ("+refLabel()+"), selisih "+diff+" hari.");
+      return false;
+    }
+    hideWarn("warn-tgl-diketahui"); return true;
+  }
+  function checkTglBergejala(){
+    var el = $("#l_tgl_bergejala");
+    if(!el.length || !el.val()) return true;
+    var tglB = parseDate(el.val());
+    if(!tglB) return true;
+    var ref = getRefDate();
+    var diff = Math.floor((ref - tglB)/(1000*60*60*24));
+    if(diff < 0){
+      showWarn("warn-tgl-bergejala", el, "<b>Tidak dapat disimpan:</b> Tanggal Mulai Bergejala ("+el.val()+") tidak boleh melebihi tanggal laporan ("+refLabel()+").");
+      return false;
+    }
+    // No 1: tgl_bergejala tidak boleh > tgl_diketahui
+    var tglDiketEl = $("#l_tgl_diketahui");
+    if(tglDiketEl.length && tglDiketEl.val()){
+      var tglDiket = parseDate(tglDiketEl.val());
+      if(tglDiket && tglB > tglDiket){
+        showWarn("warn-tgl-bergejala", el, "<b>Tidak dapat disimpan:</b> Tanggal Mulai Bergejala ("+el.val()+") tidak boleh melebihi Tanggal Rumor Diketahui ("+tglDiketEl.val()+").");
+        return false;
+      }
+    }
+    hideWarn("warn-tgl-bergejala"); return true;
+  }
+  function checkTglRespon(fieldId, warnId, label){
+    var el = $("#"+fieldId);
+    if(!el.length || !el.val()) return true;
+    var tglR = parseDate(el.val());
+    if(!tglR) return true;
+    // No 2: tgl respon tidak boleh sebelum tgl_diketahui
+    var tglDiketEl = $("#l_tgl_diketahui");
+    if(tglDiketEl.length && tglDiketEl.val()){
+      var tglDiket = parseDate(tglDiketEl.val());
+      if(tglDiket && tglR < tglDiket){
+        showWarn(warnId, el, "<b>Tidak dapat disimpan:</b> "+label+" ("+el.val()+") tidak boleh sebelum Tanggal Rumor Diketahui ("+tglDiketEl.val()+").");
+        return false;
+      }
+    }
+    hideWarn(warnId); return true;
+  }
+  function checkTglHasilLab(){
+    var elKirim = $("#l_tgl_kirim_lab");
+    var elHasil = $("#l_tgl_hasil_lab");
+    if(!elHasil.length || !elHasil.val()) return true;
+    var tglHasil = parseDate(elHasil.val());
+    if(!tglHasil) return true;
+    // No 3: tgl_hasil_lab tidak boleh sebelum tgl_kirim_lab
+    if(elKirim.length && elKirim.val()){
+      var tglKirim = parseDate(elKirim.val());
+      if(tglKirim && tglHasil < tglKirim){
+        showWarn("warn-tgl-hasil-lab", elHasil, "<b>Tidak dapat disimpan:</b> Tanggal Hasil Lab ("+elHasil.val()+") tidak boleh sebelum Tanggal Kirim Spesimen ("+elKirim.val()+").");
+        return false;
+      }
+    }
+    hideWarn("warn-tgl-hasil-lab"); return true;
+  }
+  function checkTglAkhir(){
+    var el = $("#l_tgl_akhir");
+    if(!el.length || !el.val()) return true;
+    var tglA = parseDate(el.val());
+    if(!tglA) return true;
+    // No 4: tgl_akhir tidak boleh sebelum tgl_diketahui
+    var tglDiketEl = $("#l_tgl_diketahui");
+    if(tglDiketEl.length && tglDiketEl.val()){
+      var tglDiket = parseDate(tglDiketEl.val());
+      if(tglDiket && tglA < tglDiket){
+        showWarn("warn-tgl-akhir", el, "<b>Tidak dapat disimpan:</b> Tanggal KLB Berakhir ("+el.val()+") tidak boleh sebelum Tanggal Rumor Diketahui ("+tglDiketEl.val()+").");
+        return false;
+      }
+    }
+    hideWarn("warn-tgl-akhir"); return true;
+  }
+  function checkJmlKasus(){
+    var el = $("#l_jml_kasus");
+    if(!el.length) return true;
+    var val = parseInt(el.val());
+    var warnId = "warn-jml-kasus";
+    // Diagnosa hewan: 290 (Hewan Ternak Sakit/Mati) dan 291 (Unggas Sakit/Mati) -- boleh 0
+    var diagnosaVal = 0;
+    var diagnosaEl = $("#l_diagnosa_no");
+    if(diagnosaEl.length) diagnosaVal = parseInt(diagnosaEl.val()) || 0;
+    // Fallback: cek hidden input atau data attribute
+    if(!diagnosaVal){
+      var altEl = $("select[name='l_diagnosa_no'], input[name='l_diagnosa_no']");
+      if(altEl.length) diagnosaVal = parseInt(altEl.val()) || 0;
+    }
+    var allowZero = (diagnosaVal === 290 || diagnosaVal === 291);
+    if(!$("#"+warnId).length){
+      el.closest(".form-group").append('<div id="'+warnId+'" style="margin-top:4px;padding:6px 10px;background:#f8d7da;border-left:3px solid #d32f2f;font-size:11px;color:#721c24;border-radius:3px;display:none;"></div>');
+    }
+    if(!allowZero && (!val || val <= 0)){
+      $("#"+warnId).html('<i class="fa fa-exclamation-triangle"></i> <b>Tidak dapat disimpan:</b> Jumlah Kasus tidak boleh 0 atau kosong.').show();
+      return false;
+    }
+    $("#"+warnId).hide(); return true;
+  }
+  function checkAllTglCore(){
+    var ok = true;
+    if(!checkJmlKasus()) ok = false;
+    if(!checkTglDiketahui()) ok = false;
+    if(!checkTglBergejala()) ok = false;
+    if(!checkTglRespon("l_tgl_pe","warn-tgl-pe","Tanggal PE")) ok = false;
+    if(!checkTglRespon("l_tgl_tata_laksana_kasus","warn-tgl-tlk","Tanggal Tatalaksana Kasus")) ok = false;
+    if(!checkTglRespon("l_tgl_faktor_resiko","warn-tgl-fr","Tanggal Pengendalian Faktor Risiko")) ok = false;
+    if(!checkTglRespon("l_tgl_penyuluhan","warn-tgl-kr","Tanggal Komunikasi Risiko")) ok = false;
+    if(!checkTglRespon("l_tgl_koord_lp","warn-tgl-klp","Tanggal Koordinasi LP/LS")) ok = false;
+    if(!checkTglRespon("l_tgl_kirim_lab","warn-tgl-kirim","Tanggal Kirim Spesimen")) ok = false;
+    if(!checkTglHasilLab()) ok = false;
+    if(!checkTglAkhir()) ok = false;
+    return ok;
+  }
+  function showValidasiPopup(){
+    var seen = {}, items = [];
+    $("div[id^='warn-']").filter(function(){ return this.style.display !== "none" && $.trim($(this).text()) !== ""; }).each(function(){
+      if(seen[this.id]) return; seen[this.id] = 1;
+      var t = $.trim($(this).text()).replace(/^Tidak dapat disimpan:\s*/i, "");
+      if(t) items.push(t);
+    });
+    if(!items.length) return;
+    $("#popup-validasi-ebs").remove();
+    var ul = $('<ul style="margin:10px 0 0 18px;padding:0;"></ul>');
+    $.each(items, function(i, t){ ul.append($('<li style="margin-bottom:6px;"></li>').text(t)); });
+    var box = $('<div style="background:#fff;border-radius:6px;max-width:560px;width:92%;max-height:80vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.4);"></div>');
+    box.append('<div style="background:#d32f2f;color:#fff;padding:12px 16px;font-weight:bold;border-radius:6px 6px 0 0;"><i class="fa fa-exclamation-triangle"></i> Data belum dapat disimpan - ' + items.length + ' isian tidak sesuai</div>');
+    var body = $('<div style="padding:14px 16px;font-size:13px;color:#333;">Mohon perbaiki isian berikut:</div>');
+    body.append(ul);
+    box.append(body);
+    var btn = $('<button type="button" class="btn btn-danger btn-flat" style="margin:0 16px 14px 16px;">Tutup</button>');
+    btn.on("click", function(){ $("#popup-validasi-ebs").remove(); });
+    box.append($('<div style="text-align:right;"></div>').append(btn));
+    var ov = $('<div id="popup-validasi-ebs" style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:99999;display:flex;align-items:center;justify-content:center;"></div>');
+    ov.append(box);
+    ov.on("click", function(e){ if(e.target === this) $(this).remove(); });
+    $("body").append(ov);
+  }
+  function checkAllTgl(){
+    var ok = checkAllTglCore();
+    if(!ok){ stopLoadingUi(); setTimeout(stopLoadingUi, 300); showValidasiPopup(); }
+    return ok;
+  }
+  $(document).on("change blur", "#l_jml_kasus", checkJmlKasus);
+  $(document).on("change blur", "#l_tgl_diketahui", checkTglDiketahui);
+  $(document).on("change blur", "#l_tgl_bergejala", checkTglBergejala);
+  $(document).on("change blur", "#l_tgl_pe", function(){ checkTglRespon("l_tgl_pe","warn-tgl-pe","Tanggal PE"); });
+  $(document).on("change blur", "#l_tgl_tata_laksana_kasus", function(){ checkTglRespon("l_tgl_tata_laksana_kasus","warn-tgl-tlk","Tanggal Tatalaksana Kasus"); });
+  $(document).on("change blur", "#l_tgl_faktor_resiko", function(){ checkTglRespon("l_tgl_faktor_resiko","warn-tgl-fr","Tanggal Pengendalian Faktor Risiko"); });
+  $(document).on("change blur", "#l_tgl_penyuluhan", function(){ checkTglRespon("l_tgl_penyuluhan","warn-tgl-kr","Tanggal Komunikasi Risiko"); });
+  $(document).on("change blur", "#l_tgl_koord_lp", function(){ checkTglRespon("l_tgl_koord_lp","warn-tgl-klp","Tanggal Koordinasi LP/LS"); });
+  $(document).on("change blur", "#l_tgl_kirim_lab", function(){ checkTglRespon("l_tgl_kirim_lab","warn-tgl-kirim","Tanggal Kirim Spesimen"); });
+  $(document).on("change blur", "#l_tgl_hasil_lab", checkTglHasilLab);
+  $(document).on("change blur", "#l_tgl_akhir", checkTglAkhir);
+  // EBS_KEC_DOMISILI_V4_20261217
+  function kosongKecDomisili(){ $("#l_id_kecamatan_kasus").empty().append(new Option(" - Pilih - ", "0")); }
+  $(document).on("change", "#l_kd_kota_kasus", function(){
+    var id = $(this).val();
+    if (!id || id === "0") { kosongKecDomisili(); return; }
+    $.ajax({url: "/ajax/get_distrik_bebas", type: "POST", dataType: "json", data: {id: id}}).done(function(r){
+      if (r && r.combo) { $("#l_id_kecamatan_kasus").html(r.combo); }
+    });
+  });
+  $(document).on("change", "#l_kd_prop_kasus", function(){ kosongKecDomisili(); });
+  $(document).on("click", "button.simpan, .btn-simpan, .save, .btn-primary.btn-flat", function(e){
+    if(!checkAllTgl()){ e.preventDefault(); e.stopImmediatePropagation(); return false; }
+  });
+  $(document).on("submit", "form", function(e){
+    if(!checkAllTgl()){ e.preventDefault(); return false; }
+  });
+  $(document).on("submit", "form", function(e){
+    if(!checkAllTgl()){ e.preventDefault(); return false; }
+  });
+  $(document).on("submit", "form", function(e){
+    if(!checkTglDiketahui()){ e.preventDefault(); return false; }
+  });
+});
+
+</script>
+			<div class="box box-header">
+			<div class="pabel-body">
+				<style>#btn-filter-mati{margin-left:8px}</style>
+<script>
+$(document).ready(function(){
+	var filterAktif = false;
+	var $btn = $("<button>").addClass("btn btn-warning btn-flat btn-sm").attr("id","btn-filter-mati").attr("type","button")
+		.html("<i class='fa fa-heart-o'></i> Ada Kematian");
+	$(".dataTables_filter").append($btn);
+	$btn.on("click", function(){
+		filterAktif = !filterAktif;
+		if(filterAktif){
+			$btn.removeClass("btn-warning").addClass("btn-danger").html("<i class='fa fa-heart'></i> Ada Kematian (ON)");
+		} else {
+			$btn.removeClass("btn-danger").addClass("btn-warning").html("<i class='fa fa-heart-o'></i> Ada Kematian");
+		}
+		var tbl = $("#datatables").DataTable();
+		var baseUrl = tbl.ajax.url().split("?")[0];
+		var newUrl = filterAktif ? baseUrl+"?filter_kematian=1" : baseUrl;
+		tbl.ajax.url(newUrl);
+		tbl.ajax.reload(null, false);
+	});
+});
+</script>			</div>
+		</div>
+	</section>
+
+
+<div class="row">
+	<div class="col-xs-12">
+		<div class="panel footer">
+			<p class="footer text-green" style="margin:0 15px;">
+				<em>
+					Page rendered in <strong>0.0924</strong> seconds. 			<span class="pull-right">Memory use  : 3.17MB  |  IP : 119.10.181.26</span></em></p>
+		</div>
+	</div>
+</div>
+
+<div class="modal modal-default" id="modal_umum" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+  <form action="https://skdr.kemkes.go.id/ajax/save-option-combo" id="form_input_modal" role="form"" method="post" accept-charset="utf-8">
+    <div class="modal-content box">
+      <div class="modal-header">
+        <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+        <h4 class="modal-title" id="title_modal_umum">Tambah Data Baru</h4>
+      </div>
+      <div class="modal-body">
+		&nbsp;
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-default" data-dismiss="modal"> Keluar </button>
+        <span class="btn btn-small btn-danger" id="proses_add_combo" ><i class="fa fa-save"></i> Simpan </span>
+      </div>
+	  <div class="overlay hide" id="overlay_search">
+		<i class="fa fa-refresh fa-spin"></i>
+	</div>
+    </div>
+	</form>	
+  </div>
+</div>		</div>
+		 <!--footer start-->
+      <footer class="main-footer">
+          <div class="text-center">
+                            <a href="#" class="go-top">
+                  <i class="fa fa-angle-up"></i>
+              </a>
+              119.10.181.26<br/>
+              <strong>PHEOC INDONESIA</strong> | <i class="fa fa-fw fa-phone"></i> : 0877-7759-1097 | <i class="fa fa-fw fa-envelope"></i> : <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="47372f222824692e2923282922342e2607202a262e2b6924282a">[email&#160;protected]</a> | (c) 2026
+          </div>
+      </footer>
+      <!--footer end-->		<!-- Control Sidebar -->      
+      <aside class="control-sidebar control-sidebar-dark">                
+        <!-- Create the tabs -->
+        <ul class="nav nav-tabs nav-justified control-sidebar-tabs">
+          <li class="active">
+			<a href="#control-sidebar-home-tab" data-toggle="tab" aria-expanded="true">
+				<i class="fa fa-home"></i>
+			</a>
+			</li>
+          <li>
+			<a href="#control-sidebar-settings-tab" data-toggle="tab"><i class="fa fa-gears"></i></a>
+		</li>
+        </ul>
+        <!-- Tab panes -->
+        <div class="tab-content">
+          <!-- Home tab content -->
+          <div class="tab-pane active" id="control-sidebar-home-tab">
+            <h3 class="control-sidebar-heading">Recent Activity</h3>
+            <ul class='control-sidebar-menu'>
+              <li>
+                <a href='javascript::;'>
+                  <i class="menu-icon fa fa-birthday-cake bg-red"></i>
+                  <div class="menu-info">
+                    <h4 class="control-sidebar-subheading">Langdon's Birthday</h4>
+                    <p>Will be 23 on April 24th</p>
+                  </div>
+                </a>
+              </li>
+              <li>
+                <a href='javascript::;'>
+                  <i class="menu-icon fa fa-user bg-yellow"></i>
+                  <div class="menu-info">
+                    <h4 class="control-sidebar-subheading">Frodo Updated His Profile</h4>
+                    <p>New phone +1(800)555-1234</p>
+                  </div>
+                </a>
+              </li>
+              <li>
+                <a href='javascript::;'>
+                  <i class="menu-icon fa fa-envelope-o bg-light-blue"></i>
+                  <div class="menu-info">
+                    <h4 class="control-sidebar-subheading">Nora Joined Mailing List</h4>
+                    <p><span class="__cf_email__" data-cfemail="503e3f2231103528313d203c357e333f3d">[email&#160;protected]</span></p>
+                  </div>
+                </a>
+              </li>
+              <li>
+                <a href='javascript::;'>
+                  <i class="menu-icon fa fa-file-code-o bg-green"></i>
+                  <div class="menu-info">
+                    <h4 class="control-sidebar-subheading">Cron Job 254 Executed</h4>
+                    <p>Execution time 5 seconds</p>
+                  </div>
+                </a>
+              </li>
+            </ul><!-- /.control-sidebar-menu -->
+
+            <h3 class="control-sidebar-heading">Tasks Progress</h3> 
+            <ul class='control-sidebar-menu'>
+              <li>
+                <a href='javascript::;'>               
+                  <h4 class="control-sidebar-subheading">
+                    Custom Template Design
+                    <span class="label label-danger pull-right">70%</span>
+                  </h4>
+                  <div class="progress progress-xxs">
+                    <div class="progress-bar progress-bar-danger" style="width: 70%"></div>
+                  </div>                                    
+                </a>
+              </li> 
+              <li>
+                <a href='javascript::;'>               
+                  <h4 class="control-sidebar-subheading">
+                    Update Resume
+                    <span class="label label-success pull-right">95%</span>
+                  </h4>
+                  <div class="progress progress-xxs">
+                    <div class="progress-bar progress-bar-success" style="width: 95%"></div>
+                  </div>                                    
+                </a>
+              </li> 
+              <li>
+                <a href='javascript::;'>               
+                  <h4 class="control-sidebar-subheading">
+                    Laravel Integration
+                    <span class="label label-waring pull-right">50%</span>
+                  </h4>
+                  <div class="progress progress-xxs">
+                    <div class="progress-bar progress-bar-warning" style="width: 50%"></div>
+                  </div>                                    
+                </a>
+              </li> 
+              <li>
+                <a href='javascript::;'>               
+                  <h4 class="control-sidebar-subheading">
+                    Back End Framework
+                    <span class="label label-primary pull-right">68%</span>
+                  </h4>
+                  <div class="progress progress-xxs">
+                    <div class="progress-bar progress-bar-primary" style="width: 68%"></div>
+                  </div>                                    
+                </a>
+              </li>               
+            </ul><!-- /.control-sidebar-menu -->         
+
+          </div><!-- /.tab-pane -->
+          <!-- Stats tab content -->
+          <div class="tab-pane" id="control-sidebar-stats-tab">Stats Tab Content</div><!-- /.tab-pane -->
+          <!-- Settings tab content -->
+          <div class="tab-pane" id="control-sidebar-settings-tab">            
+            <form method="post">
+              <h3 class="control-sidebar-heading">General Settings</h3>
+              <div class="form-group">
+                <label class="control-sidebar-subheading">
+                  Report panel usage
+                  <input type="checkbox" class="pull-right" checked />
+                </label>
+                <p>
+                  Some information about this general settings option
+                </p>
+              </div><!-- /.form-group -->
+
+              <div class="form-group">
+                <label class="control-sidebar-subheading">
+                  Allow mail redirect
+                  <input type="checkbox" class="pull-right" checked />
+                </label>
+                <p>
+                  Other sets of options are available
+                </p>
+              </div><!-- /.form-group -->
+
+              <div class="form-group">
+                <label class="control-sidebar-subheading">
+                  Expose author name in posts
+                  <input type="checkbox" class="pull-right" checked />
+                </label>
+                <p>
+                  Allow the user to show his name in blog posts
+                </p>
+              </div><!-- /.form-group -->
+
+              <h3 class="control-sidebar-heading">Chat Settings</h3>
+
+              <div class="form-group">
+                <label class="control-sidebar-subheading">
+                  Show me as online
+                  <input type="checkbox" class="pull-right" checked />
+                </label>                
+              </div><!-- /.form-group -->
+
+              <div class="form-group">
+                <label class="control-sidebar-subheading">
+                  Turn off notifications
+                  <input type="checkbox" class="pull-right" />
+                </label>                
+              </div><!-- /.form-group -->
+
+              <div class="form-group">
+                <label class="control-sidebar-subheading">
+                  Delete chat history
+                  <a href="javascript::;" class="text-red pull-right"><i class="fa fa-trash-o"></i></a>
+                </label>                
+              </div><!-- /.form-group -->
+            </form>
+          </div><!-- /.tab-pane -->
+        </div>
+      </aside><!-- /.control-sidebar -->
+	  <div class="control-sidebar-bg" style="position: fixed; height: auto;"></div>					<!-- /#wrap -->
+	</div>
+	<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/slimScroll/jquery.slimscroll.min.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/fastclick/fastclick.min.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/select2/js/select2.full.min.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/js/app.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/js/js.cookie.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/toastr-master/toastr.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/loaders/blockui.min.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/datatables-1.10.15/js/jquery.dataTables.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/datatables-1.10.15/js/dataTables.bootstrap.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/bootstrap-colorpicker/js/bootstrap-colorpicker.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/datetimepicker/jquery.datetimepicker.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/jquery.autocomplete/jquery.autocomplete.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/nestable/jquery.nestable.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/media/jquery.media.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/tags/tokenfield.min.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/nestable/jquery.nestable.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/fullcalendar/moment.min.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/js/lazysizes.min.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/js/Chart.PieceLabel.min.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/fullcalendar/fullcalendar.min.js"></script>
+<script src="https://skdr.kemkes.go.id/themes/default/assets/js/main.js"></script>
+ 	<meta content='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no' name='viewport'>
+		<script src="https://skdr.kemkes.go.id/themes/default/assets/js/pages/form-ebs-new.js"></script>
+
+		<script src="https://skdr.kemkes.go.id/themes/default/assets/js/pages/bersama.js"></script>
+
+		<script src="https://skdr.kemkes.go.id/themes/default/assets/plugin/ckeditor/ckeditor.js"></script>
+<script>$(document).on("draw.dt","#datatables",function(){
+    var BASE = url;
+    var tbl = $("#datatables");
+    var ci = -1;
+    tbl.find("thead th").each(function(i){
+        if($(this).text().trim()=="No EBS") ci=i;
+    });
+// Trigger manual untuk render pertama
+$(function(){
+    setTimeout(function(){
+        $("#datatables").trigger("draw.dt");
+    }, 1500);
+});
+    if(ci<0) return;
+    if(!tbl.find("#th-no-pe").length){
+        tbl.find("thead th").eq(ci).after('<th id="th-no-pe" style="text-align:center;font-size:12px">No PE</th>');
+    }
+    tbl.find("tbody tr").each(function(){
+        var $r=$(this);
+        if($r.find(".td-no-pe").length) return;
+        var ne=$r.find("td").eq(ci).text().trim();
+        var $td=$('<td class="td-no-pe" style="text-align:center;font-size:11px"><span class="text-muted">-</span></td>');
+        $r.find("td").eq(ci).after($td);
+        if(ne && ne!="-"){
+            $.get(BASE+"zoonosis/get_pe_by_ebs/"+ne, function(r){
+                if(r && r.rows && r.rows.length){
+                    var h = $.map(r.rows, function(x){
+                        return '<a href="'+BASE+'zoonosis/detail/'+x.id+'" target="_blank" style="font-size:11px">'+x.no_pe+'</a>';
+                    }).join('<br>');
+                    if(r.lebih > 0){
+                        h += '<br><span class="text-muted" style="font-size:10px">+'+r.lebih+' lainnya</span>';
+                    }
+                    $td.html(h);
+                } else if(r && r.id){
+                    $td.html('<a href="'+BASE+'zoonosis/detail/'+r.id+'" target="_blank" style="font-size:11px">'+r.no_pe+'</a>');
+                }
+            },"json");
+        }
+    });
+});
+</script><script> 
+				var url = "https://skdr.kemkes.go.id/";
+					var ckFields = ["l_informasi","l_kronologi","l_tindakan","l_saran"];
+					ckFields.forEach(function(fld){
+						if(document.getElementById(fld)){
+							if(CKEDITOR.instances[fld]) CKEDITOR.instances[fld].destroy();
+							CKEDITOR.replace(fld,{
+								filebrowserBrowseUrl: url + "ajax/media?type=Images",
+								filebrowserUploadUrl: url + "ajax/upload?type=Images",
+								toolbar: "Full",
+								uiColor: "#9AB8F3"
+							});
+						}
+					});
+				CKEDITOR.stylesSet.add( "my_styles_custom",
+				[
+					// Block-level styles
+					{ name : "huruf", element : "body", styles : { "font-family" : "Helvetica,Arial,sans-serif" } },
+					{ name : "Red Title" , element : "h3", styles : { "color" : "Red" } },
+				]);
+				</script>	
+	<!-- Modal -->
+
+	<div class="modal modal-default" id="modal_general" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
+		<div class="modal-dialog fullscreen">
+			<div class="modal-content" style='box-shadow:0 0px 0px rgba(0,0,0,0.125);'>
+				<div class="modal-header">
+					<button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+					<h4 class="modal-title" id="myModalLabel">General Content</h4>
+				</div>
+				<div class="modal-body">
+					&nbsp;
+				</div>
+				<div class="modal-footer hide">
+					<button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+				</div>
+			</div>
+		</div>
+	</div>
+	
+	<div class="modal modal-default" id="modalSppgSlhs" tabindex="-1" role="dialog" aria-hidden="true">
+		<div class="modal-dialog fullscreen modal-xl modal-dialog-scrollable">
+			<div class="modal-content">
+				<div class="modal-header">
+					<button type="button" class="close" data-dismiss="modal">&times;</button>
+					<h4 class="modal-title" id="modalSppgSlhsLabel">Data SPPG</h4>
+				</div>
+				<div class="modal-body">
+					<table id="tbl_sppg_slhs" class="table table-bordered" width="100%">
+						<thead><tr><th>ID</th><th>Kode</th><th>SPPG</th><th>Yayasan</th><th>Lokasi</th></tr></thead>
+					</table>
+				</div>
+			</div>
+		</div>
+	</div>
+		<script>
+		var spinner='<img src=\"https://skdr.kemkes.go.id/themes/default/assets/img/input-spinner.gif\">';
+		var base_url = "https://skdr.kemkes.go.id/";
+		var modul_name = "form_ebs_new";
+		var _mode = "add";
+		var csrf_token_name = 'ci_csrf_token';
+		var csrf_cookie_name = 'csrf_cookie_name';
+   
+		function loading(nil, id){
+			if(typeof(id) == "undefined")
+				id ='overlay';
+			if (nil){
+				$("#" + id).removeClass("hide");
+			}else{
+				$("#" + id).addClass("hide");
+			}
+		}
+		
+		function loading_all(nil){
+			if (nil)
+				$("body").addClass("loading");
+			else
+				$("body").removeClass("loading");
+		}
+		
+		
+		$(document).ready(function() {
+	
+			setTimeout(function(){		
+				$('#sts_pesan_proses').fadeOut(1000);	
+				$('.row-title').removeClass('error');	
+				$('select.error').removeClass('error');			
+			}, 9000);	
+			
+			$('#sts_pesan_proses').on('click', function(e) {
+				$(this).fadeOut(1000);		
+				$('.row-title').removeClass('error');
+				$('select.error').removeClass('error');
+			}); 
+			
+			$('#sts_error').fadeIn('slow');
+			setTimeout(function(){				
+				$('#sts_error').remove();	
+				$('input').removeClass('error');
+				$('select.error').removeClass('error');
+				
+				$('#sts_error').fadeOut(1000);	
+				$('.row-title').removeClass('error');
+			}, 5000);	
+			
+			$('#sts_error').on('click', function(e) {
+				$(this).fadeOut(1000);		
+				$('input').removeClass('error');
+				$('select.error').removeClass('error');
+				$('.row-title').removeClass('error');
+			}); 
+			
+			var url_redirect_to ="https://skdr.kemkes.go.id/auth/logout?redirect_to=form-ebs-new%2Fadd";
+			
+			$("#logout").removeAttr('href').attr('href',url_redirect_to);
+			$("#logout2").removeAttr('href').attr('href',url_redirect_to);
+			
+			$("input:text")
+				.focus(function () { $(this).select(); } )
+				.mouseup(function (e) {e.preventDefault(); });	
+			
+			$("img").addClass("lazyload");
+		});
+		
+		var Globals = {"sLengthMenu":"Menampilkan _MENU_ data per halaman","sZeroRecords":"Tidak ada data di database","sInfo":"Menampilkan _START_ sampai _END_ dari _TOTAL_ records","sInfoEmpty":"Menampilkan 0 sampai 0 dari 0 records","sInfoFiltered":"(filtered from _MAX_ total records)","sSearch":"","sFirst":"Pertama","sPrevious":"Sebelumnya","sNext":"Selanjutnya","sLast":"Terakhir","cboSelect":" - Pilih - ","nil_combo":""};
+		
+		// document.onkeypress= stopEnterKey;
+	</script>
+	
+	<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"e2a765f324f4412da187da8b414d804f","spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>

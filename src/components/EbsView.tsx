@@ -12,6 +12,7 @@ import {
   Search,
   Split,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { SearchSelect } from './SearchSelect';
@@ -61,6 +62,7 @@ import { isSbmEbsReport } from '../utils/sbmToEbs';
 import { generateAiFormNarrative } from '../services/aiService';
 import { CopyButton } from './CopyButton';
 import { PrintEbsForm } from './PrintEbsForm';
+import { SkdrAutoFillModal } from './SkdrAutoFillModal';
 import { StaffAiNarrativePanel } from './StaffAiNarrativePanel';
 
 interface EbsDraft {
@@ -151,6 +153,7 @@ export function EbsView({
   const [exportingPdf, setExportingPdf] = useState(false);
   const [confirmSplit, setConfirmSplit] = useState(false);
   const [statusInputNo, setStatusInputNo] = useState('');
+  const [showAutoFill, setShowAutoFill] = useState(false);
   const editorRef = useRef<HTMLElement>(null);
 
   const reportCheckMap = useMemo(() => {
@@ -745,6 +748,15 @@ export function EbsView({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAutoFill(true)}
+                    title="Auto-isi formulir EBS di skdr.kemkes.go.id (Ekstensi Chrome & Script Console)"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] transition-colors whitespace-nowrap"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    <span>Auto-Isi SKDR</span>
+                  </button>
                   <CopyButton text={fullCopyText} label="Salin Semua" />
                   <button
                     type="button"
@@ -1827,6 +1839,17 @@ export function EbsView({
             includeBnba={includeBnbaPrint}
           />
         </div>
+      )}
+
+      {/* Modal Auto-Isi SKDR (Semi Auto-Pilot) */}
+      {draft && (
+        <SkdrAutoFillModal
+          open={showAutoFill}
+          onClose={() => setShowAutoFill(false)}
+          payload={payloadWithEnrichedBnba || draft.payload}
+          nomorEbsResmi={draft.nomorEbsResmi}
+          onNotify={onNotify}
+        />
       )}
     </div>
   );

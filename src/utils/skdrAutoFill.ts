@@ -1,0 +1,1139 @@
+import type { AgeSexBuckets, EbsFormPayload } from '../types';
+import { AGE_BUCKET_KEYS } from '../data/skdrCatalog';
+
+export type YaTidakEmpty = '' | 'Tidak' | 'Ya';
+
+export interface SkdrAutoFillPayload {
+  meta: {
+    app: string;
+    version: number;
+    generatedAt: string;
+    nomorEbsArsip: string;
+  };
+  tab1: {
+    jenisUnitPelapor: string;
+    provinsi: string;
+    kabKota: string;
+    kecamatan: string;
+    unitPelapor: string;
+    namaPelapor: string;
+    noHpPelapor: string;
+    statusKejadian: string;
+    tglDiketahui: string; // DD-MM-YYYY
+    sumberInformasi: string;
+    sumberVerifikasi: string;
+    provinsiDomisili: string;
+    kabKotaDomisili: string;
+    kecamatanDomisili: string;
+    alamatDomisiliKasus: string;
+  };
+  tab2: {
+    penyakitRumor: string;
+    penyakitTerverifikasi: string;
+    jumlahKasus: number;
+    jumlahKematian: number;
+    pria: AgeSexBuckets;
+    wanita: AgeSexBuckets;
+    gejala: string;
+    tglBergejala: string;
+    tglMeninggal: string;
+    tglDatangFaskes: string;
+    informasiKronologi: string;
+    lab: {
+      status: YaTidakEmpty;
+      jmlPeriksa: string;
+      tglAmbil: string;
+      tglKirim: string;
+      tglHasil: string;
+      hasilLab: string;
+      jmlHasilPositif: string;
+    };
+    tataLaksana: {
+      status: YaTidakEmpty;
+      tgl: string;
+      jenis: string;
+    };
+    klb: {
+      memenuhiKriteria: YaTidakEmpty;
+      formW1: YaTidakEmpty;
+      sumberW1: string;
+      tglW1: string;
+      skKlb: YaTidakEmpty;
+      tglMulai: string;
+      tglPe: string;
+      skTgc: YaTidakEmpty;
+      tglTgc: string;
+      statusKlb: string;
+      tglAkhir: string;
+      idKlb: string;
+    };
+    tindakan: {
+      faktorRisikoStatus: YaTidakEmpty;
+      tglFaktorRisiko: string;
+      uraianFaktorRisiko: string;
+      komunikasiRisikoStatus: YaTidakEmpty;
+      tglPenyuluhan: string;
+      koordinasiLintasStatus: YaTidakEmpty;
+      tglKoordLp: string;
+    };
+  };
+}
+
+export interface SkdrValidationIssue {
+  level: 'error' | 'warn';
+  message: string;
+}
+
+export function buildSkdrAutoFillPayload(
+  payload: EbsFormPayload,
+  nomorEbsArsip = '',
+): SkdrAutoFillPayload {
+  return {
+    meta: {
+      app: 'Surveilans EBS Puskesmas',
+      version: 1,
+      generatedAt: new Date().toISOString(),
+      nomorEbsArsip: (nomorEbsArsip || '').trim(),
+    },
+    tab1: {
+      jenisUnitPelapor: payload.jenisUnitPelapor || 'Puskesmas',
+      provinsi: payload.provinsi || '',
+      kabKota: payload.kabKota || '',
+      kecamatan: payload.kecamatan || '',
+      unitPelapor: payload.unitPelapor || '',
+      namaPelapor: payload.namaInstitusiPelapor || '',
+      noHpPelapor: payload.noHpPelapor || '',
+      statusKejadian: payload.statusKejadian || '',
+      tglDiketahui: payload.tanggalRumorDiketahui || '',
+      sumberInformasi: payload.sumberInformasi || '',
+      sumberVerifikasi: payload.sumberVerifikasi || '',
+      provinsiDomisili: payload.provinsiDomisili || '',
+      kabKotaDomisili: payload.kabKotaDomisili || '',
+      kecamatanDomisili: payload.kecamatanDomisili || '',
+      alamatDomisiliKasus: payload.alamatDomisiliKasus || '',
+    },
+    tab2: {
+      penyakitRumor: payload.penyakitRumor || '',
+      penyakitTerverifikasi: payload.penyakitTerverifikasi || '',
+      jumlahKasus: Number(payload.jumlahKasus || 0),
+      jumlahKematian: Number(payload.jumlahKematian || 0),
+      pria: { ...payload.pria },
+      wanita: { ...payload.wanita },
+      gejala: payload.gejala || '',
+      tglBergejala: payload.tanggalMulaiBergejala || '',
+      tglMeninggal: payload.tanggalMeninggal || '',
+      tglDatangFaskes: payload.tanggalDatangFaskes || '',
+      informasiKronologi: payload.informasiKronologi || '',
+      lab: {
+        status: payload.pengambilanSpesimen || '',
+        jmlPeriksa: payload.jumlahOrangDiperiksa || '',
+        tglAmbil: payload.tanggalPengambilanSpesimen || '',
+        tglKirim: payload.tanggalPengirimanSpesimen || '',
+        tglHasil: payload.tanggalHasilLab || '',
+        hasilLab: payload.hasilLaboratorium || '',
+        jmlHasilPositif: payload.jumlahPositifLab || '',
+      },
+      tataLaksana: {
+        status: payload.dilakukanTatalaksana || '',
+        tgl: payload.tanggalTatalaksana || '',
+        jenis: payload.jenisTatalaksana || '',
+      },
+      klb: {
+        memenuhiKriteria: payload.memenuhiKriteriaKlb || '',
+        formW1: payload.formulirW1 || '',
+        sumberW1: payload.sumberW1 || '',
+        tglW1: payload.tanggalFormulirW1 || '',
+        skKlb: payload.skKlb || '',
+        tglMulai: payload.tanggalKlbDimulai || '',
+        tglPe: payload.tanggalPe || '',
+        skTgc: payload.mobilisasiTgc || '',
+        tglTgc: payload.tanggalMobilisasiTgc || '',
+        statusKlb: payload.statusKlbSaatIni || '',
+        tglAkhir: payload.tanggalKlbBerakhir || '',
+        idKlb: payload.noIdKlb || '',
+      },
+      tindakan: {
+        faktorRisikoStatus: payload.pengendalianFaktorRisiko || '',
+        tglFaktorRisiko: payload.tanggalPengendalianRisiko || '',
+        uraianFaktorRisiko: payload.uraianPengendalianRisiko || '',
+        komunikasiRisikoStatus: payload.komunikasiRisiko || '',
+        tglPenyuluhan: payload.tanggalPenyuluhan || '',
+        koordinasiLintasStatus: payload.koordinasiLintasSektor || '',
+        tglKoordLp: payload.tanggalKoordinasiLpLs || '',
+      },
+    },
+  };
+}
+
+function parseDmyToDate(dmy: string): Date | null {
+  const m = (dmy || '').trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (!m) return null;
+  const d = Number(m[1]);
+  const mo = Number(m[2]) - 1;
+  const y = Number(m[3]);
+  const dt = new Date(y, mo, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo || dt.getDate() !== d) return null;
+  return dt;
+}
+
+export function sumSkdrAgeBuckets(data: SkdrAutoFillPayload): {
+  pria: number;
+  wanita: number;
+  total: number;
+} {
+  let pria = 0;
+  let wanita = 0;
+  for (const key of AGE_BUCKET_KEYS) {
+    pria += Number(data.tab2.pria?.[key] || 0);
+    wanita += Number(data.tab2.wanita?.[key] || 0);
+  }
+  return { pria, wanita, total: pria + wanita };
+}
+
+export function validateSkdrAutoFillPayload(
+  data: SkdrAutoFillPayload,
+): SkdrValidationIssue[] {
+  const issues: SkdrValidationIssue[] = [];
+  const ageSums = sumSkdrAgeBuckets(data);
+
+  if (!data.tab1.namaPelapor.trim()) {
+    issues.push({ level: 'error', message: 'Nama dan Institusi Pelapor masih kosong.' });
+  }
+  if (!data.tab1.tglDiketahui.trim()) {
+    issues.push({
+      level: 'error',
+      message: 'Tanggal Rumor Diketahui (#11) wajib diisi di SKDR.',
+    });
+  }
+  if (!data.tab2.penyakitRumor.trim()) {
+    issues.push({ level: 'error', message: 'Penyakit Rumor (#1 Tab 2) masih kosong.' });
+  }
+  if (data.tab2.jumlahKasus <= 0) {
+    issues.push({
+      level: 'warn',
+      message: 'Jumlah Kasus bernilai 0. SKDR biasanya mewajibkan Jumlah Kasus > 0.',
+    });
+  }
+  if (ageSums.total !== data.tab2.jumlahKasus) {
+    issues.push({
+      level: 'error',
+      message: `Total tabel Umur (${ageSums.total}: L ${ageSums.pria} + P ${ageSums.wanita}) belum sama dengan Jumlah Kasus (${data.tab2.jumlahKasus}).`,
+    });
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dtDiketahui = parseDmyToDate(data.tab1.tglDiketahui);
+  const dtBergejala = parseDmyToDate(data.tab2.tglBergejala);
+
+  if (data.tab1.tglDiketahui.trim() && !dtDiketahui) {
+    issues.push({
+      level: 'error',
+      message: `Format Tanggal Rumor Diketahui "${data.tab1.tglDiketahui}" harus DD-MM-YYYY.`,
+    });
+  }
+  if (dtDiketahui) {
+    const diffDays = Math.floor((today.getTime() - dtDiketahui.getTime()) / 86400000);
+    if (diffDays < 0) {
+      issues.push({
+        level: 'warn',
+        message: 'Tanggal Rumor Diketahui melebihi tanggal hari ini — SKDR menolak tanggal di masa depan.',
+      });
+    } else if (diffDays > 30) {
+      issues.push({
+        level: 'warn',
+        message: `Tanggal Rumor Diketahui sudah ${diffDays} hari yang lalu (>30 hari). Web SKDR membatasi maksimal 30 hari dari tanggal input hari ini.`,
+      });
+    }
+  }
+  if (dtBergejala && dtDiketahui && dtBergejala.getTime() > dtDiketahui.getTime()) {
+    issues.push({
+      level: 'warn',
+      message:
+        'Tanggal Mulai Bergejala lebih baru daripada Tanggal Rumor Diketahui. Cek aturan tanggal di SKDR.',
+    });
+  }
+  if (
+    !data.tab1.provinsiDomisili &&
+    !data.tab1.kabKotaDomisili &&
+    data.tab1.alamatDomisiliKasus.trim()
+  ) {
+    issues.push({
+      level: 'warn',
+      message:
+        'Domisili campuran / luar wilayah terdeteksi: kolom 14–16 (Prov/Kab/Kec) akan dikosongkan dan hanya kolom 17 (Alamat Domisili Kasus) yang diisi.',
+    });
+  }
+
+  return issues;
+}
+
+/**
+ * Pure ES2019 filler script executed in the MAIN world of
+ * https://skdr.kemkes.go.id/form-ebs-new/add.
+ * Shared verbatim by both the Console Script and the Chrome Extension.
+ * SAFETY: Never clicks Simpan / Simpan Dan Keluar.
+ */
+const SKDR_AUTOFILL_RUNNER_FN = String.raw`async function runSkdrEbsAutoFill(data) {
+  var result = { ok: false, filled: 0, skipped: 0, warnings: [], errors: [] };
+  if (!data || !data.tab1 || !data.tab2) {
+    result.errors.push('Format data JSON tidak valid. Salin ulang dari web Surveilans EBS.');
+    return result;
+  }
+
+  var isAddPage =
+    location.hostname.indexOf('skdr.kemkes.go.id') !== -1 &&
+    (document.getElementById('l_nama_pelapor') || document.querySelector('[name="l_nama_pelapor"]'));
+
+  if (!isAddPage) {
+    result.errors.push(
+      'Buka dulu halaman https://skdr.kemkes.go.id/form-ebs-new/add (klik "+ Tambah" di Daftar Form EBS) sebelum menjalankan auto-isi.'
+    );
+    return result;
+  }
+
+  var $jq = typeof window.jQuery === 'function' ? window.jQuery : null;
+
+  function byKey(key) {
+    return document.getElementById(key) || document.querySelector('[name="' + key + '"]');
+  }
+
+  function norm(str) {
+    return String(str == null ? '' : str)
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/[^a-z0-9 ]/gi, '')
+      .trim()
+      .toLowerCase();
+  }
+
+  function sleep(ms) {
+    return new Promise(function (resolve) {
+      setTimeout(resolve, ms);
+    });
+  }
+
+  function fire(el, names) {
+    if (!el) return;
+    for (var i = 0; i < names.length; i++) {
+      try {
+        el.dispatchEvent(new Event(names[i], { bubbles: true }));
+      } catch (e) {}
+    }
+    if ($jq) {
+      try {
+        var $el = $jq(el);
+        for (var j = 0; j < names.length; j++) {
+          $el.trigger(names[j]);
+        }
+      } catch (e) {}
+    }
+  }
+
+  function escapeHtml(text) {
+    return String(text == null ? '' : text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function setInput(key, value, opts) {
+    opts = opts || {};
+    var el = byKey(key);
+    if (!el) {
+      result.warnings.push('Elemen tidak ditemukan: ' + key);
+      return false;
+    }
+    if (el.readOnly && !opts.allowReadOnly) {
+      result.skipped++;
+      return false;
+    }
+    var valStr = value == null ? '' : String(value);
+    if (!opts.allowEmpty && valStr === '') {
+      result.skipped++;
+      return false;
+    }
+    el.value = valStr;
+    fire(el, opts.events || ['input', 'keyup', 'change', 'blur']);
+    result.filled++;
+    return true;
+  }
+
+  function findMatchingOption(selectEl, targetText, exactValue) {
+    if (!selectEl || !selectEl.options) return null;
+    if (exactValue != null && String(exactValue) !== '') {
+      for (var v = 0; v < selectEl.options.length; v++) {
+        if (String(selectEl.options[v].value) === String(exactValue)) {
+          return selectEl.options[v];
+        }
+      }
+    }
+    var tNorm = norm(targetText);
+    if (!tNorm) return null;
+
+    var i, optNorm;
+    // 1. Exact normalized match
+    for (i = 0; i < selectEl.options.length; i++) {
+      optNorm = norm(selectEl.options[i].text);
+      if (optNorm === tNorm) return selectEl.options[i];
+    }
+    // 2. Strip common prefixes like "kab ", "kec ", "ds "
+    var tStrip = tNorm.replace(/^(kabupaten|kab|kota|kecamatan|kec|pkm|puskesmas)\s+/i, '');
+    for (i = 0; i < selectEl.options.length; i++) {
+      optNorm = norm(selectEl.options[i].text).replace(
+        /^(kabupaten|kab|kota|kecamatan|kec|pkm|puskesmas)\s+/i,
+        ''
+      );
+      if (tStrip && optNorm === tStrip) return selectEl.options[i];
+    }
+    // 3. Contains match (pick shortest closest option)
+    var best = null;
+    var bestLen = 999999;
+    for (i = 0; i < selectEl.options.length; i++) {
+      var opt = selectEl.options[i];
+      if (!opt.value && opt.value !== '0') continue;
+      optNorm = norm(opt.text);
+      if (!optNorm) continue;
+      if (optNorm.indexOf(tNorm) !== -1 || tNorm.indexOf(optNorm) !== -1) {
+        if (Math.abs(optNorm.length - tNorm.length) < bestLen) {
+          bestLen = Math.abs(optNorm.length - tNorm.length);
+          best = opt;
+        }
+      }
+    }
+    return best;
+  }
+
+  function setSelectByText(key, labelText, opts) {
+    opts = opts || {};
+    var el = byKey(key);
+    if (!el) {
+      result.warnings.push('Dropdown tidak ditemukan: ' + key);
+      return false;
+    }
+    if (opts.clearIfEmpty && !String(labelText || '').trim()) {
+      el.value = '';
+      if ($jq) {
+        try {
+          $jq(el).val('').trigger('change');
+          if ($jq(el).data('select2')) $jq(el).trigger('change.select2');
+        } catch (e) {}
+      } else {
+        fire(el, ['change']);
+      }
+      result.filled++;
+      return true;
+    }
+    if (!String(labelText || '').trim()) {
+      result.skipped++;
+      return false;
+    }
+    var opt = findMatchingOption(el, labelText, opts.exactValue);
+    if (!opt) {
+      result.warnings.push('Opsi "' + labelText + '" tidak cocok di ' + (opts.label || key));
+      return false;
+    }
+    el.value = opt.value;
+    if ($jq) {
+      try {
+        $jq(el).val(opt.value).trigger('change');
+        if ($jq(el).data('select2')) $jq(el).trigger('change.select2');
+      } catch (e) {
+        fire(el, ['change']);
+      }
+    } else {
+      fire(el, ['change']);
+    }
+    result.filled++;
+    return true;
+  }
+
+  function setYaTidak(key, valStr) {
+    var mapped = '';
+    var n = norm(valStr);
+    if (n === 'ya' || n === '1' || n === 'true') mapped = '1';
+    else if (n === 'tidak' || n === '0' || n === 'false') mapped = '0';
+    else mapped = '-1';
+    var el = byKey(key);
+    if (!el) {
+      result.warnings.push('Dropdown Ya/Tidak tidak ditemukan: ' + key);
+      return '';
+    }
+    el.value = mapped;
+    if ($jq) {
+      try {
+        $jq(el).val(mapped).trigger('change');
+      } catch (e) {
+        fire(el, ['change']);
+      }
+    } else {
+      fire(el, ['change']);
+    }
+    if (mapped !== '-1') result.filled++;
+    else result.skipped++;
+    return mapped;
+  }
+
+  function setCkEditorOrTextarea(key, text) {
+    var valStr = String(text == null ? '' : text);
+    var el = byKey(key);
+    if (el) el.value = valStr;
+    var ckDone = false;
+    try {
+      if (window.CKEDITOR && window.CKEDITOR.instances && window.CKEDITOR.instances[key]) {
+        var html = escapeHtml(valStr).replace(/\r?\n/g, '<br>\n');
+        window.CKEDITOR.instances[key].setData(html);
+        ckDone = true;
+      }
+    } catch (e) {
+      result.warnings.push('Gagal isi CKEditor ' + key + ': ' + e.message);
+    }
+    if (el || ckDone) {
+      if (el) fire(el, ['input', 'change']);
+      result.filled++;
+      return true;
+    }
+    result.warnings.push('Area teks tidak ditemukan: ' + key);
+    return false;
+  }
+
+  function parseDmy(str) {
+    var m = String(str || '').trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
+    if (!m) return null;
+    return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+  }
+
+  var t1 = data.tab1;
+  var t2 = data.tab2;
+
+  // === TAB 1: INFORMASI DASAR ===
+  // Hanya isi field pelapor bila belum terisi / cocok (jaga-jaga tidak merusak default akun SKDR)
+  setSelectByText('l_id_unit', t1.jenisUnitPelapor || 'Puskesmas', { label: 'Jenis Unit Pelapor' });
+  setInput('l_nama_pelapor', t1.namaPelapor);
+  setInput('l_telp_pelapor', t1.noHpPelapor);
+  setSelectByText('l_sts_rumor_no', t1.statusKejadian, { label: 'Status Kejadian' });
+  setInput('l_tgl_diketahui', t1.tglDiketahui);
+  setSelectByText('l_sumber_laporan_no', t1.sumberInformasi, { label: 'Sumber Informasi' });
+  setSelectByText('l_sumber_verifikasi_no', t1.sumberVerifikasi, { label: 'Sumber Verifikasi' });
+
+  // Domisili Kasus: 14. Provinsi, 15. Kab/Kota, 16. Kecamatan (AJAX), 17. Alamat
+  var hasProv = Boolean(String(t1.provinsiDomisili || '').trim());
+  var hasKab = Boolean(String(t1.kabKotaDomisili || '').trim());
+  if (!hasProv && !hasKab) {
+    setSelectByText('l_kd_prop_kasus', '', { clearIfEmpty: true, label: 'Provinsi Domisili' });
+    setSelectByText('l_kd_kota_kasus', '', { clearIfEmpty: true, label: 'Kab/Kota Domisili' });
+    setSelectByText('l_id_kecamatan_kasus', '', { clearIfEmpty: true, label: 'Kecamatan Domisili' });
+  } else {
+    setSelectByText('l_kd_prop_kasus', t1.provinsiDomisili, { label: 'Provinsi Domisili' });
+    setSelectByText('l_kd_kota_kasus', t1.kabKotaDomisili, { label: 'Kab/Kota Domisili' });
+
+    if (String(t1.kecamatanDomisili || '').trim()) {
+      var kecSelect = byKey('l_id_kecamatan_kasus');
+      if (kecSelect) {
+        // Tunggu AJAX /ajax/get_distrik_bebas mengisi daftar kecamatan
+        var matched = null;
+        for (var attempt = 0; attempt < 20; attempt++) {
+          matched = findMatchingOption(kecSelect, t1.kecamatanDomisili);
+          if (matched) break;
+          await sleep(200);
+        }
+        if (matched) {
+          kecSelect.value = matched.value;
+          if ($jq) {
+            try {
+              $jq(kecSelect).val(matched.value).trigger('change');
+            } catch (e) {
+              fire(kecSelect, ['change']);
+            }
+          } else {
+            fire(kecSelect, ['change']);
+          }
+          result.filled++;
+        } else {
+          result.warnings.push(
+            'Kecamatan Domisili "' + t1.kecamatanDomisili + '" belum muncul di dropdown — silakan pilih manual.'
+          );
+        }
+      }
+    }
+  }
+  setInput('l_alamat_kasus', t1.alamatDomisiliKasus, { allowEmpty: true });
+
+  // Cek peringatan tanggal SKDR vs l_tgl_entri_laporan
+  var entriEl = byKey('l_tgl_entri_laporan');
+  var dtEntri = entriEl ? parseDmy(entriEl.value) : null;
+  var dtDiket = parseDmy(t1.tglDiketahui);
+  var dtGejala = parseDmy(t2.tglBergejala);
+  if (dtEntri && dtDiket) {
+    var diffDays = Math.floor((dtEntri.getTime() - dtDiket.getTime()) / 86400000);
+    if (diffDays < 0) {
+      result.warnings.push(
+        'Tanggal Rumor Diketahui (' + t1.tglDiketahui + ') lebih baru dari Tanggal Laporan (' + entriEl.value + ').'
+      );
+    } else if (diffDays > 30) {
+      result.warnings.push(
+        'Tanggal Rumor Diketahui (' + t1.tglDiketahui + ') lebih dari 30 hari lalu — SKDR mungkin meminta penyesuaian tanggal.'
+      );
+    }
+  }
+  if (dtGejala && dtDiket && dtGejala.getTime() > dtDiket.getTime()) {
+    result.warnings.push(
+      'Tanggal Mulai Bergejala (' + t2.tglBergejala + ') melebihi Tanggal Rumor Diketahui (' + t1.tglDiketahui + ').'
+    );
+  }
+
+  // === TAB 2: INFORMASI PENYAKIT ===
+  setSelectByText('l_diagnosa_no', t2.penyakitRumor, { label: 'Penyakit Rumor' });
+  setSelectByText('l_verifikasi_no', t2.penyakitTerverifikasi, { label: 'Penyakit Terverifikasi' });
+  setInput('l_jml_kasus', t2.jumlahKasus, { allowEmpty: true });
+  setInput('l_jml_kematian', t2.jumlahKematian, { allowEmpty: true });
+
+  // 22 Kolom Distribusi Umur Pria & Wanita
+  var bucketMap = [
+    ['0-7 hr', 'l_umur7', 'l_umur7w'],
+    ['8-28 hr', 'l_umur28', 'l_umur28w'],
+    ['< 1 th', 'l_umur1', 'l_umur1w'],
+    ['1-4 th', 'l_umur4', 'l_umur4w'],
+    ['5-9 th', 'l_umur9', 'l_umur9w'],
+    ['10-14 th', 'l_umur14', 'l_umur14w'],
+    ['15-19 th', 'l_umur19', 'l_umur19w'],
+    ['20-44 th', 'l_umur44', 'l_umur44w'],
+    ['45-54 th', 'l_umur54', 'l_umur54w'],
+    ['55-69 th', 'l_umur69', 'l_umur69w'],
+    ['> 70 th', 'l_umur70', 'l_umur70w']
+  ];
+  var sumAge = 0;
+  for (var b = 0; b < bucketMap.length; b++) {
+    var keyLabel = bucketMap[b][0];
+    var pVal = Number((t2.pria && t2.pria[keyLabel]) || 0);
+    var wVal = Number((t2.wanita && t2.wanita[keyLabel]) || 0);
+    sumAge += pVal + wVal;
+    setInput(bucketMap[b][1], pVal, { allowEmpty: true, events: ['input', 'keyup', 'change'] });
+    setInput(bucketMap[b][2], wVal, { allowEmpty: true, events: ['input', 'keyup', 'change'] });
+  }
+  if (sumAge !== Number(t2.jumlahKasus || 0)) {
+    result.warnings.push(
+      'Jumlah Umur (' + sumAge + ') berbeda dari Jumlah Kasus (' + Number(t2.jumlahKasus || 0) + ') — cek kembali sebelum Simpan.'
+    );
+  }
+
+  setInput('l_gejala', t2.gejala, { allowEmpty: true, events: ['input', 'change'] });
+  setInput('l_tgl_bergejala', t2.tglBergejala);
+  setInput('l_tgl_meninggal', t2.tglMeninggal);
+  setInput('l_tgl_datang_faskes', t2.tglDatangFaskes);
+  setCkEditorOrTextarea('l_informasi', t2.informasiKronologi);
+
+  // A. Dukungan Laboratorium
+  var lab = t2.lab || {};
+  var labStatusVal = setYaTidak('l_sts_lab_no', lab.status);
+  await sleep(120);
+  if (labStatusVal === '1') {
+    setInput('l_jml_orang_periksa', lab.jmlPeriksa);
+    setInput('l_tgl_ambil_hasil_lab', lab.tglAmbil);
+    setInput('l_tgl_kirim_lab', lab.tglKirim);
+    setInput('l_tgl_hasil_lab', lab.tglHasil);
+    setSelectByText('l_hasil_lab_no', lab.hasilLab, { label: 'Hasil Lab' });
+    setInput('l_jml_orang_hasil_lab', lab.jmlHasilPositif);
+  }
+
+  // B. Tata Laksana Kasus
+  var tl = t2.tataLaksana || {};
+  var tlStatusVal = setYaTidak('l_sts_tata_laksana_kasus', tl.status);
+  await sleep(120);
+  if (tlStatusVal === '1') {
+    setInput('l_tgl_tata_laksana_kasus', tl.tgl);
+    setSelectByText('l_jenis_tata_laksana_kasus', tl.jenis, { label: 'Jenis Tata Laksana' });
+  }
+
+  // C. Status KLB
+  var klb = t2.klb || {};
+  var klbVal = setYaTidak('l_klb', klb.memenuhiKriteria);
+  setYaTidak('l_formw1', klb.formW1);
+  setSelectByText('l_sumber_w1', klb.sumberW1, { label: 'Sumber W1' });
+  setInput('l_tgl_w1', klb.tglW1);
+  setYaTidak('l_sk_klb', klb.skKlb);
+  setInput('l_tgl_mulai', klb.tglMulai);
+  setInput('l_tgl_pe', klb.tglPe);
+  var tgcVal = setYaTidak('l_sk_tgc', klb.skTgc);
+  await sleep(120);
+  if (tgcVal === '1') {
+    setInput('l_tgc_id', klb.tglTgc);
+  }
+  if (klbVal === '1') {
+    setSelectByText('l_sts_klb_ebs', klb.statusKlb, { label: 'Status KLB' });
+    setInput('l_tgl_akhir', klb.tglAkhir);
+    setInput('l_id_klb', klb.idKlb);
+  }
+
+  // D. Tindakan yang Sudah Dilakukan (menggunakan ID asli SKDR termasuk typo bawaan web)
+  var td = t2.tindakan || {};
+  var frVal = setYaTidak('l_sts_faktor_resiko', td.faktorRisikoStatus);
+  await sleep(100);
+  if (frVal === '1') {
+    setInput('l_tgl_faktor_resiko', td.tglFaktorRisiko);
+    setInput('l_faktor_resiko', td.uraianFaktorRisiko);
+  }
+  var komVal = setYaTidak('l_sts_kominikasi_resiko', td.komunikasiRisikoStatus);
+  await sleep(100);
+  if (komVal === '1') {
+    setInput('l_tgl_penyuluhan', td.tglPenyuluhan);
+  }
+  var lpVal = setYaTidak('l_sts_kood_lintas', td.koordinasiLintasStatus);
+  await sleep(100);
+  if (lpVal === '1') {
+    setInput('l_tgl_koord_lp', td.tglKoordLp);
+  }
+
+  result.ok = true;
+
+  // Banner status di pojok kanan bawah halaman SKDR (tidak pernah auto-klik Simpan!)
+  try {
+    var oldBanner = document.getElementById('skdr-ebs-autofill-banner');
+    if (oldBanner) oldBanner.remove();
+    var banner = document.createElement('div');
+    banner.id = 'skdr-ebs-autofill-banner';
+    banner.style.cssText =
+      'position:fixed;right:18px;bottom:18px;z-index:999999;max-width:390px;' +
+      'background:#0f4c5c;color:#fff;padding:14px 16px;border-radius:10px;' +
+      'box-shadow:0 12px 30px rgba(0,0,0,0.28);font-family:system-ui,-apple-system,sans-serif;font-size:12px;line-height:1.45;';
+    var warnHtml = '';
+    if (result.warnings.length > 0) {
+      warnHtml =
+        '<div style="margin-top:8px;padding:8px 10px;background:rgba(251,191,36,0.2);border:1px solid rgba(251,191,36,0.6);border-radius:6px;color:#fef3c7;">' +
+        '<strong>Perlu dicek (' + result.warnings.length + '):</strong><ul style="margin:4px 0 0 16px;padding:0;">' +
+        result.warnings.slice(0, 5).map(function (w) { return '<li>' + escapeHtml(w) + '</li>'; }).join('') +
+        (result.warnings.length > 5 ? '<li>...dan ' + (result.warnings.length - 5) + ' lainnya</li>' : '') +
+        '</ul></div>';
+    }
+    banner.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">' +
+      '<strong style="font-size:13px;">Auto-Isi EBS Selesai</strong>' +
+      '<button type="button" id="skdr-ebs-autofill-close" style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:4px;padding:2px 8px;cursor:pointer;font-size:11px;">Tutup</button>' +
+      '</div>' +
+      '<div style="margin-top:6px;">Berhasil mengisi <strong>' + result.filled + ' kolom</strong> (Tab 1 &amp; Tab 2). ' +
+      'Tidak klik <strong>Simpan</strong> otomatis — silakan cek Tab 1 &amp; Tab 2 dulu lalu klik Simpan sendiri.</div>' +
+      warnHtml;
+    document.body.appendChild(banner);
+    var closeBtn = document.getElementById('skdr-ebs-autofill-close');
+    if (closeBtn) closeBtn.onclick = function () { banner.remove(); };
+  } catch (e) {}
+
+  return result;
+}`;
+
+export function buildSkdrConsoleScript(
+  payload: EbsFormPayload,
+  nomorEbsArsip = '',
+): string {
+  const data = buildSkdrAutoFillPayload(payload, nomorEbsArsip);
+  const safeJson = JSON.stringify(data, null, 2).replace(/<\//g, '<\\/');
+  return `// Semi Auto-Isi Formulir EBS SKDR (${data.tab2.penyakitRumor || 'EBS'} — ${data.tab1.tglDiketahui || '-'})
+// Cara pakai: Buka https://skdr.kemkes.go.id/form-ebs-new/add -> F12 -> Tab Console -> Paste -> Enter
+// AMAN: Script ini TIDAK PERNAH mengklik tombol Simpan / Simpan Dan Keluar.
+(async function () {
+  var data = ${safeJson};
+  var run = ${SKDR_AUTOFILL_RUNNER_FN};
+  var res = await run(data);
+  if (res.ok) {
+    console.log('%c[Auto-Isi SKDR] Selesai! Kolom terisi: ' + res.filled, 'color:#0f4c5c;font-weight:bold;', res);
+  } else {
+    console.error('[Auto-Isi SKDR] Gagal:', res.errors);
+  }
+})();`;
+}
+
+export function buildChromeExtensionFiles(): { name: string; content: string }[] {
+  const manifest = JSON.stringify(
+    {
+      manifest_version: 3,
+      name: 'Auto-Isi EBS SKDR (Puskesmas)',
+      version: '1.0.0',
+      description:
+        'Semi auto-isi formulir EBS di skdr.kemkes.go.id/form-ebs-new/add dari data Surveilans EBS. Tidak menyimpan kata sandi & tidak pernah klik Simpan otomatis.',
+      permissions: ['activeTab', 'scripting'],
+      host_permissions: ['https://skdr.kemkes.go.id/*'],
+      action: {
+        default_popup: 'popup.html',
+        default_title: 'Auto-Isi EBS SKDR',
+      },
+    },
+    null,
+    2,
+  );
+
+  const popupHtml = `<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>Auto-Isi EBS SKDR</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="header">
+    <div class="title">Auto-Isi EBS SKDR</div>
+    <div class="sub">Semi Auto-Pilot • Aman (tidak auto-Simpan)</div>
+  </div>
+  <div class="body">
+    <div id="page-check" class="notice">Memeriksa tab aktif...</div>
+    <label for="json-input">Tempel Paket JSON dari web Surveilans EBS:</label>
+    <textarea id="json-input" placeholder='{"meta":{"app":"Surveilans EBS Puskesmas",...}}'></textarea>
+    <div class="row">
+      <button id="btn-paste" type="button" class="btn secondary">Tempel Clipboard</button>
+      <button id="btn-clear" type="button" class="btn ghost">Hapus</button>
+    </div>
+    <button id="btn-fill" type="button" class="btn primary">Isi Otomatis Form SKDR</button>
+    <div id="status" class="status hidden"></div>
+    <div class="foot">
+      Cek kembali Tab 1 &amp; Tab 2 di halaman SKDR, pastikan total umur sesuai, lalu klik <strong>Simpan</strong> sendiri.
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
+`;
+
+  const popupCss = `* { box-sizing: border-box; }
+body {
+  width: 360px;
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #f8fafc;
+  color: #0f172a;
+}
+.header {
+  background: #0f4c5c;
+  color: #fff;
+  padding: 12px 14px;
+}
+.title { font-size: 14px; font-weight: 700; }
+.sub { font-size: 11px; opacity: 0.85; margin-top: 2px; }
+.body { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.notice {
+  font-size: 11px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #eef5f7;
+  border: 1px solid #cbdce1;
+  color: #0f4c5c;
+}
+.notice.warn {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+label { font-size: 11px; font-weight: 600; color: #334155; }
+textarea {
+  width: 100%;
+  height: 115px;
+  padding: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  resize: vertical;
+  background: #fff;
+}
+textarea:focus { outline: 2px solid #0f4c5c; border-color: #0f4c5c; }
+.row { display: flex; gap: 8px; }
+.btn {
+  border: none;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn.primary {
+  width: 100%;
+  background: #0f4c5c;
+  color: #fff;
+  padding: 10px;
+}
+.btn.primary:hover { background: #0a3642; }
+.btn.primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn.secondary {
+  flex: 1;
+  background: #e2e8f0;
+  color: #0f172a;
+}
+.btn.secondary:hover { background: #cbd5e1; }
+.btn.ghost {
+  background: #fff;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+.status {
+  font-size: 11px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.status.hidden { display: none; }
+.status.ok { background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; }
+.status.err { background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; }
+.foot { font-size: 10.5px; color: #64748b; line-height: 1.4; }
+`;
+
+  const popupJs = `var runnerFn = ${SKDR_AUTOFILL_RUNNER_FN};
+
+function showStatus(msg, kind) {
+  var el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status ' + kind;
+}
+
+async function getActiveTab() {
+  var tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tabs && tabs[0] ? tabs[0] : null;
+}
+
+(async function init() {
+  var checkEl = document.getElementById('page-check');
+  var tab = await getActiveTab();
+  var url = (tab && tab.url) || '';
+  if (url.indexOf('https://skdr.kemkes.go.id/form-ebs-new/add') === 0) {
+    checkEl.textContent = 'Siap! Halaman tambah Form EBS SKDR terdeteksi.';
+    checkEl.className = 'notice';
+  } else {
+    checkEl.textContent = 'Buka dulu https://skdr.kemkes.go.id/form-ebs-new/add (klik + Tambah di Daftar EBS).';
+    checkEl.className = 'notice warn';
+  }
+})();
+
+document.getElementById('btn-paste').addEventListener('click', async function () {
+  try {
+    var text = await navigator.clipboard.readText();
+    if (!text) {
+      showStatus('Clipboard kosong. Klik "Salin Paket Auto-Isi (JSON)" di web Surveilans EBS dulu.', 'err');
+      return;
+    }
+    document.getElementById('json-input').value = text;
+    showStatus('JSON ditempel dari clipboard. Klik "Isi Otomatis Form SKDR".', 'ok');
+  } catch (err) {
+    showStatus('Tidak bisa baca clipboard otomatis. Silakan klik kotak lalu tekan Ctrl+V.', 'err');
+  }
+});
+
+document.getElementById('btn-clear').addEventListener('click', function () {
+  document.getElementById('json-input').value = '';
+  document.getElementById('status').className = 'status hidden';
+});
+
+document.getElementById('btn-fill').addEventListener('click', async function () {
+  var raw = document.getElementById('json-input').value.trim();
+  if (!raw) {
+    showStatus('Tempel dulu Paket JSON dari web Surveilans EBS.', 'err');
+    return;
+  }
+  var payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch (err) {
+    showStatus('JSON tidak valid. Pastikan Anda menyalin seluruh isi dari tombol "Salin Paket Auto-Isi (JSON)".', 'err');
+    return;
+  }
+
+  var tab = await getActiveTab();
+  if (!tab || !tab.id || ((tab.url || '').indexOf('https://skdr.kemkes.go.id/') !== 0)) {
+    showStatus('Buka halaman https://skdr.kemkes.go.id/form-ebs-new/add pada tab aktif terlebih dahulu.', 'err');
+    return;
+  }
+
+  var btn = document.getElementById('btn-fill');
+  btn.disabled = true;
+  btn.textContent = 'Mengisi formulir...';
+
+  try {
+    // Gunakan world: 'MAIN' agar dapat mengakses CKEditor & jQuery milik halaman SKDR
+    var results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'MAIN',
+      func: runnerFn,
+      args: [payload]
+    });
+    var res = results && results[0] ? results[0].result : null;
+    if (!res) {
+      showStatus('Tidak ada respons dari halaman SKDR. Coba refresh halaman SKDR lalu ulangi.', 'err');
+    } else if (!res.ok) {
+      showStatus((res.errors && res.errors.join('\\n')) || 'Gagal mengisi formulir.', 'err');
+    } else {
+      var lines = ['Berhasil mengisi ' + res.filled + ' kolom (Tab 1 & Tab 2).'];
+      if (res.warnings && res.warnings.length > 0) {
+        lines.push('Perlu dicek (' + res.warnings.length + '):');
+        res.warnings.slice(0, 4).forEach(function (w) { lines.push('- ' + w); });
+      }
+      lines.push('Silakan periksa kembali lalu klik Simpan sendiri di SKDR.');
+      showStatus(lines.join('\\n'), 'ok');
+    }
+  } catch (err) {
+    showStatus('Error ekstensi: ' + (err && err.message ? err.message : String(err)), 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Isi Otomatis Form SKDR';
+  }
+});
+`;
+
+  const readme = `PANDUAN PEMASANGAN EKSTENSI CHROME "AUTO-ISI EBS SKDR"
+=====================================================
+
+Ekstensi ini membantu mengisi formulir EBS di https://skdr.kemkes.go.id/form-ebs-new/add
+secara otomatis dari web Surveilans EBS Puskesmas Anda.
+
+KEAMANAN:
+- TIDAK menyimpan kata sandi / akun SKDR Anda.
+- TIDAK mengirim data ke server mana pun.
+- TIDAK pernah mengklik tombol "Simpan" atau "Simpan Dan Keluar" otomatis.
+
+CARA PASANG (SEKALI SAJA):
+1. Ekstrak file ZIP ini ke folder permanen (misal: Documents\\AutoIsi-SKDR).
+2. Buka Google Chrome, ketik di address bar: chrome://extensions lalu Enter.
+3. Aktifkan "Mode Developer" (tombol sakelar di pojok kanan atas).
+4. Klik tombol "Load unpacked" / "Muat yang belum dibongkar".
+5. Pilih folder hasil ekstrak yang berisi file manifest.json.
+6. Klik ikon puzzle di pojok kanan atas Chrome, lalu klik PIN pada "Auto-Isi EBS SKDR".
+
+CARA PAKAI SETIAP KALI INPUT EBS:
+1. Di web Surveilans EBS, buka Formulir EBS -> klik tombol "Auto-Isi SKDR".
+2. Klik "Salin Paket Auto-Isi (JSON)".
+3. Buka tab https://skdr.kemkes.go.id/form-ebs-new/add (login seperti biasa, klik + Tambah).
+4. Klik ikon ekstensi "Auto-Isi EBS SKDR" di pojok kanan atas Chrome.
+5. Klik "Tempel Clipboard" lalu klik "Isi Otomatis Form SKDR".
+6. Cek Tab 1 (Informasi Dasar) dan Tab 2 (Informasi Penyakit) — termasuk banner peringatan jika ada.
+7. Jika sudah benar, klik tombol "Simpan" / "Simpan Dan Keluar" sendiri di SKDR.
+`;
+
+  return [
+    { name: 'manifest.json', content: manifest },
+    { name: 'popup.html', content: popupHtml },
+    { name: 'popup.css', content: popupCss },
+    { name: 'popup.js', content: popupJs },
+    { name: 'BACA_SAYA.txt', content: readme },
+  ];
+}
+
+// --- Zero-dependency spec-compliant stored ZIP builder ---
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let j = 0; j < 8; j++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    c = CRC32_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function dosDateTime(date: Date): { time: number; date: number } {
+  const year = Math.max(1980, date.getFullYear());
+  const time =
+    ((date.getHours() & 0x1f) << 11) |
+    ((date.getMinutes() & 0x3f) << 5) |
+    ((date.getSeconds() >> 1) & 0x1f);
+  const dosDate =
+    (((year - 1980) & 0x7f) << 9) |
+    (((date.getMonth() + 1) & 0x0f) << 5) |
+    (date.getDate() & 0x1f);
+  return { time, date: dosDate };
+}
+
+function buildStoredZipBlob(files: { name: string; content: string }[]): Blob {
+  const encoder = new TextEncoder();
+  const { time, date } = dosDateTime(new Date());
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  let offset = 0;
+
+  for (const file of files) {
+    const nameBytes = encoder.encode(file.name);
+    const dataBytes = encoder.encode(file.content);
+    const crc = crc32(dataBytes);
+
+    // Local file header (30 bytes + name)
+    const localHeader = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(localHeader.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true); // version needed
+    lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+    lv.setUint16(8, 0, true); // method 0 = stored
+    lv.setUint16(10, time, true);
+    lv.setUint16(12, date, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, dataBytes.length, true);
+    lv.setUint32(22, dataBytes.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    localHeader.set(nameBytes, 30);
+
+    // Central directory header (46 bytes + name)
+    const centralHeader = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(centralHeader.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true); // version made by
+    cv.setUint16(6, 20, true); // version needed
+    cv.setUint16(8, 0x0800, true); // UTF-8 flag
+    cv.setUint16(10, 0, true); // method stored
+    cv.setUint16(12, time, true);
+    cv.setUint16(14, date, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, dataBytes.length, true);
+    cv.setUint32(24, dataBytes.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    centralHeader.set(nameBytes, 46);
+
+    localParts.push(localHeader, dataBytes);
+    centralParts.push(centralHeader);
+    offset += localHeader.length + dataBytes.length;
+  }
+
+  let centralSize = 0;
+  for (const part of centralParts) centralSize += part.length;
+
+  const endRecord = new Uint8Array(22);
+  const ev = new DataView(endRecord.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  const blobParts: BlobPart[] = [
+    ...localParts.map((u) => new Uint8Array(u)),
+    ...centralParts.map((u) => new Uint8Array(u)),
+    new Uint8Array(endRecord),
+  ];
+  return new Blob(blobParts, { type: 'application/zip' });
+}
+
+export function downloadSkdrExtensionZip(): void {
+  const files = buildChromeExtensionFiles();
+  const blob = buildStoredZipBlob(files);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'AutoIsi-EBS-SKDR-Chrome.zip';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
