@@ -21,6 +21,10 @@ import {
   formatTitleCaseDesa,
   inferDesaFromAlamat,
 } from './addressNormalizer';
+import {
+  buildStandardKlbAndActions,
+  resolvePelaporAndSourceForCases,
+} from './faskesDirectory';
 
 /**
  * Menghitung field Domisili Kasus (Provinsi, Kab/Kota, Kecamatan, & 17. Alamat Domisili Kasus)
@@ -383,11 +387,9 @@ export function generateEbsPayloadFromCases(
       .join('\n\n');
   }
 
-  const namaPelaporDefault = profile.namaPelapor
-    ? `${profile.namaPelapor} - ${profile.unitPelapor.replace(/^PKM\.?\s*/i, 'PKM ')}`
-    : '';
-
+  const pelaporResolved = resolvePelaporAndSourceForCases(sorted, profile);
   const domisili = computeDomisiliFromCases(sorted, profile);
+  const standardCD = buildStandardKlbAndActions(tanggalLaporan, buildPhbsText(primaryDiseaseRaw));
 
   return {
     tanggalLaporan,
@@ -396,12 +398,12 @@ export function generateEbsPayloadFromCases(
     kabKota: profile.kabKota || 'KAB. CIAMIS',
     kecamatan: profile.kecamatan || 'CIMARAGAS',
     unitPelapor: profile.unitPelapor || 'PKM. CIMARAGAS',
-    namaInstitusiPelapor: namaPelaporDefault,
-    noHpPelapor: profile.noHpPelapor || '',
+    namaInstitusiPelapor: pelaporResolved.namaInstitusiPelapor,
+    noHpPelapor: pelaporResolved.noHpPelapor,
     statusKejadian: 'Terverifikasi',
     tanggalRumorDiketahui: tanggalLaporan,
-    sumberInformasi: 'Petugas Puskesmas',
-    sumberVerifikasi: 'Petugas Puskesmas',
+    sumberInformasi: pelaporResolved.sumberInformasi,
+    sumberVerifikasi: pelaporResolved.sumberVerifikasi,
     provinsiDomisili: domisili.provinsiDomisili,
     kabKotaDomisili: domisili.kabKotaDomisili,
     kecamatanDomisili: domisili.kecamatanDomisili,
@@ -432,26 +434,7 @@ export function generateEbsPayloadFromCases(
     tanggalTatalaksana: tanggalLaporan,
     jenisTatalaksana,
 
-    memenuhiKriteriaKlb: 'Tidak',
-    formulirW1: '',
-    sumberW1: '',
-    tanggalFormulirW1: '',
-    skKlb: '',
-    tanggalKlbDimulai: '',
-    tanggalPe: '',
-    mobilisasiTgc: '',
-    tanggalMobilisasiTgc: '',
-    statusKlbSaatIni: '',
-    tanggalKlbBerakhir: '',
-    noIdKlb: '',
-
-    pengendalianFaktorRisiko: 'Ya',
-    tanggalPengendalianRisiko: tanggalLaporan,
-    uraianPengendalianRisiko: buildPhbsText(primaryDiseaseRaw),
-    komunikasiRisiko: 'Ya',
-    tanggalPenyuluhan: tanggalLaporan,
-    koordinasiLintasSektor: '',
-    tanggalKoordinasiLpLs: '',
+    ...standardCD,
 
     bnbaSnapshot: buildBnbaSnapshot(sorted),
   };

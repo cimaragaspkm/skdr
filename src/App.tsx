@@ -1695,6 +1695,7 @@ function AppShell() {
               onPrint={handlePrint}
               onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
               onGoToUpload={() => setActiveTab('upload')}
+              onGoToSettings={() => setActiveTab('pengaturan')}
               saving={saving}
             />
           ) : activeTab === 'alert' ? (
@@ -1762,6 +1763,14 @@ function AppShell() {
                   ? user.email.replace('@skdr.cimaragaspkm.id', '')
                   : user.email || ''
               }
+              detectedFaskesNames={Array.from(
+                new Set(
+                  [
+                    profile.unitPelapor,
+                    ...cases.map((c) => (c.namaFaskes || '').trim()),
+                  ].filter(Boolean),
+                ),
+              ).sort((a, b) => a.localeCompare(b))}
               onSaveProfile={handleSaveProfile}
               saving={saving}
             />

@@ -28,6 +28,7 @@ import type {
   W2ReportDoc,
 } from '../types';
 import { DEFAULT_KOP_TTD_CONFIG, normalizeKopTtdConfig } from '../utils/printAssets';
+import { normalizeFaskesContacts } from '../utils/faskesDirectory';
 import {
   aggregateCasesToW2,
   dailyCountsToIsoMap,
@@ -58,6 +59,7 @@ export function makeDefaultProfile(ownerId: string): UnitProfile {
     ttdKepalaDataUrl: '',
     stempelDataUrl: '',
     kopTtdConfig: { ...DEFAULT_KOP_TTD_CONFIG },
+    faskesContacts: [],
   };
 }
 
@@ -72,6 +74,7 @@ export async function loadUserProfile(uid: string): Promise<UnitProfile> {
         ...d,
         ownerId: uid,
         kopTtdConfig: normalizeKopTtdConfig(d.kopTtdConfig),
+        faskesContacts: normalizeFaskesContacts(d.faskesContacts),
       };
     }
     const def = makeDefaultProfile(uid);
@@ -109,6 +112,7 @@ export async function saveUserProfile(uid: string, profile: UnitProfile): Promis
       ttdKepalaDataUrl: (profile.ttdKepalaDataUrl || '').slice(0, 200000),
       stempelDataUrl: (profile.stempelDataUrl || '').slice(0, 280000),
       kopTtdConfig: safeConfig,
+      faskesContacts: normalizeFaskesContacts(profile.faskesContacts),
       updatedAt: serverTimestamp(),
     };
     if (snap.exists()) {

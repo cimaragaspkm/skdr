@@ -1,5 +1,6 @@
 import type { AgeSexBuckets, EbsFormPayload } from '../types';
 import { AGE_BUCKET_KEYS } from '../data/skdrCatalog';
+import { buildStandardKlbAndActions } from './faskesDirectory';
 
 export type YaTidakEmpty = '' | 'Tidak' | 'Ya';
 
@@ -88,10 +89,19 @@ export function buildSkdrAutoFillPayload(
   payload: EbsFormPayload,
   nomorEbsArsip = '',
 ): SkdrAutoFillPayload {
+  const baseDate = (payload.tanggalLaporan || payload.tanggalRumorDiketahui || '').trim();
+  const std = buildStandardKlbAndActions(baseDate, payload.uraianPengendalianRisiko || '');
+  const formW1 = payload.formulirW1 || std.formulirW1;
+  const skKlb = payload.skKlb || std.skKlb;
+  const skTgc = payload.mobilisasiTgc || std.mobilisasiTgc;
+  const faktorStatus = payload.pengendalianFaktorRisiko || std.pengendalianFaktorRisiko;
+  const komStatus = payload.komunikasiRisiko || std.komunikasiRisiko;
+  const lpStatus = payload.koordinasiLintasSektor || std.koordinasiLintasSektor;
+
   return {
     meta: {
       app: 'Surveilans EBS Puskesmas',
-      version: 1,
+      version: 2,
       generatedAt: new Date().toISOString(),
       nomorEbsArsip: (nomorEbsArsip || '').trim(),
     },
@@ -125,7 +135,7 @@ export function buildSkdrAutoFillPayload(
       tglDatangFaskes: payload.tanggalDatangFaskes || '',
       informasiKronologi: payload.informasiKronologi || '',
       lab: {
-        status: payload.pengambilanSpesimen || '',
+        status: payload.pengambilanSpesimen || 'Tidak',
         jmlPeriksa: payload.jumlahOrangDiperiksa || '',
         tglAmbil: payload.tanggalPengambilanSpesimen || '',
         tglKirim: payload.tanggalPengirimanSpesimen || '',
@@ -134,32 +144,42 @@ export function buildSkdrAutoFillPayload(
         jmlHasilPositif: payload.jumlahPositifLab || '',
       },
       tataLaksana: {
-        status: payload.dilakukanTatalaksana || '',
-        tgl: payload.tanggalTatalaksana || '',
-        jenis: payload.jenisTatalaksana || '',
+        status: payload.dilakukanTatalaksana || 'Ya',
+        tgl: payload.tanggalTatalaksana || baseDate,
+        jenis: payload.jenisTatalaksana || 'Pengobatan',
       },
       klb: {
-        memenuhiKriteria: payload.memenuhiKriteriaKlb || '',
-        formW1: payload.formulirW1 || '',
-        sumberW1: payload.sumberW1 || '',
-        tglW1: payload.tanggalFormulirW1 || '',
-        skKlb: payload.skKlb || '',
-        tglMulai: payload.tanggalKlbDimulai || '',
-        tglPe: payload.tanggalPe || '',
-        skTgc: payload.mobilisasiTgc || '',
-        tglTgc: payload.tanggalMobilisasiTgc || '',
+        memenuhiKriteria: payload.memenuhiKriteriaKlb || std.memenuhiKriteriaKlb,
+        formW1,
+        sumberW1: formW1 === 'Ya' ? payload.sumberW1 || '' : '',
+        tglW1: formW1 === 'Ya' ? payload.tanggalFormulirW1 || '' : '',
+        skKlb,
+        tglMulai: skKlb === 'Ya' ? payload.tanggalKlbDimulai || '' : '',
+        tglPe: payload.tanggalPe || std.tanggalPe,
+        skTgc,
+        tglTgc: skTgc === 'Ya' ? payload.tanggalMobilisasiTgc || std.tanggalMobilisasiTgc : '',
         statusKlb: payload.statusKlbSaatIni || '',
         tglAkhir: payload.tanggalKlbBerakhir || '',
         idKlb: payload.noIdKlb || '',
       },
       tindakan: {
-        faktorRisikoStatus: payload.pengendalianFaktorRisiko || '',
-        tglFaktorRisiko: payload.tanggalPengendalianRisiko || '',
-        uraianFaktorRisiko: payload.uraianPengendalianRisiko || '',
-        komunikasiRisikoStatus: payload.komunikasiRisiko || '',
-        tglPenyuluhan: payload.tanggalPenyuluhan || '',
-        koordinasiLintasStatus: payload.koordinasiLintasSektor || '',
-        tglKoordLp: payload.tanggalKoordinasiLpLs || '',
+        faktorRisikoStatus: faktorStatus,
+        tglFaktorRisiko:
+          faktorStatus === 'Ya'
+            ? payload.tanggalPengendalianRisiko || std.tanggalPengendalianRisiko
+            : '',
+        uraianFaktorRisiko:
+          faktorStatus === 'Ya'
+            ? payload.uraianPengendalianRisiko || std.uraianPengendalianRisiko
+            : '',
+        komunikasiRisikoStatus: komStatus,
+        tglPenyuluhan:
+          komStatus === 'Ya' ? payload.tanggalPenyuluhan || std.tanggalPenyuluhan : '',
+        koordinasiLintasStatus: lpStatus,
+        tglKoordLp:
+          lpStatus === 'Ya'
+            ? payload.tanggalKoordinasiLpLs || std.tanggalKoordinasiLpLs
+            : '',
       },
     },
   };
@@ -649,16 +669,21 @@ const SKDR_AUTOFILL_RUNNER_FN = String.raw`async function runSkdrEbsAutoFill(dat
   // C. Status KLB
   var klb = t2.klb || {};
   var klbVal = setYaTidak('l_klb', klb.memenuhiKriteria);
-  setYaTidak('l_formw1', klb.formW1);
-  setSelectByText('l_sumber_w1', klb.sumberW1, { label: 'Sumber W1' });
-  setInput('l_tgl_w1', klb.tglW1);
-  setYaTidak('l_sk_klb', klb.skKlb);
-  setInput('l_tgl_mulai', klb.tglMulai);
-  setInput('l_tgl_pe', klb.tglPe);
+  var w1Val = setYaTidak('l_formw1', klb.formW1);
+  if (w1Val === '1') {
+    setSelectByText('l_sumber_w1', klb.sumberW1, { label: 'Sumber W1' });
+    setInput('l_tgl_w1', klb.tglW1, { allowEmpty: true });
+  } else {
+    setSelectByText('l_sumber_w1', '', { clearIfEmpty: true, label: 'Sumber W1' });
+    setInput('l_tgl_w1', '', { allowEmpty: true });
+  }
+  var skKlbVal = setYaTidak('l_sk_klb', klb.skKlb);
+  setInput('l_tgl_mulai', skKlbVal === '1' ? klb.tglMulai : '', { allowEmpty: true });
+  setInput('l_tgl_pe', klb.tglPe, { allowEmpty: true });
   var tgcVal = setYaTidak('l_sk_tgc', klb.skTgc);
-  await sleep(120);
+  await sleep(150);
   if (tgcVal === '1') {
-    setInput('l_tgc_id', klb.tglTgc);
+    setInput('l_tgc_id', klb.tglTgc, { allowEmpty: true });
   }
   if (klbVal === '1') {
     setSelectByText('l_sts_klb_ebs', klb.statusKlb, { label: 'Status KLB' });
@@ -669,20 +694,20 @@ const SKDR_AUTOFILL_RUNNER_FN = String.raw`async function runSkdrEbsAutoFill(dat
   // D. Tindakan yang Sudah Dilakukan (menggunakan ID asli SKDR termasuk typo bawaan web)
   var td = t2.tindakan || {};
   var frVal = setYaTidak('l_sts_faktor_resiko', td.faktorRisikoStatus);
-  await sleep(100);
+  await sleep(150);
   if (frVal === '1') {
-    setInput('l_tgl_faktor_resiko', td.tglFaktorRisiko);
-    setInput('l_faktor_resiko', td.uraianFaktorRisiko);
+    setInput('l_tgl_faktor_resiko', td.tglFaktorRisiko, { allowEmpty: true });
+    setInput('l_faktor_resiko', td.uraianFaktorRisiko, { allowEmpty: true });
   }
   var komVal = setYaTidak('l_sts_kominikasi_resiko', td.komunikasiRisikoStatus);
-  await sleep(100);
+  await sleep(150);
   if (komVal === '1') {
-    setInput('l_tgl_penyuluhan', td.tglPenyuluhan);
+    setInput('l_tgl_penyuluhan', td.tglPenyuluhan, { allowEmpty: true });
   }
   var lpVal = setYaTidak('l_sts_kood_lintas', td.koordinasiLintasStatus);
-  await sleep(100);
+  await sleep(150);
   if (lpVal === '1') {
-    setInput('l_tgl_koord_lp', td.tglKoordLp);
+    setInput('l_tgl_koord_lp', td.tglKoordLp, { allowEmpty: true });
   }
 
   result.ok = true;

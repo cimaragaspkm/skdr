@@ -1,19 +1,29 @@
-import { RotateCcw, Save, Stamp, Upload } from 'lucide-react';
+import { Building2, Pencil, Plus, RotateCcw, Save, Stamp, Trash2, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { KAB_KOTA_OPTIONS, PROVINSI_OPTIONS } from '../data/skdrCatalog';
-import type { KopTtdConfig, UnitProfile } from '../types';
+import {
+  KAB_KOTA_OPTIONS,
+  PROVINSI_OPTIONS,
+  SUMBER_INFORMASI_OPTIONS,
+} from '../data/skdrCatalog';
+import type { FaskesContact, KopTtdConfig, UnitProfile } from '../types';
 import {
   DEFAULT_KOP_TTD_CONFIG,
   DEFAULT_PRINT_ASSET_URLS,
   normalizeKopTtdConfig,
   resizeImageFileToDataUrl,
 } from '../utils/printAssets';
+import {
+  formatPelaporLabel,
+  inferSumberInformasiFromFaskes,
+  normalizeFaskesContacts,
+} from '../utils/faskesDirectory';
 import { OfficialKopSurat, OfficialSignatureBlock } from './OfficialPrintParts';
 import { SearchSelect } from './SearchSelect';
 
 interface SettingsViewProps {
   profile: UnitProfile;
   userEmail: string;
+  detectedFaskesNames?: string[];
   onSaveProfile: (profile: UnitProfile) => Promise<void>;
   saving: boolean;
 }
@@ -68,23 +78,95 @@ function SliderRow({
 export function SettingsView({
   profile,
   userEmail,
+  detectedFaskesNames = [],
   onSaveProfile,
   saving,
 }: SettingsViewProps) {
   const [form, setForm] = useState<UnitProfile>(() => ({
     ...profile,
     kopTtdConfig: normalizeKopTtdConfig(profile.kopTtdConfig),
+    faskesContacts: normalizeFaskesContacts(profile.faskesContacts),
   }));
   const [savedOk, setSavedOk] = useState(false);
   const [assetError, setAssetError] = useState<string | null>(null);
   const [uploadingAsset, setUploadingAsset] = useState<AssetKey | null>(null);
+  const [fkNamaFaskes, setFkNamaFaskes] = useState('');
+  const [fkNamaKontak, setFkNamaKontak] = useState('');
+  const [fkNoHp, setFkNoHp] = useState('');
+  const [fkSumber, setFkSumber] = useState<string>('Klinik');
+  const [fkEditId, setFkEditId] = useState<string | null>(null);
+  const [fkNotice, setFkNotice] = useState<string | null>(null);
 
   useEffect(() => {
     setForm({
       ...profile,
       kopTtdConfig: normalizeKopTtdConfig(profile.kopTtdConfig),
+      faskesContacts: normalizeFaskesContacts(profile.faskesContacts),
     });
   }, [profile]);
+
+  const faskesContacts = normalizeFaskesContacts(form.faskesContacts);
+  const unregisteredFaskes = detectedFaskesNames.filter(
+    (name) =>
+      !faskesContacts.some(
+        (c) => c.namaFaskes.trim().toLowerCase() === name.trim().toLowerCase(),
+      ),
+  );
+
+  function resetFaskesEditor() {
+    setFkEditId(null);
+    setFkNamaFaskes('');
+    setFkNamaKontak('');
+    setFkNoHp('');
+    setFkSumber('Klinik');
+  }
+
+  function startEditFaskes(item: FaskesContact) {
+    setFkEditId(item.id);
+    setFkNamaFaskes(item.namaFaskes);
+    setFkNamaKontak(item.namaKontak);
+    setFkNoHp(item.noHp);
+    setFkSumber(item.sumberInformasi || inferSumberInformasiFromFaskes(item.namaFaskes));
+    setFkNotice(null);
+  }
+
+  async function persistFaskesList(nextList: FaskesContact[], message: string) {
+    const nextProfile: UnitProfile = {
+      ...form,
+      kopTtdConfig: normalizeKopTtdConfig(form.kopTtdConfig),
+      faskesContacts: normalizeFaskesContacts(nextList),
+    };
+    setForm(nextProfile);
+    await onSaveProfile(nextProfile);
+    setFkNotice(message);
+    window.setTimeout(() => setFkNotice(null), 3000);
+  }
+
+  async function handleSaveFaskesEntry() {
+    const namaFaskes = fkNamaFaskes.trim();
+    if (!namaFaskes) return;
+    const entry: FaskesContact = {
+      id: fkEditId || `fk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      namaFaskes: namaFaskes.slice(0, 120),
+      namaKontak: fkNamaKontak.trim().slice(0, 80),
+      noHp: fkNoHp.trim().slice(0, 30),
+      sumberInformasi: fkSumber || inferSumberInformasiFromFaskes(namaFaskes),
+    };
+    const nextList = fkEditId
+      ? faskesContacts.map((c) => (c.id === fkEditId ? entry : c))
+      : [...faskesContacts, entry];
+    resetFaskesEditor();
+    await persistFaskesList(
+      nextList,
+      fkEditId ? `Kontak "${entry.namaFaskes}" diperbarui & tersimpan.` : `Kontak "${entry.namaFaskes}" ditambahkan & tersimpan.`,
+    );
+  }
+
+  async function handleDeleteFaskes(id: string) {
+    const nextList = faskesContacts.filter((c) => c.id !== id);
+    if (fkEditId === id) resetFaskesEditor();
+    await persistFaskesList(nextList, 'Kontak faskes dihapus.');
+  }
 
   const cfg = normalizeKopTtdConfig(form.kopTtdConfig);
 
@@ -133,6 +215,7 @@ export function SettingsView({
     await onSaveProfile({
       ...form,
       kopTtdConfig: normalizeKopTtdConfig(form.kopTtdConfig),
+      faskesContacts: normalizeFaskesContacts(form.faskesContacts),
     });
     setSavedOk(true);
     window.setTimeout(() => setSavedOk(false), 2400);
@@ -318,6 +401,180 @@ export function SettingsView({
             />
           </div>
         </div>
+      </section>
+
+      {/* DIREKTORI KONTAK FASKES PELAPOR (EBS) */}
+      <section className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-[#0f4c5c]" />
+            <span>Direktori Kontak Faskes Pelapor (EBS)</span>
+          </h2>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Simpan nama PIC / narahubung, No. HP/WA, dan Sumber Informasi setiap faskes (contoh:{' '}
+            <strong>Demmy - Klinik Assyifa</strong> · sumber <strong>Klinik</strong>). Saat
+            membuat atau memisahkan Formulir EBS, nama pelapor, HP, dan Sumber Informasi akan
+            terisi otomatis.
+          </p>
+        </div>
+
+        {unregisteredFaskes.length > 0 && (
+          <div className="rounded-md bg-[#eef5f7] border border-[#d1e3e8] p-3 space-y-2">
+            <div className="text-xs font-medium text-[#0f4c5c]">
+              Faskes terdeteksi dari data kasus (klik untuk mengisi form tambah):
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {unregisteredFaskes.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => {
+                    setFkEditId(null);
+                    setFkNamaFaskes(name);
+                    setFkSumber(inferSumberInformasiFromFaskes(name));
+                    setFkNotice(null);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#0f4c5c] bg-white border border-[#0f4c5c]/30 rounded-md hover:bg-[#dcebef] transition-colors"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>{name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-slate-50 border border-slate-200 rounded-md p-3.5">
+          <div className="md:col-span-3">
+            <label className="block text-xs font-medium text-slate-700 mb-1">Nama Faskes *</label>
+            <input
+              type="text"
+              value={fkNamaFaskes}
+              onChange={(e) => {
+                const v = e.target.value;
+                setFkNamaFaskes(v);
+                if (!fkEditId && v.trim().length >= 3) {
+                  setFkSumber(inferSumberInformasiFromFaskes(v));
+                }
+              }}
+              placeholder="Contoh: Klinik Assyifa"
+              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md"
+            />
+          </div>
+          <div className="md:col-span-3">
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Nama Kontak / PIC
+            </label>
+            <input
+              type="text"
+              value={fkNamaKontak}
+              onChange={(e) => setFkNamaKontak(e.target.value)}
+              placeholder="Contoh: Demmy"
+              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-xs font-medium text-slate-700 mb-1">No. HP / WA</label>
+            <input
+              type="text"
+              value={fkNoHp}
+              onChange={(e) => setFkNoHp(e.target.value)}
+              placeholder="08xxxxxxxxxx"
+              className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-md"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Sumber Informasi SKDR
+            </label>
+            <SearchSelect
+              value={fkSumber}
+              onChange={(e) => setFkSumber(e.target.value)}
+              className="w-full px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-md"
+            >
+              {SUMBER_INFORMASI_OPTIONS.map((opt) => (
+                <option key={opt} value={opt}>{opt}</option>
+              ))}
+            </SearchSelect>
+          </div>
+          <div className="md:col-span-2 flex gap-1.5">
+            <button
+              type="button"
+              disabled={saving || !fkNamaFaskes.trim()}
+              onClick={() => void handleSaveFaskesEntry()}
+              className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-medium text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] disabled:opacity-50 whitespace-nowrap"
+            >
+              {fkEditId ? <Save className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+              <span>{fkEditId ? 'Simpan' : 'Tambah'}</span>
+            </button>
+            {fkEditId && (
+              <button
+                type="button"
+                onClick={resetFaskesEditor}
+                className="px-2.5 py-2 text-xs text-slate-600 bg-white border border-slate-300 rounded-md hover:bg-slate-100"
+              >
+                Batal
+              </button>
+            )}
+          </div>
+        </div>
+
+        {fkNotice && (
+          <div className="text-xs font-medium text-[#15803d]">{fkNotice}</div>
+        )}
+
+        {faskesContacts.length === 0 ? (
+          <div className="text-xs text-slate-500 border border-dashed border-slate-300 rounded-md p-4 text-center">
+            Belum ada kontak faskes tersimpan. Tambahkan di atas agar pelapor &amp; No. HP faskes
+            luar (seperti Klinik Assyifa) otomatis terisi di Formulir EBS.
+          </div>
+        ) : (
+          <div className="overflow-x-auto border border-slate-200 rounded-md">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th className="py-2 px-3 font-semibold">Format di Form EBS (#8)</th>
+                  <th className="py-2 px-3 font-semibold">No. HP / WA (#9)</th>
+                  <th className="py-2 px-3 font-semibold">Sumber Informasi (#12)</th>
+                  <th className="py-2 px-3 font-semibold text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {faskesContacts.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50/60">
+                    <td className="py-2 px-3">
+                      <div className="font-semibold text-slate-900">
+                        {formatPelaporLabel(item)}
+                      </div>
+                      <div className="text-[11px] text-slate-500">Faskes: {item.namaFaskes}</div>
+                    </td>
+                    <td className="py-2 px-3 font-mono text-slate-700">{item.noHp || '-'}</td>
+                    <td className="py-2 px-3 text-slate-700">{item.sumberInformasi}</td>
+                    <td className="py-2 px-3 text-right whitespace-nowrap space-x-1">
+                      <button
+                        type="button"
+                        onClick={() => startEditFaskes(item)}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#0f4c5c] bg-white border border-slate-200 rounded hover:bg-[#eef5f7]"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => void handleDeleteFaskes(item.id)}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#b91c1c] bg-white border border-slate-200 rounded hover:bg-[#fef2f2] disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Hapus</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {/* PENGELOLAAN LOGO KOP, TTD & STEMPEL */}

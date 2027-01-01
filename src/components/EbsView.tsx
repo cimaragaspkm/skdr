@@ -59,6 +59,11 @@ import { dmySortKey, formatAgeLabel, titleCasePlace } from '../utils/fileParser'
 import { downloadEbsPdf } from '../utils/pdfExport';
 import { scanTextForPotentialPii } from '../utils/videoBulletin';
 import { isSbmEbsReport } from '../utils/sbmToEbs';
+import {
+  buildStandardKlbAndActions,
+  formatPelaporLabel,
+  normalizeFaskesContacts,
+} from '../utils/faskesDirectory';
 import { generateAiFormNarrative } from '../services/aiService';
 import { CopyButton } from './CopyButton';
 import { PrintEbsForm } from './PrintEbsForm';
@@ -95,6 +100,7 @@ interface EbsViewProps {
   onPrint: () => void;
   onNotify?: (text: string, kind?: 'ok' | 'err') => void;
   onGoToUpload: () => void;
+  onGoToSettings?: () => void;
   saving: boolean;
 }
 
@@ -142,6 +148,7 @@ export function EbsView({
   onPrint,
   onNotify,
   onGoToUpload,
+  onGoToSettings,
   saving,
 }: EbsViewProps) {
   const [filterStatus, setFilterStatus] = useState<'semua' | 'perlu_update' | SkdrSyncStatus>('semua');
@@ -1255,13 +1262,63 @@ export function EbsView({
                         </SearchSelect>
                       </div>
                       <div>
-                        <label className="block text-xs text-slate-600 mb-1">Nama &amp; Institusi Pelapor *</label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="block text-xs text-slate-600">
+                            Nama &amp; Institusi Pelapor *
+                          </label>
+                          {onGoToSettings && (
+                            <button
+                              type="button"
+                              onClick={onGoToSettings}
+                              className="text-[11px] font-medium text-[#0f4c5c] hover:underline whitespace-nowrap"
+                            >
+                              Kelola Faskes
+                            </button>
+                          )}
+                        </div>
+                        {normalizeFaskesContacts(profile.faskesContacts).length > 0 && (
+                          <div className="mb-1.5">
+                            <SearchSelect
+                              value=""
+                              placeholder="Ambil cepat dari Direktori Faskes..."
+                              onChange={(e) => {
+                                const picked = normalizeFaskesContacts(profile.faskesContacts).find(
+                                  (c) => c.id === e.target.value,
+                                );
+                                if (!picked) return;
+                                onUpdateDraft({
+                                  ...draft,
+                                  payload: {
+                                    ...draft.payload,
+                                    namaInstitusiPelapor: formatPelaporLabel(picked),
+                                    noHpPelapor: picked.noHp || draft.payload.noHpPelapor,
+                                    sumberInformasi:
+                                      picked.sumberInformasi || draft.payload.sumberInformasi,
+                                    sumberVerifikasi: 'Petugas Puskesmas',
+                                  },
+                                });
+                                onNotify?.(
+                                  `Pelapor diisi dari "${picked.namaFaskes}" (${picked.sumberInformasi}).`,
+                                  'ok',
+                                );
+                              }}
+                              className="w-full px-2.5 py-1.5 text-xs border border-[#0f4c5c]/30 bg-[#eef5f7] text-[#0f4c5c] rounded-md"
+                            >
+                              <option value="">-- Ambil cepat dari Direktori Faskes --</option>
+                              {normalizeFaskesContacts(profile.faskesContacts).map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {formatPelaporLabel(c)} ({c.sumberInformasi})
+                                </option>
+                              ))}
+                            </SearchSelect>
+                          </div>
+                        )}
                         <div className="flex gap-1.5">
                           <input
                             type="text"
                             value={draft.payload.namaInstitusiPelapor}
                             onChange={(e) => updatePayload('namaInstitusiPelapor', e.target.value)}
-                            placeholder="Nama - PKM Cimaragas"
+                            placeholder="Demmy - Klinik Assyifa"
                             className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md"
                           />
                           <CopyButton compact label="Salin" text={draft.payload.namaInstitusiPelapor} />
@@ -1725,8 +1782,8 @@ export function EbsView({
                       </div>
                     </div>
 
-                    {/* Lab, Tatalaksana, KLB, Tindakan */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 pt-4 border-t border-slate-200">
+                    {/* A & B: Lab & Tatalaksana */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-5 pt-4 border-t border-slate-200">
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Pengambilan Spesimen</label>
                         <SearchSelect
@@ -1771,19 +1828,6 @@ export function EbsView({
                         </SearchSelect>
                       </div>
                       <div>
-                        <label className="block text-xs text-slate-600 mb-1">Memenuhi Kriteria KLB?</label>
-                        <SearchSelect
-                          value={draft.payload.memenuhiKriteriaKlb}
-                          onChange={(e) =>
-                            updatePayload('memenuhiKriteriaKlb', e.target.value as '' | 'Tidak' | 'Ya')
-                          }
-                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
-                        >
-                          <option value="Tidak">Tidak</option>
-                          <option value="Ya">Ya</option>
-                        </SearchSelect>
-                      </div>
-                      <div>
                         <label className="block text-xs text-slate-600 mb-1">Tanggal Tatalaksana</label>
                         <input
                           type="text"
@@ -1792,34 +1836,272 @@ export function EbsView({
                           className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-md"
                         />
                       </div>
-                      <div>
-                        <label className="block text-xs text-slate-600 mb-1">Tanggal Penyuluhan</label>
-                        <input
-                          type="text"
-                          value={draft.payload.tanggalPenyuluhan}
-                          onChange={(e) => updatePayload('tanggalPenyuluhan', e.target.value)}
-                          className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-md"
-                        />
-                      </div>
                     </div>
 
-                    <div className="mt-4">
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-medium text-slate-700">
-                          Uraian Pengendalian Faktor Risiko
-                        </label>
-                        <CopyButton
-                          compact
-                          label="Salin Uraian"
-                          text={draft.payload.uraianPengendalianRisiko}
+                    {/* C. STATUS KLB & D. TINDAKAN YANG SUDAH DILAKUKAN */}
+                    <div className="mt-5 pt-4 border-t border-slate-200 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-xs font-bold uppercase tracking-wide text-[#0f4c5c]">
+                          C. Status KLB (22–30) &amp; D. Tindakan yang Sudah Dilakukan (34–40)
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const baseDate =
+                              draft.payload.tanggalLaporan ||
+                              draft.payload.tanggalRumorDiketahui ||
+                              '';
+                            const std = buildStandardKlbAndActions(
+                              baseDate,
+                              draft.payload.uraianPengendalianRisiko,
+                            );
+                            onUpdateDraft({
+                              ...draft,
+                              payload: {
+                                ...draft.payload,
+                                ...std,
+                              },
+                            });
+                            onNotify?.(
+                              `Bagian C & D diisi standar SKDR (acuan tanggal ${baseDate || '-'}). Jangan lupa klik Simpan.`,
+                              'ok',
+                            );
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#0f4c5c] bg-[#eef5f7] border border-[#0f4c5c]/30 rounded hover:bg-[#dcebef] transition-colors whitespace-nowrap"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          <span>Isi Standar C &amp; D</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">22. Kriteria KLB?</label>
+                          <SearchSelect
+                            value={draft.payload.memenuhiKriteriaKlb}
+                            onChange={(e) =>
+                              updatePayload('memenuhiKriteriaKlb', e.target.value as '' | 'Tidak' | 'Ya')
+                            }
+                            className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md bg-white"
+                          >
+                            <option value="Tidak">Tidak</option>
+                            <option value="Ya">Ya</option>
+                          </SearchSelect>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">23. Formulir W1</label>
+                          <SearchSelect
+                            value={draft.payload.formulirW1}
+                            onChange={(e) => {
+                              const next = e.target.value as '' | 'Tidak' | 'Ya';
+                              onUpdateDraft({
+                                ...draft,
+                                payload: {
+                                  ...draft.payload,
+                                  formulirW1: next,
+                                  sumberW1: next === 'Ya' ? draft.payload.sumberW1 : '',
+                                  tanggalFormulirW1:
+                                    next === 'Ya' ? draft.payload.tanggalFormulirW1 : '',
+                                },
+                              });
+                            }}
+                            className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md bg-white"
+                          >
+                            <option value="Tidak">Tidak</option>
+                            <option value="Ya">Ya</option>
+                          </SearchSelect>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">26. SK KLB</label>
+                          <SearchSelect
+                            value={draft.payload.skKlb}
+                            onChange={(e) =>
+                              updatePayload('skKlb', e.target.value as '' | 'Tidak' | 'Ya')
+                            }
+                            className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md bg-white"
+                          >
+                            <option value="Tidak">Tidak</option>
+                            <option value="Ya">Ya</option>
+                          </SearchSelect>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">28. Tanggal PE</label>
+                          <input
+                            type="text"
+                            value={draft.payload.tanggalPe}
+                            onChange={(e) => updatePayload('tanggalPe', e.target.value)}
+                            placeholder="DD-MM-YYYY"
+                            className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-md"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">29. Mobilisasi TGC</label>
+                          <SearchSelect
+                            value={draft.payload.mobilisasiTgc}
+                            onChange={(e) =>
+                              updatePayload('mobilisasiTgc', e.target.value as '' | 'Tidak' | 'Ya')
+                            }
+                            className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md bg-white"
+                          >
+                            <option value="Ya">Ya</option>
+                            <option value="Tidak">Tidak</option>
+                          </SearchSelect>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">30. Tgl Mobilisasi TGC</label>
+                          <input
+                            type="text"
+                            value={draft.payload.tanggalMobilisasiTgc}
+                            onChange={(e) => updatePayload('tanggalMobilisasiTgc', e.target.value)}
+                            placeholder="DD-MM-YYYY"
+                            className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-md"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">
+                            34. Pengendalian Faktor Risiko
+                          </label>
+                          <SearchSelect
+                            value={draft.payload.pengendalianFaktorRisiko}
+                            onChange={(e) =>
+                              updatePayload(
+                                'pengendalianFaktorRisiko',
+                                e.target.value as '' | 'Tidak' | 'Ya',
+                              )
+                            }
+                            className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md bg-white"
+                          >
+                            <option value="Ya">Ya</option>
+                            <option value="Tidak">Tidak</option>
+                          </SearchSelect>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">
+                            35. Tgl Pengendalian Risiko
+                          </label>
+                          <input
+                            type="text"
+                            value={draft.payload.tanggalPengendalianRisiko}
+                            onChange={(e) =>
+                              updatePayload('tanggalPengendalianRisiko', e.target.value)
+                            }
+                            placeholder="DD-MM-YYYY"
+                            className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-md"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">
+                            37. Komunikasi Risiko
+                          </label>
+                          <SearchSelect
+                            value={draft.payload.komunikasiRisiko}
+                            onChange={(e) =>
+                              updatePayload('komunikasiRisiko', e.target.value as '' | 'Tidak' | 'Ya')
+                            }
+                            className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md bg-white"
+                          >
+                            <option value="Ya">Ya</option>
+                            <option value="Tidak">Tidak</option>
+                          </SearchSelect>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">
+                            38. Tanggal Penyuluhan
+                          </label>
+                          <input
+                            type="text"
+                            value={draft.payload.tanggalPenyuluhan}
+                            onChange={(e) => updatePayload('tanggalPenyuluhan', e.target.value)}
+                            placeholder="DD-MM-YYYY"
+                            className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-md"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">
+                            39. Koordinasi Lintas Sektor / LP
+                          </label>
+                          <SearchSelect
+                            value={draft.payload.koordinasiLintasSektor}
+                            onChange={(e) =>
+                              updatePayload(
+                                'koordinasiLintasSektor',
+                                e.target.value as '' | 'Tidak' | 'Ya',
+                              )
+                            }
+                            className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md bg-white"
+                          >
+                            <option value="Ya">Ya</option>
+                            <option value="Tidak">Tidak</option>
+                          </SearchSelect>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">
+                            40. Tgl Koordinasi LP/LS
+                          </label>
+                          <input
+                            type="text"
+                            value={draft.payload.tanggalKoordinasiLpLs}
+                            onChange={(e) =>
+                              updatePayload('tanggalKoordinasiLpLs', e.target.value)
+                            }
+                            placeholder="DD-MM-YYYY"
+                            className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-md"
+                          />
+                        </div>
+                      </div>
+
+                      {draft.payload.formulirW1 === 'Ya' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                          <div>
+                            <label className="block text-xs text-slate-600 mb-1">24. Sumber W1</label>
+                            <SearchSelect
+                              value={draft.payload.sumberW1}
+                              onChange={(e) =>
+                                updatePayload(
+                                  'sumberW1',
+                                  e.target.value as '' | 'Dinkes Kako' | 'Puskesmas',
+                                )
+                              }
+                              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md bg-white"
+                            >
+                              <option value="">- Pilih -</option>
+                              <option value="Puskesmas">Puskesmas</option>
+                              <option value="Dinkes Kako">Dinkes Kako</option>
+                            </SearchSelect>
+                          </div>
+                          <div>
+                            <label className="block text-xs text-slate-600 mb-1">
+                              25. Tanggal Formulir W1
+                            </label>
+                            <input
+                              type="text"
+                              value={draft.payload.tanggalFormulirW1}
+                              onChange={(e) => updatePayload('tanggalFormulirW1', e.target.value)}
+                              placeholder="DD-MM-YYYY"
+                              className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-md"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-xs font-medium text-slate-700">
+                            36. Uraian Pengendalian Faktor Risiko
+                          </label>
+                          <CopyButton
+                            compact
+                            label="Salin Uraian"
+                            text={draft.payload.uraianPengendalianRisiko}
+                          />
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={draft.payload.uraianPengendalianRisiko}
+                          onChange={(e) => updatePayload('uraianPengendalianRisiko', e.target.value)}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
                         />
                       </div>
-                      <textarea
-                        rows={2}
-                        value={draft.payload.uraianPengendalianRisiko}
-                        onChange={(e) => updatePayload('uraianPengendalianRisiko', e.target.value)}
-                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
-                      />
                     </div>
                   </div>
                 </div>

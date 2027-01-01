@@ -517,19 +517,33 @@ export function SkdrAutoFillModal({
                     </span>
                   </div>
                   <div className="px-4 py-2.5 grid grid-cols-3 gap-2">
-                    <span className="text-slate-500">Lab / Tata Laksana / KLB</span>
+                    <span className="text-slate-500">Lab / Tata Laksana</span>
                     <span className="col-span-2 font-medium text-slate-900">
                       Lab: {autoData.tab2.lab.status || '-'} · Tata Laksana:{' '}
-                      {autoData.tab2.tataLaksana.status || '-'} · KLB:{' '}
-                      {autoData.tab2.klb.memenuhiKriteria || '-'}
+                      {autoData.tab2.tataLaksana.status || '-'} (
+                      {autoData.tab2.tataLaksana.jenis || '-'} ·{' '}
+                      {autoData.tab2.tataLaksana.tgl || '-'})
                     </span>
                   </div>
                   <div className="px-4 py-2.5 grid grid-cols-3 gap-2">
-                    <span className="text-slate-500">Tindakan (Faktor / Kom / LP-LS)</span>
+                    <span className="text-slate-500">C. Status KLB (22–30)</span>
                     <span className="col-span-2 font-medium text-slate-900">
-                      Faktor Risiko: {autoData.tab2.tindakan.faktorRisikoStatus || '-'} ·
-                      Komunikasi: {autoData.tab2.tindakan.komunikasiRisikoStatus || '-'} · LP/LS:{' '}
-                      {autoData.tab2.tindakan.koordinasiLintasStatus || '-'}
+                      KLB: {autoData.tab2.klb.memenuhiKriteria || '-'} · W1:{' '}
+                      {autoData.tab2.klb.formW1 || '-'} · SK KLB:{' '}
+                      {autoData.tab2.klb.skKlb || '-'} · Tgl PE:{' '}
+                      {autoData.tab2.klb.tglPe || '-'} · TGC:{' '}
+                      {autoData.tab2.klb.skTgc || '-'} ({autoData.tab2.klb.tglTgc || '-'})
+                    </span>
+                  </div>
+                  <div className="px-4 py-2.5 grid grid-cols-3 gap-2">
+                    <span className="text-slate-500">D. Tindakan (34–40)</span>
+                    <span className="col-span-2 font-medium text-slate-900">
+                      Faktor Risiko: {autoData.tab2.tindakan.faktorRisikoStatus || '-'} (
+                      {autoData.tab2.tindakan.tglFaktorRisiko || '-'}) · Komunikasi:{' '}
+                      {autoData.tab2.tindakan.komunikasiRisikoStatus || '-'} (
+                      {autoData.tab2.tindakan.tglPenyuluhan || '-'}) · LP/LS:{' '}
+                      {autoData.tab2.tindakan.koordinasiLintasStatus || '-'} (
+                      {autoData.tab2.tindakan.tglKoordLp || '-'})
                     </span>
                   </div>
                 </div>

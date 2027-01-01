@@ -30,6 +30,14 @@ export interface KopTtdConfig {
   ttdGrayscale: boolean;
 }
 
+export interface FaskesContact {
+  id: string;
+  namaFaskes: string;
+  namaKontak: string;
+  noHp: string;
+  sumberInformasi: string;
+}
+
 export interface UnitProfile {
   ownerId: string;
   unitPelapor: string;
@@ -48,6 +56,7 @@ export interface UnitProfile {
   ttdKepalaDataUrl?: string;
   stempelDataUrl?: string;
   kopTtdConfig?: KopTtdConfig;
+  faskesContacts?: FaskesContact[];
 }
 
 export interface SkdrCaseRecord {

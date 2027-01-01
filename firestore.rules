@@ -41,7 +41,7 @@ service cloud.firestore {
           'ownerId', 'unitPelapor', 'jenisUnitPelapor', 'provinsi', 'kabKota', 'kecamatan',
           'namaPelapor', 'nipPelapor', 'noHpPelapor', 'namaKepala', 'nipKepala', 'alamatUnit',
           'logoDataUrl', 'ttdPelaporDataUrl', 'ttdKepalaDataUrl', 'stempelDataUrl', 'kopTtdConfig',
-          'createdAt', 'updatedAt'
+          'faskesContacts', 'createdAt', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
         && data.unitPelapor is string && data.unitPelapor.size() >= 1 && data.unitPelapor.size() <= 120
@@ -60,6 +60,7 @@ service cloud.firestore {
         && isOptionalString(data, 'ttdKepalaDataUrl', 200000)
         && isOptionalString(data, 'stempelDataUrl', 280000)
         && (!('kopTtdConfig' in data) || (data.kopTtdConfig is map && data.kopTtdConfig.keys().size() <= 25))
+        && (!('faskesContacts' in data) || (data.faskesContacts is list && data.faskesContacts.size() <= 50))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -231,7 +232,7 @@ service cloud.firestore {
           'unitPelapor', 'jenisUnitPelapor', 'provinsi', 'kabKota', 'kecamatan',
           'namaPelapor', 'nipPelapor', 'noHpPelapor', 'namaKepala', 'nipKepala',
           'alamatUnit', 'logoDataUrl', 'ttdPelaporDataUrl', 'ttdKepalaDataUrl',
-          'stempelDataUrl', 'kopTtdConfig', 'updatedAt'
+          'stempelDataUrl', 'kopTtdConfig', 'faskesContacts', 'updatedAt'
         ]);
       allow delete: if false;
     }

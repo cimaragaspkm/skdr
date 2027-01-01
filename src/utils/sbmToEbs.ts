@@ -1,5 +1,6 @@
 import type { EbsFormPayload, EbsReportDoc, SbmReportDoc, UnitProfile } from '../types';
 import { emptyAgeBuckets } from './surveillanceCopy';
+import { buildStandardKlbAndActions } from './faskesDirectory';
 
 export const SBM_SOURCE_LABEL = 'Surveilans Berbasis Masyarakat (SBM)';
 
@@ -144,27 +145,10 @@ export function generateEbsPayloadFromSbm(
     tanggalTatalaksana: sbm.sudahBerobat === 'Sudah' ? sbm.tanggalLapor : '',
     jenisTatalaksana: sbm.sudahBerobat === 'Sudah' ? 'Pengobatan' : '',
 
-    memenuhiKriteriaKlb: 'Tidak',
-    formulirW1: '',
-    sumberW1: '',
-    tanggalFormulirW1: '',
-    skKlb: '',
-    tanggalKlbDimulai: '',
-    tanggalPe: '',
-    mobilisasiTgc: '',
-    tanggalMobilisasiTgc: '',
-    statusKlbSaatIni: '',
-    tanggalKlbBerakhir: '',
-    noIdKlb: '',
-
-    pengendalianFaktorRisiko: 'Tidak',
-    tanggalPengendalianRisiko: '',
-    uraianPengendalianRisiko:
+    ...buildStandardKlbAndActions(
+      sbm.tanggalLapor,
       'Rencana tindak lanjut: koordinasi bidan desa/kader setempat, verifikasi lapangan, dan edukasi PHBS sesuai temuan.',
-    komunikasiRisiko: 'Ya',
-    tanggalPenyuluhan: sbm.tanggalLapor,
-    koordinasiLintasSektor: '',
-    tanggalKoordinasiLpLs: '',
+    ),
 
     bnbaSnapshot: [],
   };

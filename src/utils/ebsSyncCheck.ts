@@ -23,6 +23,7 @@ import {
   generateEbsPayloadFromCases,
   sumBuckets,
 } from './surveillanceCopy';
+import { resolvePelaporAndSource } from './faskesDirectory';
 
 export const UPDATE_SKDR_TAG = '[PERLU UPDATE SKDR]';
 
@@ -749,6 +750,7 @@ export function splitEbsDraftByFaskes(
     const reindexedBnba = group.bnbaItems.map((it, i) => ({ ...it, no: i + 1 }));
     let payload: EbsFormPayload;
 
+    const groupPelapor = resolvePelaporAndSource(group.label, profile);
     if (group.matchedCases.length === group.bnbaItems.length && group.matchedCases.length > 0) {
       const generated = generateEbsPayloadFromCases(group.matchedCases, profile, allCases);
       payload = {
@@ -757,9 +759,10 @@ export function splitEbsDraftByFaskes(
         tanggalRumorDiketahui:
           draft.payload.tanggalRumorDiketahui || generated.tanggalRumorDiketahui,
         statusKejadian: draft.payload.statusKejadian || generated.statusKejadian,
-        namaInstitusiPelapor:
-          draft.payload.namaInstitusiPelapor || generated.namaInstitusiPelapor,
-        noHpPelapor: draft.payload.noHpPelapor || generated.noHpPelapor,
+        namaInstitusiPelapor: groupPelapor.namaInstitusiPelapor,
+        noHpPelapor: groupPelapor.noHpPelapor,
+        sumberInformasi: groupPelapor.sumberInformasi,
+        sumberVerifikasi: groupPelapor.sumberVerifikasi,
         unitPelapor: draft.payload.unitPelapor || generated.unitPelapor,
         penyakitRumor: draft.payload.penyakitRumor || generated.penyakitRumor,
         penyakitTerverifikasi:
@@ -779,6 +782,10 @@ export function splitEbsDraftByFaskes(
       }
       payload = rebuildEbsSummaryFromBnba({
         ...draft.payload,
+        namaInstitusiPelapor: groupPelapor.namaInstitusiPelapor,
+        noHpPelapor: groupPelapor.noHpPelapor,
+        sumberInformasi: groupPelapor.sumberInformasi,
+        sumberVerifikasi: groupPelapor.sumberVerifikasi,
         jumlahKasus: reindexedBnba.length,
         pria,
         wanita,
