@@ -1696,6 +1696,7 @@ function AppShell() {
               onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
               onGoToUpload={() => setActiveTab('upload')}
               onGoToSettings={() => setActiveTab('pengaturan')}
+              onSaveProfile={handleSaveProfile}
               saving={saving}
             />
           ) : activeTab === 'alert' ? (

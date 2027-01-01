@@ -328,7 +328,9 @@ export function SettingsView({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">No. HP / WA Pelapor</label>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              No. HP / WA Pelapor Utama (PKM)
+            </label>
             <input
               type="text"
               value={form.noHpPelapor}
@@ -336,6 +338,9 @@ export function SettingsView({
               placeholder="08xxxxxxxxxx"
               className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-md"
             />
+            <p className="text-[11px] text-slate-500 mt-1">
+              Otomatis dipakai untuk semua formulir EBS {form.unitPelapor || 'Puskesmas'}.
+            </p>
           </div>
           <div className="md:col-span-2">
             <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -429,8 +434,11 @@ export function SettingsView({
                   key={name}
                   type="button"
                   onClick={() => {
+                    const isPkm = /\bpkm\b|puskesmas/i.test(name);
                     setFkEditId(null);
                     setFkNamaFaskes(name);
+                    setFkNamaKontak(isPkm ? form.namaPelapor || '' : '');
+                    setFkNoHp(isPkm ? form.noHpPelapor || '' : '');
                     setFkSumber(inferSumberInformasiFromFaskes(name));
                     setFkNotice(null);
                   }}

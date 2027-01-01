@@ -61,8 +61,11 @@ import { scanTextForPotentialPii } from '../utils/videoBulletin';
 import { isSbmEbsReport } from '../utils/sbmToEbs';
 import {
   buildStandardKlbAndActions,
+  findFaskesContact,
   formatPelaporLabel,
+  inferSumberInformasiFromFaskes,
   normalizeFaskesContacts,
+  resolvePelaporAndSource,
 } from '../utils/faskesDirectory';
 import { generateAiFormNarrative } from '../services/aiService';
 import { CopyButton } from './CopyButton';
@@ -101,6 +104,7 @@ interface EbsViewProps {
   onNotify?: (text: string, kind?: 'ok' | 'err') => void;
   onGoToUpload: () => void;
   onGoToSettings?: () => void;
+  onSaveProfile?: (next: UnitProfile) => Promise<void>;
   saving: boolean;
 }
 
@@ -149,6 +153,7 @@ export function EbsView({
   onNotify,
   onGoToUpload,
   onGoToSettings,
+  onSaveProfile,
   saving,
 }: EbsViewProps) {
   const [filterStatus, setFilterStatus] = useState<'semua' | 'perlu_update' | SkdrSyncStatus>('semua');
@@ -1325,17 +1330,105 @@ export function EbsView({
                         </div>
                       </div>
                       <div>
-                        <label className="block text-xs text-slate-600 mb-1">No. HP / WA Pelapor</label>
-                        <div className="flex gap-1.5">
-                          <input
-                            type="text"
-                            value={draft.payload.noHpPelapor}
-                            onChange={(e) => updatePayload('noHpPelapor', e.target.value)}
-                            placeholder="08xxxxxxxxxx"
-                            className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-md"
-                          />
-                          <CopyButton compact label="Salin" text={draft.payload.noHpPelapor} />
-                        </div>
+                        {(() => {
+                          const faskesTarget =
+                            (draftFaskesScope?.label || '').trim() ||
+                            (draft.payload.unitPelapor || '').trim() ||
+                            profile.unitPelapor ||
+                            'PKM. CIMARAGAS';
+                          const isPkm = /\bpkm\b|puskesmas/i.test(faskesTarget);
+                          const contacts = normalizeFaskesContacts(profile.faskesContacts);
+                          const matched =
+                            findFaskesContact(faskesTarget, contacts) ||
+                            findFaskesContact(draft.payload.namaInstitusiPelapor || '', contacts);
+                          const resolved = resolvePelaporAndSource(faskesTarget, profile);
+                          const savedDefaultHp = (matched?.noHp || (isPkm ? profile.noHpPelapor : '') || resolved.noHpPelapor || '').trim();
+                          const currentHp = (draft.payload.noHpPelapor || '').trim();
+                          const draftNamaPelapor = draft.payload.namaInstitusiPelapor || '';
+                          const draftSumberInfo = draft.payload.sumberInformasi || '';
+                          const canSaveDefault =
+                            Boolean(onSaveProfile) &&
+                            Boolean(currentHp) &&
+                            currentHp !== savedDefaultHp;
+                          const canApplyDefault = !currentHp && Boolean(savedDefaultHp);
+
+                          async function handleSaveDefaultHp() {
+                            if (!onSaveProfile || !currentHp) return;
+                            const nextContacts = matched
+                              ? contacts.map((c) =>
+                                  c.id === matched.id ? { ...c, noHp: currentHp } : c,
+                                )
+                              : [
+                                  ...contacts,
+                                  {
+                                    id: `fk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+                                    namaFaskes: faskesTarget.slice(0, 120),
+                                    namaKontak: (
+                                      draftNamaPelapor.split(/\s+-\s+/)[0]?.trim() ||
+                                      (isPkm ? profile.namaPelapor || '' : '')
+                                    ).slice(0, 80),
+                                    noHp: currentHp.slice(0, 30),
+                                    sumberInformasi:
+                                      draftSumberInfo ||
+                                      inferSumberInformasiFromFaskes(faskesTarget),
+                                  },
+                                ];
+                            await onSaveProfile({
+                              ...profile,
+                              noHpPelapor: isPkm ? currentHp.slice(0, 30) : profile.noHpPelapor,
+                              faskesContacts: nextContacts,
+                            });
+                            onNotify?.(
+                              `Nomor ${currentHp} disimpan sebagai default untuk "${faskesTarget}". Laporan berikutnya terisi otomatis.`,
+                              'ok',
+                            );
+                          }
+
+                          return (
+                            <>
+                              <div className="flex items-center justify-between gap-2 mb-1">
+                                <label className="block text-xs text-slate-600">
+                                  No. HP / WA Pelapor
+                                </label>
+                                {canSaveDefault && (
+                                  <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={() => void handleSaveDefaultHp()}
+                                    className="text-[11px] font-medium text-[#0f4c5c] hover:underline whitespace-nowrap disabled:opacity-50"
+                                  >
+                                    Simpan sbg Default {isPkm ? 'PKM' : faskesTarget.slice(0, 18)}
+                                  </button>
+                                )}
+                              </div>
+                              <div className="flex gap-1.5">
+                                <input
+                                  type="text"
+                                  value={draft.payload.noHpPelapor}
+                                  onChange={(e) => updatePayload('noHpPelapor', e.target.value)}
+                                  placeholder={savedDefaultHp || '08xxxxxxxxxx'}
+                                  className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-md"
+                                />
+                                <CopyButton compact label="Salin" text={draft.payload.noHpPelapor} />
+                              </div>
+                              {canApplyDefault && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updatePayload('noHpPelapor', savedDefaultHp);
+                                    onNotify?.(
+                                      `No. HP default "${faskesTarget}" (${savedDefaultHp}) diterapkan.`,
+                                      'ok',
+                                    );
+                                  }}
+                                  className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-[#0f4c5c] bg-[#eef5f7] border border-[#0f4c5c]/25 rounded hover:bg-[#dcebef] transition-colors"
+                                >
+                                  Pakai tersimpan: <span className="font-mono">{savedDefaultHp}</span>
+                                </button>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
                       <div>
                         <label className="block text-xs text-slate-600 mb-1">Unit Pelapor *</label>
@@ -2129,6 +2222,7 @@ export function EbsView({
           open={showAutoFill}
           onClose={() => setShowAutoFill(false)}
           payload={payloadWithEnrichedBnba || draft.payload}
+          profile={profile}
           nomorEbsResmi={draft.nomorEbsResmi}
           onNotify={onNotify}
         />

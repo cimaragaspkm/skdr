@@ -1,6 +1,6 @@
-import type { AgeSexBuckets, EbsFormPayload } from '../types';
+import type { AgeSexBuckets, EbsFormPayload, UnitProfile } from '../types';
 import { AGE_BUCKET_KEYS } from '../data/skdrCatalog';
-import { buildStandardKlbAndActions } from './faskesDirectory';
+import { buildStandardKlbAndActions, resolvePelaporAndSource } from './faskesDirectory';
 
 export type YaTidakEmpty = '' | 'Tidak' | 'Ya';
 
@@ -88,6 +88,7 @@ export interface SkdrValidationIssue {
 export function buildSkdrAutoFillPayload(
   payload: EbsFormPayload,
   nomorEbsArsip = '',
+  profile?: UnitProfile,
 ): SkdrAutoFillPayload {
   const baseDate = (payload.tanggalLaporan || payload.tanggalRumorDiketahui || '').trim();
   const std = buildStandardKlbAndActions(baseDate, payload.uraianPengendalianRisiko || '');
@@ -97,6 +98,13 @@ export function buildSkdrAutoFillPayload(
   const faktorStatus = payload.pengendalianFaktorRisiko || std.pengendalianFaktorRisiko;
   const komStatus = payload.komunikasiRisiko || std.komunikasiRisiko;
   const lpStatus = payload.koordinasiLintasSektor || std.koordinasiLintasSektor;
+
+  let resolvedNoHp = (payload.noHpPelapor || '').trim();
+  if (!resolvedNoHp && profile) {
+    const faskesHint = (payload.namaInstitusiPelapor || payload.unitPelapor || '').trim();
+    const resolved = resolvePelaporAndSource(faskesHint, profile);
+    resolvedNoHp = resolved.noHpPelapor || profile.noHpPelapor || '';
+  }
 
   return {
     meta: {
@@ -112,7 +120,7 @@ export function buildSkdrAutoFillPayload(
       kecamatan: payload.kecamatan || '',
       unitPelapor: payload.unitPelapor || '',
       namaPelapor: payload.namaInstitusiPelapor || '',
-      noHpPelapor: payload.noHpPelapor || '',
+      noHpPelapor: resolvedNoHp,
       statusKejadian: payload.statusKejadian || '',
       tglDiketahui: payload.tanggalRumorDiketahui || '',
       sumberInformasi: payload.sumberInformasi || '',
@@ -750,8 +758,9 @@ const SKDR_AUTOFILL_RUNNER_FN = String.raw`async function runSkdrEbsAutoFill(dat
 export function buildSkdrConsoleScript(
   payload: EbsFormPayload,
   nomorEbsArsip = '',
+  profile?: UnitProfile,
 ): string {
-  const data = buildSkdrAutoFillPayload(payload, nomorEbsArsip);
+  const data = buildSkdrAutoFillPayload(payload, nomorEbsArsip, profile);
   const safeJson = JSON.stringify(data, null, 2).replace(/<\//g, '<\\/');
   return `// Semi Auto-Isi Formulir EBS SKDR (${data.tab2.penyakitRumor || 'EBS'} — ${data.tab1.tglDiketahui || '-'})
 // Cara pakai: Buka https://skdr.kemkes.go.id/form-ebs-new/add -> F12 -> Tab Console -> Paste -> Enter

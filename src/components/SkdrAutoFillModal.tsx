@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { EbsFormPayload } from '../types';
+import type { EbsFormPayload, UnitProfile } from '../types';
 import {
   buildSkdrAutoFillPayload,
   buildSkdrConsoleScript,
@@ -24,6 +24,7 @@ interface SkdrAutoFillModalProps {
   open: boolean;
   onClose: () => void;
   payload: EbsFormPayload;
+  profile?: UnitProfile;
   nomorEbsResmi?: string;
   onNotify?: (text: string, kind?: 'ok' | 'err') => void;
 }
@@ -34,6 +35,7 @@ export function SkdrAutoFillModal({
   open,
   onClose,
   payload,
+  profile,
   nomorEbsResmi = '',
   onNotify,
 }: SkdrAutoFillModalProps) {
@@ -42,16 +44,16 @@ export function SkdrAutoFillModal({
   const [showScriptPreview, setShowScriptPreview] = useState(false);
 
   const autoData = useMemo(
-    () => buildSkdrAutoFillPayload(payload, nomorEbsResmi),
-    [payload, nomorEbsResmi],
+    () => buildSkdrAutoFillPayload(payload, nomorEbsResmi, profile),
+    [payload, nomorEbsResmi, profile],
   );
 
   const issues = useMemo(() => validateSkdrAutoFillPayload(autoData), [autoData]);
   const ageSums = useMemo(() => sumSkdrAgeBuckets(autoData), [autoData]);
   const jsonText = useMemo(() => JSON.stringify(autoData, null, 2), [autoData]);
   const consoleScript = useMemo(
-    () => buildSkdrConsoleScript(payload, nomorEbsArsipOrEmpty(nomorEbsResmi)),
-    [payload, nomorEbsResmi],
+    () => buildSkdrConsoleScript(payload, nomorEbsArsipOrEmpty(nomorEbsResmi), profile),
+    [payload, nomorEbsResmi, profile],
   );
 
   if (!open) return null;
