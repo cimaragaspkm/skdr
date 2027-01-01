@@ -6,6 +6,7 @@ import {
   Download,
   ExternalLink,
   Puzzle,
+  RefreshCw,
   ShieldCheck,
   Terminal,
   X,
@@ -29,7 +30,7 @@ interface SkdrAutoFillModalProps {
   onNotify?: (text: string, kind?: 'ok' | 'err') => void;
 }
 
-type ModalTab = 'extension' | 'console' | 'review';
+type ModalTab = 'extension' | 'batch' | 'console' | 'review';
 
 export function SkdrAutoFillModal({
   open,
@@ -162,7 +163,19 @@ export function SkdrAutoFillModal({
             }`}
           >
             <Puzzle className="w-3.5 h-3.5" />
-            <span>Ekstensi Chrome (Disarankan)</span>
+            <span>Ekstensi Chrome (v1.1)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('batch')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-t-lg border border-b-0 transition-colors ${
+              tab === 'batch'
+                ? 'bg-white text-[#0f4c5c] border-slate-200 -mb-px pb-[9px]'
+                : 'bg-transparent text-slate-600 border-transparent hover:text-slate-900'
+            }`}
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Hapus &ldquo;Belum diupdate&rdquo;</span>
           </button>
           <button
             type="button"
@@ -248,7 +261,7 @@ export function SkdrAutoFillModal({
                     className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 text-xs font-semibold text-[#0f4c5c] bg-white border border-[#0f4c5c]/40 rounded-lg hover:bg-[#eef5f7] transition-colors"
                   >
                     <Download className="w-4 h-4" />
-                    <span>Download Ekstensi (.zip)</span>
+                    <span>Download Ekstensi v1.1 (.zip)</span>
                   </button>
                 </div>
               </div>
@@ -569,6 +582,109 @@ export function SkdrAutoFillModal({
                     AJAX Kecamatan Domisili, editor teks kaya CKEditor kronologi, 22 kolom umur, dan
                     typo bawaan ID SKDR (<code>l_sts_kominikasi_resiko</code>,{' '}
                     <code>l_sts_kood_lintas</code>).
+                  </li>
+                </ul>
+              </div>
+            </>
+          )}
+
+          {tab === 'batch' && (
+            <>
+              <div className="rounded-lg border border-[#0f4c5c]/25 bg-[#eef5f7] p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1 max-w-lg">
+                  <div className="text-xs font-bold uppercase tracking-wide text-[#0f4c5c]">
+                    Otomatis Klik Edit &rarr; Simpan Dan Keluar (Ekstensi v1.1)
+                  </div>
+                  <p className="text-xs text-slate-700 leading-relaxed">
+                    Khusus di halaman daftar{' '}
+                    <span className="font-mono">skdr.kemkes.go.id/form-ebs-new</span> untuk
+                    menghilangkan tulisan <strong>&ldquo;Belum diupdate&rdquo;</strong> satu per satu
+                    secara otomatis. Fitur ini ada di dalam <strong>Ekstensi Chrome v1.1</strong>{' '}
+                    karena prosesnya berpindah halaman dari Daftar &rarr; Edit &rarr; kembali ke
+                    Daftar (script Console F12 akan terhenti saat halaman reload).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDownloadZip}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#0f4c5c] rounded-lg hover:bg-[#0a3642] transition-colors shrink-0"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Ekstensi v1.1 (.zip)</span>
+                </button>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 p-4 space-y-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-800">
+                  Cara Update dari v1.0 (Bila Sudah Pernah Pasang)
+                </h3>
+                <ol className="text-xs text-slate-700 space-y-1.5 list-decimal pl-5 leading-relaxed">
+                  <li>
+                    Ekstrak file ZIP v1.1 di atas ke folder ekstensi lama Anda (pilih{' '}
+                    <strong>Replace / Timpa semua file</strong>).
+                  </li>
+                  <li>
+                    Buka{' '}
+                    <code className="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200">
+                      chrome://extensions
+                    </code>{' '}
+                    lalu klik tombol <strong>Reload (panah melingkar)</strong> pada{' '}
+                    <strong>Auto-Isi EBS SKDR</strong>.
+                  </li>
+                  <li>
+                    Refresh tab{' '}
+                    <a
+                      href="https://skdr.kemkes.go.id/form-ebs-new"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#0f4c5c] hover:underline"
+                    >
+                      skdr.kemkes.go.id/form-ebs-new
+                    </a>
+                    .
+                  </li>
+                </ol>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 p-4 space-y-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-800">
+                  Cara Pakai untuk Menghapus &ldquo;Belum diupdate&rdquo;
+                </h3>
+                <ol className="text-xs text-slate-700 space-y-1.5 list-decimal pl-5 leading-relaxed">
+                  <li>
+                    Buka halaman daftar{' '}
+                    <span className="font-mono">skdr.kemkes.go.id/form-ebs-new</span> dan tunggu
+                    tabel data selesai muncul.
+                  </li>
+                  <li>
+                    Klik ikon ekstensi <strong>Auto-Isi EBS SKDR</strong> di kanan atas Chrome —
+                    otomatis membuka tab <strong>Hapus &ldquo;Belum diupdate&rdquo;</strong> dan
+                    menampilkan jumlah barisnya.
+                  </li>
+                  <li>
+                    Pilih batas maksimal baris (<strong>5</strong>, <strong>10</strong>,{' '}
+                    <strong>20</strong>, atau <strong>Semua</strong>).
+                  </li>
+                  <li>
+                    Klik <strong>Mulai Edit &rarr; Simpan &amp; Keluar</strong>. Bilah progres akan
+                    muncul di pojok kanan bawah layar SKDR lengkap dengan tombol merah{' '}
+                    <strong>Hentikan</strong>.
+                  </li>
+                </ol>
+              </div>
+
+              <div className="rounded-lg border border-[#fde68a] bg-[#fffbeb] p-3.5 text-xs text-[#92400e] space-y-1">
+                <div className="font-bold">Catatan Keamanan &amp; Validasi:</div>
+                <ul className="list-disc pl-5 space-y-0.5 leading-relaxed">
+                  <li>
+                    Pada halaman tambah baru (<code>/form-ebs-new/add</code>), ekstensi{' '}
+                    <strong>tetap tidak pernah</strong> mengklik Simpan otomatis.
+                  </li>
+                  <li>
+                    Jika ada baris lama yang gagal validasi SKDR (misalnya kolom{' '}
+                    <em>Prop/Kab Domisili</em> bernilai <code>0</code> atau tanggal &gt; 30 hari),
+                    ekstensi otomatis <strong>melewati baris tersebut</strong> dan mencatatnya agar
+                    tidak macet — silakan cek baris yang dilewati secara manual.
                   </li>
                 </ul>
               </div>

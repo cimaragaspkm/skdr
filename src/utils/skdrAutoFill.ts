@@ -782,11 +782,18 @@ export function buildChromeExtensionFiles(): { name: string; content: string }[]
     {
       manifest_version: 3,
       name: 'Auto-Isi EBS SKDR (Puskesmas)',
-      version: '1.0.0',
+      version: '1.1.0',
       description:
-        'Semi auto-isi formulir EBS di skdr.kemkes.go.id/form-ebs-new/add dari data Surveilans EBS. Tidak menyimpan kata sandi & tidak pernah klik Simpan otomatis.',
-      permissions: ['activeTab', 'scripting'],
+        'Semi auto-isi formulir EBS di skdr.kemkes.go.id/form-ebs-new/add dan pembersih status "Belum diupdate" (Edit -> Simpan Dan Keluar). Tidak menyimpan kata sandi.',
+      permissions: ['activeTab', 'scripting', 'storage'],
       host_permissions: ['https://skdr.kemkes.go.id/*'],
+      content_scripts: [
+        {
+          matches: ['https://skdr.kemkes.go.id/form-ebs-new*'],
+          js: ['content.js'],
+          run_at: 'document_idle',
+        },
+      ],
       action: {
         default_popup: 'popup.html',
         default_title: 'Auto-Isi EBS SKDR',
@@ -795,6 +802,369 @@ export function buildChromeExtensionFiles(): { name: string; content: string }[]
     null,
     2,
   );
+
+  const contentJs = `(function () {
+  var STORAGE_KEY = 'ebsBatchUpdate';
+  var MAX_RUN_MS = 15 * 60 * 1000;
+
+  function norm(s) {
+    return String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();
+  }
+
+  function escapeHtml(text) {
+    return String(text == null ? '' : text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function isAddPage() {
+    return /\\/form-ebs-new\\/add(\\/|\\?|$)/i.test(location.pathname + location.search);
+  }
+
+  function isListPage() {
+    var p = location.pathname.replace(/\\/+$/, '');
+    return /\\/form-ebs-new$/i.test(p);
+  }
+
+  function isEditPage() {
+    if (isAddPage()) return false;
+    return /\\/form-ebs-new\\/edit/i.test(location.pathname) ||
+      Boolean(document.querySelector('button[name="l_save"][value="Simpan_Quit"]'));
+  }
+
+  function sleep(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  function getState() {
+    return new Promise(function (resolve) {
+      try {
+        chrome.storage.local.get([STORAGE_KEY], function (res) {
+          resolve(res && res[STORAGE_KEY] ? res[STORAGE_KEY] : null);
+        });
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  function setState(next) {
+    return new Promise(function (resolve) {
+      var obj = {};
+      obj[STORAGE_KEY] = next;
+      try {
+        chrome.storage.local.set(obj, function () { resolve(); });
+      } catch (e) {
+        resolve();
+      }
+    });
+  }
+
+  function clearBar() {
+    var el = document.getElementById('skdr-ebs-batch-bar');
+    if (el) el.remove();
+  }
+
+  function renderBar(state, noteOverride) {
+    if (!state) { clearBar(); return; }
+    if (!state.active && state.dismissed) { clearBar(); return; }
+    var el = document.getElementById('skdr-ebs-batch-bar');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'skdr-ebs-batch-bar';
+      el.style.cssText =
+        'position:fixed;right:18px;bottom:18px;z-index:999999;max-width:390px;min-width:290px;' +
+        'background:' + (state.active ? '#0f4c5c' : '#14532d') + ';color:#fff;padding:13px 15px;' +
+        'border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,0.28);' +
+        'font-family:system-ui,-apple-system,sans-serif;font-size:12px;line-height:1.45;';
+      document.body.appendChild(el);
+    } else {
+      el.style.background = state.active ? '#0f4c5c' : '#14532d';
+    }
+
+    var totalTarget = state.maxCount >= 999 ? 'Semua' : String(state.maxCount);
+    var title = state.active
+      ? 'Auto Edit & Simpan Berjalan'
+      : (state.stoppedByUser ? 'Auto Edit & Simpan Dihentikan' : 'Auto Edit & Simpan Selesai');
+    var detail = noteOverride || (
+      'Selesai: <strong>' + (state.done || 0) + '</strong> / ' + totalTarget +
+      ' &middot; Dilewati: <strong>' + (state.skipped || 0) + '</strong>' +
+      (state.currentLabel ? '<div style="margin-top:4px;opacity:0.9;">' + escapeHtml(state.currentLabel) + '</div>' : '')
+    );
+    var skippedHtml = '';
+    if (!state.active && state.skippedItems && state.skippedItems.length > 0) {
+      skippedHtml =
+        '<div style="margin-top:6px;padding:6px 8px;background:rgba(251,191,36,0.2);border:1px solid rgba(251,191,36,0.55);border-radius:6px;font-size:11px;color:#fef3c7;">' +
+        '<strong>Baris dilewati:</strong><ul style="margin:3px 0 0 14px;padding:0;">' +
+        state.skippedItems.slice(0, 4).map(function (it) { return '<li>' + escapeHtml(it) + '</li>'; }).join('') +
+        (state.skippedItems.length > 4 ? '<li>...dan ' + (state.skippedItems.length - 4) + ' lainnya</li>' : '') +
+        '</ul></div>';
+    }
+    var actionBtn = state.active
+      ? '<button type="button" id="skdr-batch-stop" style="background:#dc2626;border:none;color:#fff;border-radius:5px;padding:4px 10px;cursor:pointer;font-size:11px;font-weight:700;">Hentikan</button>'
+      : '<button type="button" id="skdr-batch-close" style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:5px;padding:4px 10px;cursor:pointer;font-size:11px;font-weight:600;">Tutup</button>';
+
+    el.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
+      '<strong style="font-size:13px;">' + title + '</strong>' + actionBtn +
+      '</div><div style="margin-top:6px;">' + detail + '</div>' + skippedHtml;
+
+    var stopBtn = document.getElementById('skdr-batch-stop');
+    if (stopBtn) {
+      stopBtn.onclick = async function () {
+        var cur = await getState();
+        if (cur) {
+          cur.active = false;
+          cur.stoppedByUser = true;
+          cur.currentLabel = '';
+          await setState(cur);
+          renderBar(cur);
+        }
+      };
+    }
+    var closeBtn = document.getElementById('skdr-batch-close');
+    if (closeBtn) {
+      closeBtn.onclick = async function () {
+        var cur = await getState();
+        if (cur) {
+          cur.dismissed = true;
+          await setState(cur);
+        }
+        clearBar();
+      };
+    }
+  }
+
+  function findEditTrigger(tr) {
+    var links = tr.querySelectorAll('a, button');
+    for (var i = 0; i < links.length; i++) {
+      var el = links[i];
+      var txt = norm(el.textContent).toLowerCase();
+      var href = el.getAttribute('href') || '';
+      if (txt === 'edit' || txt.indexOf('edit') === 0 || /\\/form-ebs-new\\/edit/i.test(href)) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function getRowLabel(tr) {
+    var tds = tr.querySelectorAll('td');
+    var parts = [];
+    for (var i = 0; i < tds.length; i++) {
+      var t = norm(tds[i].textContent);
+      if (/^\\d{4}-\\d{2}-\\d{2}$/.test(t) || /^\\d{2}-\\d{2}-\\d{4}$/.test(t)) {
+        if (parts.length < 3) parts.push(t);
+      } else if (t.length >= 3 && t.length <= 42 && !/belum diupdate|edit|hapus|terverifikasi/i.test(t) && !/^\\d+$/.test(t)) {
+        if (parts.length < 2) parts.push(t);
+      }
+    }
+    return parts.join(' · ') || 'Baris EBS';
+  }
+
+  function extractEditUrl(el) {
+    if (!el) return '';
+    var href = el.getAttribute('href') || '';
+    if (href && href !== '#' && !/^javascript:/i.test(href)) {
+      try { return new URL(href, location.href).href; } catch (e) {}
+    }
+    var dataUrl = el.getAttribute('data-url') || el.getAttribute('data-href') || '';
+    if (dataUrl) {
+      try { return new URL(dataUrl, location.href).href; } catch (e) {}
+    }
+    var onclk = el.getAttribute('onclick') || '';
+    var m = onclk.match(/https?:\\/\\/[^'"\\s)]+|\\/form-ebs-new\\/edit[^'"\\s)]*/i);
+    if (m) {
+      try { return new URL(m[0], location.href).href; } catch (e) {}
+    }
+    return '';
+  }
+
+  function scanPendingRows(visited) {
+    var seen = visited || [];
+    var rows = document.querySelectorAll('table tbody tr');
+    var found = [];
+    for (var i = 0; i < rows.length; i++) {
+      var tr = rows[i];
+      var text = norm(tr.textContent).toLowerCase();
+      if (text.indexOf('belum diupdate') === -1) continue;
+      var trigger = findEditTrigger(tr);
+      if (!trigger) continue;
+      var editUrl = extractEditUrl(trigger);
+      var key = editUrl || norm(tr.textContent).slice(0, 120);
+      if (seen.indexOf(key) !== -1) continue;
+      found.push({ tr: tr, trigger: trigger, editUrl: editUrl, key: key, label: getRowLabel(tr) });
+    }
+    return found;
+  }
+
+  // Expose helper for popup scan via scripting
+  window.__skdrScanPendingCount = function () {
+    return scanPendingRows([]).length;
+  };
+
+  async function waitForListRows() {
+    for (var i = 0; i < 30; i++) {
+      var rows = document.querySelectorAll('table tbody tr');
+      if (rows.length > 0 && !/loading|memuat/i.test(norm(rows[0].textContent))) {
+        return true;
+      }
+      await sleep(400);
+    }
+    return false;
+  }
+
+  async function handleBatchTick() {
+    if (isAddPage()) return; // Safety: jangan pernah auto-Simpan di halaman Tambah Baru!
+    var state = await getState();
+    if (!state) return;
+
+    if (!state.active) {
+      if (!state.dismissed) renderBar(state);
+      return;
+    }
+
+    if (Date.now() - (state.startedAt || 0) > MAX_RUN_MS) {
+      state.active = false;
+      state.currentLabel = 'Batas waktu 15 menit tercapai.';
+      await setState(state);
+      renderBar(state);
+      return;
+    }
+
+    // === HALAMAN DAFTAR ===
+    if (isListPage()) {
+      if (state.phase === 'saving') {
+        state.done = (state.done || 0) + 1;
+        state.phase = 'list';
+        await setState(state);
+      }
+      renderBar(state, 'Memuat daftar EBS... (Selesai: <strong>' + (state.done || 0) + '</strong>)');
+      await waitForListRows();
+      await sleep(700);
+
+      // Re-check apakah dihentikan saat menunggu tabel
+      state = await getState();
+      if (!state || !state.active) { if (state) renderBar(state); return; }
+
+      var processed = (state.done || 0) + (state.skipped || 0);
+      if (processed >= (state.maxCount || 10)) {
+        state.active = false;
+        state.currentLabel = 'Target jumlah baris sudah tercapai.';
+        await setState(state);
+        renderBar(state);
+        return;
+      }
+
+      var pending = scanPendingRows(state.visitedUrls || []);
+      if (pending.length === 0) {
+        state.active = false;
+        state.currentLabel = 'Tidak ada lagi baris "Belum diupdate" di halaman ini.';
+        await setState(state);
+        renderBar(state);
+        return;
+      }
+
+      var next = pending[0];
+      state.visitedUrls = (state.visitedUrls || []).concat([next.key]).slice(-200);
+      state.phase = 'editing';
+      state.currentLabel = 'Membuka Edit: ' + next.label;
+      state.returnUrl = location.href;
+      await setState(state);
+      renderBar(state);
+
+      await sleep(Math.max(800, Number(state.delayMs || 1500)));
+      state = await getState();
+      if (!state || !state.active) { if (state) renderBar(state); return; }
+
+      if (next.editUrl) {
+        location.href = next.editUrl;
+      } else {
+        next.trigger.click();
+      }
+      return;
+    }
+
+    // === HALAMAN EDIT ===
+    if (isEditPage()) {
+      if (state.phase === 'saving') {
+        // Reload kembali ke halaman Edit -> kemungkinan validasi SKDR menolak simpan
+        state.skipped = (state.skipped || 0) + 1;
+        state.skippedItems = (state.skippedItems || []).concat([
+          (state.currentLabel || 'Baris EBS') + ' (gagal validasi SKDR)'
+        ]);
+        state.phase = 'list';
+        await setState(state);
+        renderBar(state, 'Dilewati karena perlu dicek manual. Kembali ke daftar...');
+        await sleep(1200);
+        location.href = state.returnUrl || 'https://skdr.kemkes.go.id/form-ebs-new';
+        return;
+      }
+
+      if (state.phase === 'editing') {
+        renderBar(state, 'Menyiapkan Simpan Dan Keluar: ' + escapeHtml(state.currentLabel || ''));
+        var saveBtn = null;
+        for (var j = 0; j < 25; j++) {
+          saveBtn = document.querySelector('button[name="l_save"][value="Simpan_Quit"]');
+          if (saveBtn) break;
+          await sleep(400);
+        }
+        // Tunggu jQuery/Select2/CKEditor halaman Edit stabil
+        await sleep(1400);
+
+        state = await getState();
+        if (!state || !state.active) { if (state) renderBar(state); return; }
+
+        if (!saveBtn) {
+          state.skipped = (state.skipped || 0) + 1;
+          state.skippedItems = (state.skippedItems || []).concat([
+            (state.currentLabel || 'Baris EBS') + ' (tombol Simpan Dan Keluar tidak ditemukan)'
+          ]);
+          state.phase = 'list';
+          await setState(state);
+          location.href = state.returnUrl || 'https://skdr.kemkes.go.id/form-ebs-new';
+          return;
+        }
+
+        state.phase = 'saving';
+        state.saveClickedAt = Date.now();
+        await setState(state);
+        renderBar(state, 'Mengklik <strong>Simpan Dan Keluar</strong>...');
+        saveBtn.click();
+
+        // Jaga-jaga bila validasi JS di sisi klien menahan redirect tanpa reload
+        setTimeout(async function () {
+          var after = await getState();
+          if (after && after.active && after.phase === 'saving' && isEditPage()) {
+            after.skipped = (after.skipped || 0) + 1;
+            after.skippedItems = (after.skippedItems || []).concat([
+              (after.currentLabel || 'Baris EBS') + ' (tertahan di halaman Edit)'
+            ]);
+            after.phase = 'list';
+            await setState(after);
+            location.href = after.returnUrl || 'https://skdr.kemkes.go.id/form-ebs-new';
+          }
+        }, 9000);
+      }
+    }
+  }
+
+  // Jalankan saat halaman selesai dimuat & saat pesan start diterima dari popup
+  handleBatchTick();
+  try {
+    chrome.runtime.onMessage.addListener(function (msg, _sender, sendResponse) {
+      if (msg && msg.type === 'START_BATCH') {
+        handleBatchTick();
+        sendResponse({ ok: true });
+      } else if (msg && msg.type === 'SCAN_PENDING') {
+        sendResponse({ count: scanPendingRows([]).length, isList: isListPage() });
+      }
+    });
+  } catch (e) {}
+})();
+`;
 
   const popupHtml = `<!doctype html>
 <html lang="id">
@@ -805,10 +1175,16 @@ export function buildChromeExtensionFiles(): { name: string; content: string }[]
 </head>
 <body>
   <div class="header">
-    <div class="title">Auto-Isi EBS SKDR</div>
-    <div class="sub">Semi Auto-Pilot • Aman (tidak auto-Simpan)</div>
+    <div class="title">Auto-Isi EBS SKDR <span class="ver">v1.1</span></div>
+    <div class="sub">Isi form baru &amp; bersihkan status &ldquo;Belum diupdate&rdquo;</div>
   </div>
-  <div class="body">
+  <div class="tabs">
+    <button id="tab-fill" type="button" class="tab active">Auto-Isi Form Baru</button>
+    <button id="tab-batch" type="button" class="tab">Hapus &ldquo;Belum diupdate&rdquo;</button>
+  </div>
+
+  <!-- PANEL 1: AUTO-ISI FORM BARU -->
+  <div id="panel-fill" class="body">
     <div id="page-check" class="notice">Memeriksa tab aktif...</div>
     <label for="json-input">Tempel Paket JSON dari web Surveilans EBS:</label>
     <textarea id="json-input" placeholder='{"meta":{"app":"Surveilans EBS Puskesmas",...}}'></textarea>
@@ -819,9 +1195,41 @@ export function buildChromeExtensionFiles(): { name: string; content: string }[]
     <button id="btn-fill" type="button" class="btn primary">Isi Otomatis Form SKDR</button>
     <div id="status" class="status hidden"></div>
     <div class="foot">
-      Cek kembali Tab 1 &amp; Tab 2 di halaman SKDR, pastikan total umur sesuai, lalu klik <strong>Simpan</strong> sendiri.
+      Pada halaman tambah baru, ekstensi <strong>tidak</strong> mengklik Simpan otomatis. Periksa dulu Tab 1 &amp; Tab 2 lalu klik Simpan sendiri.
     </div>
   </div>
+
+  <!-- PANEL 2: BERSIHKAN BELUM DIUPDATE -->
+  <div id="panel-batch" class="body hidden">
+    <div id="batch-page-check" class="notice">Memeriksa halaman daftar EBS...</div>
+    <div class="card">
+      <div class="stat-label">Baris &ldquo;Belum diupdate&rdquo; di halaman ini:</div>
+      <div class="stat-row">
+        <strong id="pending-count" class="stat-num">-</strong>
+        <button id="btn-rescan" type="button" class="btn ghost sm">Pindai Ulang</button>
+      </div>
+    </div>
+
+    <div>
+      <label>Maksimal baris diproses sekali jalan:</label>
+      <div class="limit-row">
+        <button type="button" class="limit-btn" data-limit="5">5</button>
+        <button type="button" class="limit-btn active" data-limit="10">10</button>
+        <button type="button" class="limit-btn" data-limit="20">20</button>
+        <button type="button" class="limit-btn" data-limit="999">Semua</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <button id="btn-batch-start" type="button" class="btn primary">Mulai Edit &rarr; Simpan &amp; Keluar</button>
+    </div>
+    <button id="btn-batch-stop" type="button" class="btn danger hidden">Hentikan Proses</button>
+    <div id="batch-status" class="status hidden"></div>
+    <div class="foot">
+      Untuk data yang sudah tersimpan di daftar <code>/form-ebs-new</code>. Baris yang gagal validasi otomatis dilewati dan dicatat agar tidak macet.
+    </div>
+  </div>
+
   <script src="popup.js"></script>
 </body>
 </html>
@@ -829,7 +1237,7 @@ export function buildChromeExtensionFiles(): { name: string; content: string }[]
 
   const popupCss = `* { box-sizing: border-box; }
 body {
-  width: 360px;
+  width: 370px;
   margin: 0;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background: #f8fafc;
@@ -840,9 +1248,33 @@ body {
   color: #fff;
   padding: 12px 14px;
 }
-.title { font-size: 14px; font-weight: 700; }
-.sub { font-size: 11px; opacity: 0.85; margin-top: 2px; }
-.body { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.ver { font-size: 10px; font-weight: 600; background: rgba(255,255,255,0.2); padding: 1px 6px; border-radius: 4px; }
+.sub { font-size: 11px; opacity: 0.88; margin-top: 2px; }
+.tabs {
+  display: flex;
+  background: #e2e8f0;
+  padding: 4px;
+  gap: 4px;
+}
+.tab {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 7px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.tab.active {
+  background: #fff;
+  color: #0f4c5c;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+}
+.body { padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+.hidden { display: none !important; }
 .notice {
   font-size: 11px;
   padding: 7px 10px;
@@ -856,10 +1288,36 @@ body {
   border-color: #fcd34d;
   color: #92400e;
 }
+.card {
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.stat-label { font-size: 11px; color: #475569; }
+.stat-row { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.stat-num { font-size: 22px; color: #0f4c5c; font-variant-numeric: tabular-nums; }
+.limit-row { display: flex; gap: 6px; margin-top: 5px; }
+.limit-btn {
+  flex: 1;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #334155;
+  padding: 6px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.limit-btn.active {
+  background: #0f4c5c;
+  color: #fff;
+  border-color: #0f4c5c;
+}
 label { font-size: 11px; font-weight: 600; color: #334155; }
 textarea {
   width: 100%;
-  height: 115px;
+  height: 110px;
   padding: 8px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
@@ -878,6 +1336,7 @@ textarea:focus { outline: 2px solid #0f4c5c; border-color: #0f4c5c; }
   font-weight: 600;
   cursor: pointer;
 }
+.btn.sm { padding: 5px 9px; font-size: 11px; }
 .btn.primary {
   width: 100%;
   background: #0f4c5c;
@@ -886,6 +1345,13 @@ textarea:focus { outline: 2px solid #0f4c5c; border-color: #0f4c5c; }
 }
 .btn.primary:hover { background: #0a3642; }
 .btn.primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn.danger {
+  width: 100%;
+  background: #dc2626;
+  color: #fff;
+  padding: 9px;
+}
+.btn.danger:hover { background: #b91c1c; }
 .btn.secondary {
   flex: 1;
   background: #e2e8f0;
@@ -904,16 +1370,17 @@ textarea:focus { outline: 2px solid #0f4c5c; border-color: #0f4c5c; }
   line-height: 1.45;
   white-space: pre-wrap;
 }
-.status.hidden { display: none; }
 .status.ok { background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; }
 .status.err { background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; }
 .foot { font-size: 10.5px; color: #64748b; line-height: 1.4; }
 `;
 
   const popupJs = `var runnerFn = ${SKDR_AUTOFILL_RUNNER_FN};
+var STORAGE_KEY = 'ebsBatchUpdate';
+var selectedLimit = 10;
 
-function showStatus(msg, kind) {
-  var el = document.getElementById('status');
+function showStatus(msg, kind, elId) {
+  var el = document.getElementById(elId || 'status');
   el.textContent = msg;
   el.className = 'status ' + kind;
 }
@@ -923,6 +1390,104 @@ async function getActiveTab() {
   return tabs && tabs[0] ? tabs[0] : null;
 }
 
+function setActiveTabUI(mode) {
+  var isFill = mode === 'fill';
+  document.getElementById('tab-fill').classList.toggle('active', isFill);
+  document.getElementById('tab-batch').classList.toggle('active', !isFill);
+  document.getElementById('panel-fill').classList.toggle('hidden', !isFill);
+  document.getElementById('panel-batch').classList.toggle('hidden', isFill);
+}
+
+document.getElementById('tab-fill').addEventListener('click', function () { setActiveTabUI('fill'); });
+document.getElementById('tab-batch').addEventListener('click', function () {
+  setActiveTabUI('batch');
+  scanPending();
+});
+
+var limitBtns = document.querySelectorAll('.limit-btn');
+for (var i = 0; i < limitBtns.length; i++) {
+  limitBtns[i].addEventListener('click', function () {
+    for (var j = 0; j < limitBtns.length; j++) limitBtns[j].classList.remove('active');
+    this.classList.add('active');
+    selectedLimit = Number(this.getAttribute('data-limit') || 10);
+  });
+}
+
+async function scanPending() {
+  var checkEl = document.getElementById('batch-page-check');
+  var countEl = document.getElementById('pending-count');
+  var tab = await getActiveTab();
+  var url = (tab && tab.url) || '';
+  var isList = /^https:\\/\\/skdr\\.kemkes\\.go\\.id\\/form-ebs-new\\/?(\\?.*)?$/i.test(url);
+  if (!isList || !tab || !tab.id) {
+    checkEl.textContent = 'Buka dulu halaman daftar https://skdr.kemkes.go.id/form-ebs-new.';
+    checkEl.className = 'notice warn';
+    countEl.textContent = '-';
+    return;
+  }
+  checkEl.textContent = 'Siap! Halaman Daftar Form EBS SKDR terdeteksi.';
+  checkEl.className = 'notice';
+
+  try {
+    var results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: function () {
+        var rows = document.querySelectorAll('table tbody tr');
+        var n = 0;
+        for (var i = 0; i < rows.length; i++) {
+          if ((rows[i].textContent || '').toLowerCase().indexOf('belum diupdate') !== -1) n++;
+        }
+        return n;
+      }
+    });
+    var cnt = results && results[0] ? results[0].result : 0;
+    countEl.textContent = String(cnt);
+  } catch (err) {
+    countEl.textContent = '?';
+  }
+}
+
+function renderBatchState(state) {
+  var startBtn = document.getElementById('btn-batch-start');
+  var stopBtn = document.getElementById('btn-batch-stop');
+  if (!state) {
+    startBtn.disabled = false;
+    stopBtn.classList.add('hidden');
+    return;
+  }
+  if (state.active) {
+    startBtn.disabled = true;
+    stopBtn.classList.remove('hidden');
+    var targetTxt = state.maxCount >= 999 ? 'Semua' : String(state.maxCount);
+    showStatus(
+      'Sedang berjalan... Selesai: ' + (state.done || 0) + ' / ' + targetTxt +
+      ' | Dilewati: ' + (state.skipped || 0) +
+      (state.currentLabel ? '\\n' + state.currentLabel : ''),
+      'ok',
+      'batch-status'
+    );
+  } else {
+    startBtn.disabled = false;
+    stopBtn.classList.add('hidden');
+    var lines = [
+      (state.stoppedByUser ? 'Dihentikan.' : 'Selesai!') +
+      ' Berhasil: ' + (state.done || 0) + ' | Dilewati: ' + (state.skipped || 0)
+    ];
+    if (state.currentLabel) lines.push(state.currentLabel);
+    if (state.skippedItems && state.skippedItems.length > 0) {
+      lines.push('Dilewati:');
+      state.skippedItems.slice(0, 4).forEach(function (it) { lines.push('- ' + it); });
+    }
+    showStatus(lines.join('\\n'), state.skipped > 0 ? 'err' : 'ok', 'batch-status');
+  }
+}
+
+function refreshBatchStateFromStorage() {
+  chrome.storage.local.get([STORAGE_KEY], function (res) {
+    renderBatchState(res && res[STORAGE_KEY] ? res[STORAGE_KEY] : null);
+  });
+}
+
 (async function init() {
   var checkEl = document.getElementById('page-check');
   var tab = await getActiveTab();
@@ -930,11 +1495,69 @@ async function getActiveTab() {
   if (url.indexOf('https://skdr.kemkes.go.id/form-ebs-new/add') === 0) {
     checkEl.textContent = 'Siap! Halaman tambah Form EBS SKDR terdeteksi.';
     checkEl.className = 'notice';
+    setActiveTabUI('fill');
+  } else if (/^https:\\/\\/skdr\\.kemkes\\.go\\.id\\/form-ebs-new\\/?(\\?.*)?$/i.test(url)) {
+    checkEl.textContent = 'Untuk mengisi form baru, buka /form-ebs-new/add dulu.';
+    checkEl.className = 'notice warn';
+    setActiveTabUI('batch');
+    scanPending();
   } else {
-    checkEl.textContent = 'Buka dulu https://skdr.kemkes.go.id/form-ebs-new/add (klik + Tambah di Daftar EBS).';
+    checkEl.textContent = 'Buka https://skdr.kemkes.go.id/form-ebs-new/add (atau daftar EBS).';
     checkEl.className = 'notice warn';
   }
+  refreshBatchStateFromStorage();
+  setInterval(refreshBatchStateFromStorage, 900);
 })();
+
+document.getElementById('btn-rescan').addEventListener('click', scanPending);
+
+document.getElementById('btn-batch-start').addEventListener('click', async function () {
+  var tab = await getActiveTab();
+  var url = (tab && tab.url) || '';
+  if (!tab || !tab.id || !/^https:\\/\\/skdr\\.kemkes\\.go\\.id\\/form-ebs-new\\/?(\\?.*)?$/i.test(url)) {
+    showStatus('Buka halaman daftar https://skdr.kemkes.go.id/form-ebs-new dulu.', 'err', 'batch-status');
+    return;
+  }
+  var initialState = {
+    active: true,
+    phase: 'list',
+    maxCount: selectedLimit,
+    delayMs: 1500,
+    done: 0,
+    skipped: 0,
+    visitedUrls: [],
+    skippedItems: [],
+    currentLabel: 'Memulai pemindaian...',
+    stoppedByUser: false,
+    dismissed: false,
+    startedAt: Date.now(),
+    returnUrl: url
+  };
+  var obj = {};
+  obj[STORAGE_KEY] = initialState;
+  await chrome.storage.local.set(obj);
+  renderBatchState(initialState);
+
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: 'START_BATCH' });
+  } catch (err) {
+    // Bila tab dibuka sebelum ekstensi di-reload, refresh agar content.js aktif otomatis
+    await chrome.tabs.reload(tab.id);
+  }
+});
+
+document.getElementById('btn-batch-stop').addEventListener('click', function () {
+  chrome.storage.local.get([STORAGE_KEY], function (res) {
+    var cur = res && res[STORAGE_KEY];
+    if (!cur) return;
+    cur.active = false;
+    cur.stoppedByUser = true;
+    cur.currentLabel = 'Dihentikan oleh pengguna.';
+    var obj = {};
+    obj[STORAGE_KEY] = cur;
+    chrome.storage.local.set(obj, function () { renderBatchState(cur); });
+  });
+});
 
 document.getElementById('btn-paste').addEventListener('click', async function () {
   try {
@@ -980,7 +1603,6 @@ document.getElementById('btn-fill').addEventListener('click', async function () 
   btn.textContent = 'Mengisi formulir...';
 
   try {
-    // Gunakan world: 'MAIN' agar dapat mengakses CKEditor & jQuery milik halaman SKDR
     var results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       world: 'MAIN',
@@ -1010,37 +1632,39 @@ document.getElementById('btn-fill').addEventListener('click', async function () 
 });
 `;
 
-  const readme = `PANDUAN PEMASANGAN EKSTENSI CHROME "AUTO-ISI EBS SKDR"
+  const readme = `PANDUAN EKSTENSI CHROME "AUTO-ISI EBS SKDR" (v1.1.0)
 =====================================================
 
-Ekstensi ini membantu mengisi formulir EBS di https://skdr.kemkes.go.id/form-ebs-new/add
-secara otomatis dari web Surveilans EBS Puskesmas Anda.
+FITUR:
+1. Auto-Isi Form Baru (/form-ebs-new/add) — AMAN, tidak pernah klik Simpan otomatis.
+2. Hapus Status "Belum diupdate" (/form-ebs-new) — otomatis klik Edit -> Simpan Dan Keluar
+   satu per satu dengan tombol Hentikan & skip otomatis bila ada validasi yang gagal.
 
 KEAMANAN:
 - TIDAK menyimpan kata sandi / akun SKDR Anda.
 - TIDAK mengirim data ke server mana pun.
-- TIDAK pernah mengklik tombol "Simpan" atau "Simpan Dan Keluar" otomatis.
 
-CARA PASANG (SEKALI SAJA):
+CARA PASANG (BARU):
 1. Ekstrak file ZIP ini ke folder permanen (misal: Documents\\AutoIsi-SKDR).
-2. Buka Google Chrome, ketik di address bar: chrome://extensions lalu Enter.
-3. Aktifkan "Mode Developer" (tombol sakelar di pojok kanan atas).
-4. Klik tombol "Load unpacked" / "Muat yang belum dibongkar".
-5. Pilih folder hasil ekstrak yang berisi file manifest.json.
-6. Klik ikon puzzle di pojok kanan atas Chrome, lalu klik PIN pada "Auto-Isi EBS SKDR".
+2. Buka Chrome -> ketik chrome://extensions -> aktifkan "Mode Developer".
+3. Klik "Load unpacked" / "Muat yang belum dibongkar", pilih folder hasil ekstrak.
+4. Klik ikon puzzle -> Pin "Auto-Isi EBS SKDR".
 
-CARA PAKAI SETIAP KALI INPUT EBS:
-1. Di web Surveilans EBS, buka Formulir EBS -> klik tombol "Auto-Isi SKDR".
-2. Klik "Salin Paket Auto-Isi (JSON)".
-3. Buka tab https://skdr.kemkes.go.id/form-ebs-new/add (login seperti biasa, klik + Tambah).
-4. Klik ikon ekstensi "Auto-Isi EBS SKDR" di pojok kanan atas Chrome.
-5. Klik "Tempel Clipboard" lalu klik "Isi Otomatis Form SKDR".
-6. Cek Tab 1 (Informasi Dasar) dan Tab 2 (Informasi Penyakit) — termasuk banner peringatan jika ada.
-7. Jika sudah benar, klik tombol "Simpan" / "Simpan Dan Keluar" sendiri di SKDR.
+CARA UPDATE DARI v1.0:
+1. Ekstrak file ZIP v1.1 ini ke folder lama (pilih Replace / Timpa semua file).
+2. Buka chrome://extensions -> klik tombol Reload (panah melingkar) pada "Auto-Isi EBS SKDR".
+3. Refresh tab skdr.kemkes.go.id/form-ebs-new Anda.
+
+CARA PAKAI HAPUS "BELUM DIUPDATE":
+1. Buka https://skdr.kemkes.go.id/form-ebs-new (pastikan tabel sudah tampil).
+2. Klik ikon ekstensi "Auto-Isi EBS SKDR" -> tab "Hapus Belum diupdate".
+3. Pilih batas maksimal baris (5 / 10 / 20 / Semua) lalu klik "Mulai Edit -> Simpan & Keluar".
+4. Tunggu hingga selesai atau klik tombol merah "Hentikan" kapan saja.
 `;
 
   return [
     { name: 'manifest.json', content: manifest },
+    { name: 'content.js', content: contentJs },
     { name: 'popup.html', content: popupHtml },
     { name: 'popup.css', content: popupCss },
     { name: 'popup.js', content: popupJs },
