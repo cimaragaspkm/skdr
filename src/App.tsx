@@ -1768,6 +1768,7 @@ function AppShell() {
             <DataAddressExportView
               cases={cases}
               unitPelapor={profile.unitPelapor}
+              pmbFacilityNames={pmbFacilities.map((f) => f.namaPmb)}
               saving={saving}
               onUpdateAddresses={handleUpdateCaseAddresses}
               onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}

@@ -434,7 +434,7 @@ export function getResolvedDesaForExport(c: SkdrCaseRecord, useAutoClean: boolea
   return inferDesaFromAlamat(c.alamat) || 'Belum Diisi';
 }
 
-function safeFileSlug(text: string): string {
+export function safeFileSlug(text: string): string {
   return String(text || '')
     .trim()
     .replace(/[^a-zA-Z0-9]+/g, '_')

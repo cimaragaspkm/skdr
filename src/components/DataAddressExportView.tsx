@@ -23,11 +23,20 @@ import {
   type VillageAuditGroup,
 } from '../utils/addressNormalizer';
 import { dmyToIsoDate, parseDateToDmy } from '../utils/fileParser';
+import { MONTH_NAMES_ID } from '../utils/pmbHelpers';
+import {
+  downloadSkdrTemplateExcel,
+  filterCasesForSkdrTemplate,
+  getCaseIsoDate,
+  inferDefaultIcdX,
+  isPmbCaseRecord,
+} from '../utils/skdrTemplateExport';
 import { SearchSelect } from './SearchSelect';
 
 interface DataAddressExportViewProps {
   cases: SkdrCaseRecord[];
   unitPelapor?: string;
+  pmbFacilityNames?: string[];
   saving: boolean;
   onUpdateAddresses: (updates: CaseAddressPatch[], message: string) => Promise<void>;
   onNotify: (text: string, kind?: 'ok' | 'err' | 'info') => void;
@@ -36,11 +45,44 @@ interface DataAddressExportViewProps {
 export function DataAddressExportView({
   cases,
   unitPelapor,
+  pmbFacilityNames = [],
   saving,
   onUpdateAddresses,
   onNotify,
 }: DataAddressExportViewProps) {
-  // Filter untuk Export Excel
+  const registeredPmbSet = useMemo(
+    () => new Set(pmbFacilityNames.map((n) => n.trim().toLowerCase()).filter(Boolean)),
+    [pmbFacilityNames],
+  );
+
+  // Tentukan default bulan & tahun terbaru yang memiliki data PMB (atau bulan ini)
+  const defaultTemplatePeriod = useMemo(() => {
+    const pmbDates = cases
+      .filter((c) => isPmbCaseRecord(c, registeredPmbSet))
+      .map((c) => getCaseIsoDate(c))
+      .filter((iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso))
+      .sort((a, b) => b.localeCompare(a));
+    if (pmbDates.length > 0) {
+      return {
+        year: String(Number(pmbDates[0].slice(0, 4))),
+        month: String(Number(pmbDates[0].slice(5, 7)) - 1),
+      };
+    }
+    const now = new Date();
+    return {
+      year: String(now.getFullYear()),
+      month: String(now.getMonth()),
+    };
+  }, [cases, registeredPmbSet]);
+
+  // Filter khusus Export Template Upload SKDR Kemenkes (PMB)
+  const [tplYear, setTplYear] = useState<string>(() => defaultTemplatePeriod.year);
+  const [tplMonth, setTplMonth] = useState<string>(() => defaultTemplatePeriod.month);
+  const [tplOnlyPmb, setTplOnlyPmb] = useState(true);
+  const [tplFaskes, setTplFaskes] = useState('__all__');
+  const [tplAutoCleanDesa, setTplAutoCleanDesa] = useState(true);
+
+  // Filter untuk Export Excel BNBA
   const [selectedDisease, setSelectedDisease] = useState('__all__');
   const [selectedYear, setSelectedYear] = useState('__all__');
   const [selectedWeek, setSelectedWeek] = useState('__all__');
@@ -162,6 +204,81 @@ export function DataAddressExportView({
     if (auditFilter === 'outside') return audit.groups.filter((g) => g.isOutsideArea);
     return audit.groups.filter((g) => g.needsAttention);
   }, [audit.groups, auditFilter]);
+
+  const tplYearOptions = useMemo(() => {
+    const nowY = new Date().getFullYear();
+    const set = new Set<number>([nowY, nowY - 1]);
+    for (const c of cases) {
+      const iso = getCaseIsoDate(c);
+      if (iso && /^\d{4}/.test(iso)) set.add(Number(iso.slice(0, 4)));
+      else if (c.tahun) set.add(c.tahun);
+    }
+    return Array.from(set).sort((a, b) => b - a);
+  }, [cases]);
+
+  const tplFaskesOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of cases) {
+      if (tplOnlyPmb && !isPmbCaseRecord(c, registeredPmbSet)) continue;
+      const f = (c.namaFaskes || '').trim();
+      if (f) set.add(f);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [cases, tplOnlyPmb, registeredPmbSet]);
+
+  const filteredTemplateCases = useMemo(
+    () =>
+      filterCasesForSkdrTemplate({
+        cases,
+        year: tplYear === '__all__' ? 'all' : Number(tplYear),
+        monthIndex0: tplMonth === '__all__' ? 'all' : Number(tplMonth),
+        onlyPmb: tplOnlyPmb,
+        faskesFilter: tplFaskes,
+        registeredPmbNames: registeredPmbSet,
+      }),
+    [cases, tplYear, tplMonth, tplOnlyPmb, tplFaskes, registeredPmbSet],
+  );
+
+  const tplStats = useMemo(() => {
+    let missingIcd = 0;
+    let missingDesa = 0;
+    const faskesSet = new Set<string>();
+    for (const c of filteredTemplateCases) {
+      const icd = (c.icdX || '').trim() || inferDefaultIcdX(c.kasus, c.diagnosa);
+      if (!icd) missingIcd += 1;
+      const desa = getResolvedDesaForExport(c, tplAutoCleanDesa);
+      if (!desa || desa === 'Belum Diisi' || desa === 'Tidak Diketahui') missingDesa += 1;
+      if ((c.namaFaskes || '').trim()) faskesSet.add((c.namaFaskes || '').trim());
+    }
+    return { missingIcd, missingDesa, faskesCount: faskesSet.size };
+  }, [filteredTemplateCases, tplAutoCleanDesa]);
+
+  function handleDownloadSkdrTemplate() {
+    if (filteredTemplateCases.length === 0) {
+      onNotify(
+        `Tidak ada data ${tplOnlyPmb ? 'PMB ' : ''}pada periode yang dipilih untuk diunduh.`,
+        'info',
+      );
+      return;
+    }
+    const res = downloadSkdrTemplateExcel({
+      cases: filteredTemplateCases,
+      year: tplYear === '__all__' ? 'all' : Number(tplYear),
+      monthIndex0: tplMonth === '__all__' ? 'all' : Number(tplMonth),
+      unitPelapor,
+      onlyPmb: tplOnlyPmb,
+      faskesLabel: tplFaskes,
+      useAutoCleanDesa: tplAutoCleanDesa,
+    });
+    const extraWarn =
+      res.missingIcdCount > 0
+        ? ` Perhatian: ${res.missingIcdCount} baris belum punya kode ICD-X otomatis.`
+        : '';
+    onNotify(
+      `File "${res.fileName}" berhasil diunduh (${res.rowCount} pasien, siap di-upload ke SKDR Kemenkes).${extraWarn}`,
+      res.missingIcdCount > 0 ? 'info' : 'ok',
+    );
+  }
 
   function handleDownloadExcel() {
     if (filteredExportCases.length === 0) {
@@ -322,13 +439,231 @@ export function DataAddressExportView({
         </div>
       </section>
 
-      {/* BAGIAN 1: DOWNLOAD EXCEL (.xlsx) LENGKAP BNBA */}
+      {/* BAGIAN 1: EXPORT TEMPLATE UPLOAD SKDR KEMENKES (KHUSUS PMB) */}
+      <section className="bg-white border-2 border-[#0f4c5c]/25 rounded-lg p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <FileSpreadsheet className="w-4 h-4 text-[#0f4c5c]" />
+              <span>1. Export Excel Format Upload SKDR Kemenkes (Khusus PMB)</span>
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+              Mengunduh file <strong>Template_SKDR_PMB</strong> persis format resmi Kemenkes
+              (sheet <strong>Data Pasien</strong>, kolom <strong>A–BS</strong>, header baris 27,
+              data mulai baris 29) lengkap dengan kode <strong>ICD-X 1</strong> otomatis agar siap
+              di-upload lewat tombol <strong>Upload E-PUSK</strong> di web SKDR Kemenkes.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleDownloadSkdrTemplate}
+            disabled={filteredTemplateCases.length === 0}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] disabled:opacity-50 shrink-0"
+          >
+            <Download className="w-4 h-4" />
+            <span>Download Template SKDR ({filteredTemplateCases.length})</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label
+              htmlFor="tpl-month"
+              className="block text-xs font-medium text-slate-700 mb-1"
+            >
+              Bulan Kunjungan
+            </label>
+            <SearchSelect
+              id="tpl-month"
+              value={tplMonth}
+              onValueChange={setTplMonth}
+              options={[
+                { value: '__all__', label: 'Semua Bulan' },
+                ...MONTH_NAMES_ID.map((name, idx) => ({
+                  value: String(idx),
+                  label: name,
+                })),
+              ]}
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="tpl-year"
+              className="block text-xs font-medium text-slate-700 mb-1"
+            >
+              Tahun
+            </label>
+            <SearchSelect
+              id="tpl-year"
+              value={tplYear}
+              onValueChange={setTplYear}
+              options={[
+                { value: '__all__', label: 'Semua Tahun' },
+                ...tplYearOptions.map((y) => ({ value: String(y), label: String(y) })),
+              ]}
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+            />
+          </div>
+
+          <div className="lg:col-span-2">
+            <label
+              htmlFor="tpl-faskes"
+              className="block text-xs font-medium text-slate-700 mb-1"
+            >
+              Pilih PMB / Faskes
+            </label>
+            <SearchSelect
+              id="tpl-faskes"
+              value={tplFaskes}
+              onValueChange={setTplFaskes}
+              searchPlaceholder="Cari nama PMB..."
+              options={[
+                {
+                  value: '__all__',
+                  label: tplOnlyPmb ? 'Semua PMB' : 'Semua Faskes & PMB',
+                },
+                ...tplFaskesOptions.map((f) => ({ value: f, label: f })),
+              ]}
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-700">
+          <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={tplOnlyPmb}
+              onChange={(e) => {
+                setTplOnlyPmb(e.target.checked);
+                setTplFaskes('__all__');
+              }}
+              className="w-4 h-4 accent-[#0f4c5c]"
+            />
+            <span>
+              Hanya data <strong>PMB / Bidan Praktik Mandiri</strong>
+            </span>
+          </label>
+          <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={tplAutoCleanDesa}
+              onChange={(e) => setTplAutoCleanDesa(e.target.checked)}
+              className="w-4 h-4 accent-[#0f4c5c]"
+            />
+            <span>Rapikan ejaan kolom Desa otomatis</span>
+          </label>
+          <span className="text-slate-500">
+            Terdeteksi: <strong>{filteredTemplateCases.length} pasien</strong> dari{' '}
+            <strong>{tplStats.faskesCount} PMB/faskes</strong>
+          </span>
+        </div>
+
+        {filteredTemplateCases.length === 0 ? (
+          <div className="border border-slate-200 bg-slate-50 rounded-md px-4 py-3 text-xs text-slate-600">
+            Belum ada data {tplOnlyPmb ? 'PMB ' : ''}pada{' '}
+            <strong>
+              {tplMonth === '__all__' ? 'Semua Bulan' : MONTH_NAMES_ID[Number(tplMonth)]}{' '}
+              {tplYear === '__all__' ? '' : tplYear}
+            </strong>
+            . Coba pilih bulan atau tahun lain.
+          </div>
+        ) : (
+          <div className="border border-slate-200 rounded-lg overflow-hidden">
+            <div className="px-3 py-2 bg-[#eef5f7] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-[#0f4c5c]">
+              <span>
+                Pratinjau isi <strong>Data Pasien</strong> (mulai baris 29 ·{' '}
+                {Math.min(8, filteredTemplateCases.length)} dari{' '}
+                <strong>{filteredTemplateCases.length}</strong> baris)
+              </span>
+              {(tplStats.missingIcd > 0 || tplStats.missingDesa > 0) && (
+                <span className="text-[#92400e] font-medium inline-flex items-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  {tplStats.missingIcd > 0 && `${tplStats.missingIcd} tanpa ICD-X`}
+                  {tplStats.missingIcd > 0 && tplStats.missingDesa > 0 && ' · '}
+                  {tplStats.missingDesa > 0 && `${tplStats.missingDesa} tanpa Desa`}
+                </span>
+              )}
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs border-collapse min-w-[760px]">
+                <thead className="bg-white text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th className="py-2 px-2.5 text-center w-10">No</th>
+                    <th className="py-2 px-2.5 text-left">Tgl Kunjungan</th>
+                    <th className="py-2 px-2.5 text-left">Nama Pasien</th>
+                    <th className="py-2 px-2.5 text-center">JK · Th/Bl/Hr</th>
+                    <th className="py-2 px-2.5 text-left">Kelurahan</th>
+                    <th className="py-2 px-2.5 text-left">Poli / PMB</th>
+                    <th className="py-2 px-2.5 text-center bg-[#eef5f7] text-[#0f4c5c]">
+                      ICD-X 1
+                    </th>
+                    <th className="py-2 px-2.5 text-left bg-[#eef5f7]/60 text-[#0f4c5c]">
+                      Diagnosa 1
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredTemplateCases.slice(0, 8).map((c, idx) => {
+                    const icdResolved =
+                      (c.icdX || '').trim() || inferDefaultIcdX(c.kasus, c.diagnosa);
+                    const desaResolved = getResolvedDesaForExport(c, tplAutoCleanDesa);
+                    return (
+                      <tr key={c.id} className="hover:bg-slate-50">
+                        <td className="py-1.5 px-2.5 text-center font-mono text-slate-500">
+                          {idx + 1}
+                        </td>
+                        <td className="py-1.5 px-2.5 whitespace-nowrap font-mono text-slate-700">
+                          {parseDateToDmy(c.tglPeriksa) || c.tglPeriksa}
+                        </td>
+                        <td className="py-1.5 px-2.5 font-medium text-slate-800">
+                          {c.namaPasien || c.inisial}
+                        </td>
+                        <td className="py-1.5 px-2.5 text-center whitespace-nowrap font-mono text-slate-600">
+                          {c.jenisKelamin || '-'} · {Number(c.umurTahun) || 0}/
+                          {Number(c.umurBulan) || 0}/{Number(c.umurHari) || 0}
+                        </td>
+                        <td className="py-1.5 px-2.5 text-slate-700 whitespace-nowrap">
+                          {desaResolved === 'Belum Diisi' || desaResolved === 'Tidak Diketahui' ? (
+                            <span className="text-[#b45309]">(kosong)</span>
+                          ) : (
+                            desaResolved
+                          )}
+                        </td>
+                        <td className="py-1.5 px-2.5 text-slate-600 whitespace-nowrap">
+                          {c.namaFaskes || c.poli || 'PMB'}
+                        </td>
+                        <td className="py-1.5 px-2.5 text-center font-mono font-semibold bg-[#eef5f7]/50 text-[#0f4c5c]">
+                          {icdResolved || <span className="text-[#b45309]">-</span>}
+                        </td>
+                        <td className="py-1.5 px-2.5 text-slate-800 bg-[#eef5f7]/30 whitespace-nowrap">
+                          {c.diagnosa || c.kasus || '-'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 leading-relaxed">
+              <strong>Tips Upload:</strong> Di web SKDR Kemenkes buka{' '}
+              <em>Form Individu Agregat → Upload E-PUSK</em>, pilih file ini, lalu jika ada
+              tanggal lintas minggu di akhir/awal bulan jalankan tab{' '}
+              <strong>Ganti Minggu</strong> di ekstensi Chrome.
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* BAGIAN 2: DOWNLOAD EXCEL (.xlsx) LENGKAP BNBA */}
       <section className="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <FileSpreadsheet className="w-4 h-4 text-[#0f4c5c]" />
-              <span>1. Download File Excel (.xlsx) Lengkap dengan BNBA</span>
+              <span>2. Download File Excel (.xlsx) Lengkap dengan BNBA</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
               Otomatis berisi 2 sheet: <strong>Data BNBA</strong> (dengan kolom{' '}
@@ -586,13 +921,13 @@ export function DataAddressExportView({
         )}
       </section>
 
-      {/* BAGIAN 2: RAPIKAN & CROSCEK ALAMAT / DESA */}
+      {/* BAGIAN 3: RAPIKAN & CROSCEK ALAMAT / DESA */}
       <section className="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <MapPin className="w-4 h-4 text-[#0f4c5c]" />
-              <span>2. Croscek &amp; Rapikan Nama Desa / Alamat</span>
+              <span>3. Croscek &amp; Rapikan Nama Desa / Alamat</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
               Seragamkan penulisan berbeda dari ePus/SKDR (contoh:{' '}

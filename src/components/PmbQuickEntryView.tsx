@@ -6,6 +6,7 @@ import {
   ClipboardCopy,
   ClipboardPaste,
   Copy,
+  Download,
   ExternalLink,
   FolderOpen,
   HardDrive,
@@ -76,6 +77,10 @@ import {
   type BatchEntryRow,
 } from '../utils/pmbHelpers';
 import type { ErmWeekVisitSummary } from '../utils/w2Report';
+import {
+  downloadSkdrTemplateExcel,
+  filterCasesForSkdrTemplate,
+} from '../utils/skdrTemplateExport';
 import { DrivePhotoSidePanel } from './DrivePhotoSidePanel';
 import { DrivePhotoViewerModal } from './DrivePhotoViewerModal';
 import { PmbDriveGalleryPanel } from './PmbDriveGalleryPanel';
@@ -207,6 +212,21 @@ export function PmbQuickEntryView({
   const [faskesHistory, setFaskesHistory] = useState<string[]>([]);
 
   const monthPrefix = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-`;
+  const registeredPmbNameSet = useMemo(
+    () => new Set(facilities.map((f) => f.namaPmb.trim().toLowerCase()).filter(Boolean)),
+    [facilities],
+  );
+  const monthPmbTemplateCases = useMemo(
+    () =>
+      filterCasesForSkdrTemplate({
+        cases,
+        year: selectedYear,
+        monthIndex0: selectedMonth,
+        onlyPmb: true,
+        registeredPmbNames: registeredPmbNameSet,
+      }),
+    [cases, selectedYear, selectedMonth, registeredPmbNameSet],
+  );
   const savedMonthDailyMap = useMemo(() => {
     const out: Record<string, number> = {};
     const targetFaskes = namaFaskes.trim().toLowerCase();
@@ -1139,31 +1159,65 @@ export function PmbQuickEntryView({
                 ? 'Tabel cepat bulanan untuk buku register PMB lintas tanggal.'
                 : 'Kartu lengkap dengan RT/RW, patokan lokasi, & foto samping.'}
             </div>
-            <div className="inline-flex gap-1 bg-slate-100 p-0.5 rounded-md">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setEntryMode('monthly')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors ${
-                  entryMode === 'monthly'
-                    ? 'bg-[#0f4c5c] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                onClick={() => {
+                  if (monthPmbTemplateCases.length === 0) {
+                    onNotify(
+                      `Belum ada data PMB tersimpan untuk ${MONTH_NAMES_ID[selectedMonth]} ${selectedYear}.`,
+                      'info',
+                    );
+                    return;
+                  }
+                  const res = downloadSkdrTemplateExcel({
+                    cases: monthPmbTemplateCases,
+                    year: selectedYear,
+                    monthIndex0: selectedMonth,
+                    unitPelapor: profile?.unitPelapor,
+                    onlyPmb: true,
+                    useAutoCleanDesa: true,
+                  });
+                  onNotify(
+                    `File "${res.fileName}" berhasil diunduh (${res.rowCount} pasien PMB, siap di-upload ke SKDR Kemenkes).`,
+                    'ok',
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#0f4c5c] bg-[#eef5f7] border border-[#0f4c5c]/30 rounded-md hover:bg-[#dcecef] whitespace-nowrap"
+                title="Download Excel format upload SKDR Kemenkes berisi seluruh pasien PMB di bulan & tahun yang dipilih"
               >
-                <Table2 className="w-3.5 h-3.5" />
-                <span>Tabel Bulanan (Cepat)</span>
+                <Download className="w-3.5 h-3.5" />
+                <span>
+                  Excel SKDR ({MONTH_NAMES_ID[selectedMonth].slice(0, 3)} {selectedYear} ·{' '}
+                  {monthPmbTemplateCases.length})
+                </span>
               </button>
-              <button
-                type="button"
-                onClick={() => setEntryMode('card')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors ${
-                  entryMode === 'card'
-                    ? 'bg-[#0f4c5c] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <LayoutList className="w-3.5 h-3.5" />
-                <span>Kartu Lengkap</span>
-              </button>
+              <div className="inline-flex gap-1 bg-slate-100 p-0.5 rounded-md">
+                <button
+                  type="button"
+                  onClick={() => setEntryMode('monthly')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors ${
+                    entryMode === 'monthly'
+                      ? 'bg-[#0f4c5c] text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Table2 className="w-3.5 h-3.5" />
+                  <span>Tabel Bulanan (Cepat)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEntryMode('card')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors ${
+                    entryMode === 'card'
+                      ? 'bg-[#0f4c5c] text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <LayoutList className="w-3.5 h-3.5" />
+                  <span>Kartu Lengkap</span>
+                </button>
+              </div>
             </div>
           </div>
 
