@@ -167,14 +167,12 @@ export function W2ReportView({
 
   const [filterFaskes, setFilterFaskes] = useState<string>('ALL');
   const [filterWeekKey, setFilterWeekKey] = useState<string>('ALL');
-  const [sortBy, setSortBy] = useState<SortKey>('terbaru');
   const [viewMode, setViewMode] = useState<'edit' | 'rekap' | 'preview'>('edit');
   const [importing, setImporting] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [importedErmBanner, setImportedErmBanner] = useState<ImportedW2Bundle | null>(null);
 
-  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
-  const [showDailyEditor, setShowDailyEditor] = useState(true);
+  const [showDailyEditor, setShowDailyEditor] = useState(false);
   const [showSyncConfirm, setShowSyncConfirm] = useState(false);
   const [syncingBatch, setSyncingBatch] = useState(false);
 
@@ -377,22 +375,12 @@ export function W2ReportView({
       return true;
     });
 
-    return [...list].sort((a, b) => {
-      if (sortBy === 'terlama') {
-        return a.tahun * 100 + a.minggu - (b.tahun * 100 + b.minggu) || a.namaFaskes.localeCompare(b.namaFaskes);
-      }
-      if (sortBy === 'faskes_az') {
-        return a.namaFaskes.localeCompare(b.namaFaskes) || b.tahun * 100 + b.minggu - (a.tahun * 100 + a.minggu);
-      }
-      if (sortBy === 'kunjungan_desc') {
-        return b.totalKunjungan - a.totalKunjungan || a.namaFaskes.localeCompare(b.namaFaskes);
-      }
-      if (sortBy === 'kasus_desc') {
-        return b.totalKasusPenyakit - a.totalKasusPenyakit || a.namaFaskes.localeCompare(b.namaFaskes);
-      }
-      return b.tahun * 100 + b.minggu - (a.tahun * 100 + a.minggu) || a.namaFaskes.localeCompare(b.namaFaskes);
-    });
-  }, [unifiedItems, filterFaskes, filterWeekKey, sortBy]);
+    return [...list].sort(
+      (a, b) =>
+        b.tahun * 100 + b.minggu - (a.tahun * 100 + a.minggu) ||
+        a.namaFaskes.localeCompare(b.namaFaskes),
+    );
+  }, [unifiedItems, filterFaskes, filterWeekKey]);
 
   const combinedStats = useMemo(() => {
     const counts = makeEmptyW2Counts();
@@ -493,15 +481,6 @@ export function W2ReportView({
   const tsvText = useMemo(() => formatW2AsTsv(draft), [draft]);
   const summaryText = useMemo(() => formatW2SummaryText(draft), [draft]);
 
-  function toggleExpandKey(key: string) {
-    setExpandedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }
-
   function loadUnifiedIntoDraft(item: UnifiedW2Item) {
     setDraft({
       id: item.saved?.id,
@@ -540,7 +519,6 @@ export function W2ReportView({
     );
     if (existingItem) {
       loadUnifiedIntoDraft(existingItem);
-      setExpandedKeys((prev) => new Set(prev).add(existingItem.key));
       setViewMode('edit');
       return;
     }
@@ -570,7 +548,6 @@ export function W2ReportView({
     );
     if (existingItem) {
       loadUnifiedIntoDraft(existingItem);
-      setExpandedKeys((prev) => new Set(prev).add(existingItem.key));
       return;
     }
     const agg = aggregateCasesToW2(cases, wk, draft.namaFaskes, defaultFaskes);
@@ -739,8 +716,6 @@ export function W2ReportView({
         catatanPetugas: '',
       });
     }
-    const targetKey = `${group.week.key}|${group.namaFaskes.trim().toLowerCase()}`;
-    setExpandedKeys((prev) => new Set(prev).add(targetKey));
     setViewMode('edit');
   }
 
@@ -815,8 +790,6 @@ export function W2ReportView({
               ? `File memuat ${bundle.groups.length} kelompok minggu/faskes; ditampilkan yang terbaru.`
               : ''),
         });
-        const targetKey = `${first.week.key}|${first.namaFaskes.trim().toLowerCase()}`;
-        setExpandedKeys((prev) => new Set(prev).add(targetKey));
         onNotify(
           `File SKDR terbaca: ${sumW2DiseaseCases(first.counts)} kasus W2 pada Minggu ke-${first.week.minggu} (${first.namaFaskes}).${hasExistingDaily ? ' Rincian X per tanggal dari eRM tetap terjaga.' : ' Impor file eRM untuk Total Kunjungan (X) yang sebenarnya.'}`,
           'ok',
@@ -901,27 +874,12 @@ export function W2ReportView({
   return (
     <div className="space-y-6">
       <div className="no-print space-y-5">
-        {/* Filter & Aksi Cepat Bar */}
-        <section className="bg-white border border-slate-200 rounded-lg p-4 flex flex-wrap items-end justify-between gap-3">
+        {/* Baris Filter & Aksi Utama (Disederhanakan) */}
+        <section className="bg-white border border-slate-200 rounded-lg p-3.5 flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
-                Filter Nama Faskes
-              </label>
-              <SearchSelect
-                value={filterFaskes}
-                onChange={(e) => setFilterFaskes(e.target.value)}
-                className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md min-w-[200px]"
-              >
-                <option value="ALL">Seluruh Faskes (Semua)</option>
-                {faskesOptions.map((f) => (
-                  <option key={f} value={f}>{f}</option>
-                ))}
-              </SearchSelect>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
-                Minggu Surveilans (Minggu–Sabtu)
+                1. Pilih Minggu
               </label>
               <SearchSelect
                 value={filterWeekKey}
@@ -931,33 +889,42 @@ export function W2ReportView({
                 <option value="ALL">Semua Minggu</option>
                 {weekOptions.map((wk) => (
                   <option key={wk.key} value={wk.key}>
-                    Minggu ke-{wk.minggu}/{wk.tahun} ({wk.startDmy} s.d. {wk.endDmy})
+                    W{wk.minggu}/{wk.tahun} ({wk.startDmy} s.d. {wk.endDmy})
                   </option>
                 ))}
               </SearchSelect>
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
-                Urutkan (Sort)
+                2. Filter Faskes
               </label>
               <SearchSelect
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortKey)}
-                className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md"
+                value={filterFaskes}
+                onChange={(e) => setFilterFaskes(e.target.value)}
+                className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md min-w-[190px]"
               >
-                <option value="terbaru">Minggu Terbaru</option>
-                <option value="terlama">Minggu Terlama</option>
-                <option value="faskes_az">Nama Faskes (A–Z)</option>
-                <option value="kunjungan_desc">Total Kunjungan Tertinggi</option>
-                <option value="kasus_desc">Jumlah Kasus Tertinggi</option>
+                <option value="ALL">Semua Faskes</option>
+                {faskesOptions.map((f) => (
+                  <option key={f} value={f}>{f}</option>
+                ))}
               </SearchSelect>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0f4c5c] bg-[#eef5f7] border border-[#0f4c5c]/30 rounded-md hover:bg-[#dcebef] cursor-pointer whitespace-nowrap">
+            {filteredItems.length >= 2 && (
+              <button
+                type="button"
+                onClick={() => handleBuildCombinedFromSaved(filterWeekKey)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] whitespace-nowrap"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Lihat Gabungan SKDR</span>
+              </button>
+            )}
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer whitespace-nowrap">
               <Upload className="w-3.5 h-3.5" />
-              <span>{importing ? 'Membaca...' : 'Impor CSV/Excel'}</span>
+              <span>{importing ? 'Membaca...' : 'Impor Excel'}</span>
               <input
                 type="file"
                 accept=".csv,.xlsx,.xls"
@@ -968,23 +935,13 @@ export function W2ReportView({
                 }}
               />
             </label>
-            {filteredItems.length >= 2 && (
-              <button
-                type="button"
-                onClick={() => handleBuildCombinedFromSaved(filterWeekKey)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-50 whitespace-nowrap"
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Gabung Seluruh Faskes</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={handleNewDraft}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0f4c5c] bg-[#eef5f7] border border-[#0f4c5c]/30 rounded-md hover:bg-[#dcecef] whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Buat W2 Baru</span>
+              <span>W2 Baru</span>
             </button>
           </div>
         </section>
@@ -1085,149 +1042,54 @@ export function W2ReportView({
                       draft.tahun === item.tahun &&
                       draft.minggu === item.minggu &&
                       draft.namaFaskes.trim().toLowerCase() === item.namaFaskes.toLowerCase());
-                  const isExpanded = expandedKeys.has(item.key);
                   return (
-                    <li key={item.key} className={selected ? 'bg-[#eef5f7]/60' : 'bg-white'}>
-                      <div className="flex items-stretch">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            loadUnifiedIntoDraft(item);
-                            setViewMode('edit');
-                          }}
-                          className={`flex-1 min-w-0 text-left px-4 py-3 transition-colors ${
-                            selected ? 'bg-[#eef5f7]' : 'hover:bg-slate-50'
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="text-sm font-semibold text-slate-900 leading-snug truncate">
-                              {item.namaFaskes}
-                            </span>
-                            <span className="text-xs font-mono font-semibold tabular-nums text-slate-700 shrink-0">
-                              X: {item.totalKunjungan}
-                            </span>
-                          </div>
-                          <div className="text-xs text-slate-600 mt-0.5 tabular-nums font-medium">
-                            W{item.minggu}/{item.tahun}{' '}
-                            <span className="font-normal text-slate-500">
-                              · {item.week.startDmy} – {item.week.endDmy}
-                            </span>
-                          </div>
-                          <div className="mt-1.5 flex items-center justify-between gap-2">
-                            {item.saved ? (
-                              <StatusBadge status={item.skdrStatus} />
-                            ) : (
-                              <span className="text-[11px] font-medium text-amber-700">
-                                Belum disimpan ke W2
-                              </span>
-                            )}
-                            <span className="text-xs font-mono text-slate-700 tabular-nums shrink-0 text-right">
-                              <span>{item.totalKasusPenyakit} kss</span>
-                              {item.caseCount === 0 && item.totalKasusPenyakit > 0 && (
-                                <span className="block text-[10px] font-sans font-semibold text-amber-700">
-                                  Arsip W2 · 0 BNBA
-                                </span>
-                              )}
-                              {item.caseCount > 0 && item.hasStaleSavedCounts && (
-                                <span className="block text-[10px] font-sans font-medium text-amber-700">
-                                  BNBA: {item.caseCount}
-                                </span>
-                              )}
-                            </span>
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleExpandKey(item.key)}
-                          aria-label={
-                            isExpanded
-                              ? `Tutup rincian tanggal W${item.minggu}/${item.tahun}`
-                              : `Buka rincian tanggal W${item.minggu}/${item.tahun}`
-                          }
-                          title="Lihat rincian per tanggal"
-                          className={`px-2.5 border-l border-slate-100 flex items-center justify-center transition-colors shrink-0 ${
-                            isExpanded
-                              ? 'bg-[#eef5f7] text-[#0f4c5c]'
-                              : 'text-slate-400 hover:text-[#0f4c5c] hover:bg-slate-50'
-                          }`}
-                        >
-                          {isExpanded ? (
-                            <ChevronUp className="w-4 h-4" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4" />
-                          )}
-                        </button>
-                      </div>
-
-                      {isExpanded && (
-                        <div className="border-t border-slate-200 bg-slate-50/90 px-3 py-2.5">
-                          <div className="text-[11px] font-semibold text-slate-600 mb-1.5 flex items-center justify-between">
-                            <span>Rincian per Tanggal (Minggu–Sabtu)</span>
-                            {item.unmappedCaseCount > 0 && (
-                              <span className="font-normal text-amber-700">
-                                +{item.unmappedCaseCount} non-kode W2
-                              </span>
-                            )}
-                          </div>
-                          <table className="w-full text-[11px] border-collapse bg-white border border-slate-200 rounded overflow-hidden">
-                            <thead className="bg-slate-100 text-slate-600">
-                              <tr>
-                                <th className="py-1 px-2 text-left font-medium">Hari / Tanggal</th>
-                                <th className="py-1 px-2 text-right font-medium">Kasus</th>
-                                <th className="py-1 px-2 text-right font-medium">X</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 tabular-nums">
-                              {item.dailyRows.map((row) => {
-                                const hasActivity = row.kasusCount > 0 || (row.kunjunganCount || 0) > 0;
-                                return (
-                                  <tr
-                                    key={row.iso}
-                                    className={hasActivity ? 'text-slate-800' : 'text-slate-400'}
-                                  >
-                                    <td className="py-1 px-2">
-                                      {row.dayName.slice(0, 3)}, {row.dmy}
-                                    </td>
-                                    <td className="py-1 px-2 text-right font-mono">
-                                      {row.kasusCount > 0 ? (
-                                        <span className="font-semibold text-[#0f4c5c]">
-                                          {row.kasusCount}
-                                        </span>
-                                      ) : (
-                                        '0'
-                                      )}
-                                    </td>
-                                    <td className="py-1 px-2 text-right font-mono">
-                                      {row.kunjunganCount !== null ? row.kunjunganCount : '–'}
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                              <tr className="bg-slate-100 font-semibold text-slate-900 border-t border-slate-200">
-                                <td className="py-1 px-2">Total W{item.minggu}</td>
-                                <td className="py-1 px-2 text-right font-mono">
-                                  {item.totalKasusPenyakit}
-                                </td>
-                                <td className="py-1 px-2 text-right font-mono">
-                                  {item.totalKunjungan}
-                                </td>
-                              </tr>
-                            </tbody>
-                          </table>
-                          {!item.hasDailyVisits && item.totalKunjungan > 0 && (
-                            <p className="mt-1.5 text-[10px] text-slate-500 leading-snug">
-                              Rincian X per tanggal belum tersedia untuk unggahan lama. Unggah ulang
-                              eRM agar X terbagi otomatis per tanggal tanpa duplikat.
-                            </p>
-                          )}
-                          {item.hasStaleSavedCounts && (
-                            <p className="mt-1.5 text-[10px] text-[#0f4c5c] leading-snug">
-                              Jumlah kasus disinkronkan dari data SKDR terbaru ({item.totalKasusPenyakit}{' '}
-                              kss). Klik kartu lalu <strong>Simpan</strong> untuk memperbarui arsip.
-                            </p>
-                          )}
+                    <li key={item.key}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          loadUnifiedIntoDraft(item);
+                          setViewMode('edit');
+                        }}
+                        className={`w-full text-left px-4 py-3 transition-colors ${
+                          selected
+                            ? 'bg-[#eef5f7] border-l-4 border-l-[#0f4c5c]'
+                            : 'bg-white hover:bg-slate-50 border-l-4 border-l-transparent'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-sm font-semibold text-slate-900 leading-snug truncate">
+                            {item.namaFaskes}
+                          </span>
+                          <span className="text-xs font-mono font-semibold tabular-nums text-slate-700 shrink-0">
+                            X: {item.totalKunjungan}
+                          </span>
                         </div>
-                      )}
+                        <div className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                          W{item.minggu}/{item.tahun} · {item.week.startDmy} – {item.week.endDmy}
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between gap-2">
+                          {item.saved ? (
+                            <StatusBadge status={item.skdrStatus} />
+                          ) : (
+                            <span className="text-[11px] font-medium text-amber-700">
+                              Belum disimpan
+                            </span>
+                          )}
+                          <span className="text-xs font-mono text-slate-700 tabular-nums shrink-0 text-right">
+                            {item.totalKasusPenyakit} kasus
+                            {item.caseCount === 0 && item.totalKasusPenyakit > 0 && (
+                              <span className="block text-[10px] font-sans font-semibold text-amber-700">
+                                Arsip · 0 BNBA
+                              </span>
+                            )}
+                            {item.caseCount > 0 && item.hasStaleSavedCounts && (
+                              <span className="block text-[10px] font-sans font-medium text-amber-700">
+                                BNBA: {item.caseCount}
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                      </button>
                     </li>
                   );
                 })}
@@ -1237,14 +1099,14 @@ export function W2ReportView({
 
           {/* Right: Editor / Rekap Per Faskes / Preview */}
           <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-            {/* Toolbar */}
-            <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            {/* Toolbar (Disederhanakan) */}
+            <div className="p-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
               <div className="inline-flex bg-slate-100 p-1 rounded-md">
                 {(
                   [
-                    ['edit', 'Isi & Hitung'],
-                    ['rekap', `Rekap Faskes (${filteredItems.length})`],
-                    ['preview', 'Pratinjau Cetak'],
+                    ['edit', 'Form W2'],
+                    ['rekap', `Per Faskes (${filteredItems.length})`],
+                    ['preview', 'Cetak PDF'],
                   ] as const
                 ).map(([k, label]) => (
                   <button
@@ -1263,8 +1125,6 @@ export function W2ReportView({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <CopyButton compact text={tsvText} label="Salin Excel" />
-                <CopyButton compact text={summaryText} label="Salin Ringkas" />
                 <button
                   type="button"
                   disabled={exportingPdf}
@@ -1272,21 +1132,13 @@ export function W2ReportView({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0f4c5c] bg-[#eef5f7] border border-[#0f4c5c]/30 rounded-md hover:bg-[#dcebef] whitespace-nowrap disabled:opacity-60"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>{exportingPdf ? 'Membuat PDF...' : 'Unduh PDF'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onPrint}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-50 whitespace-nowrap"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Cetak</span>
+                  <span>{exportingPdf ? 'Membuat...' : 'Unduh PDF'}</span>
                 </button>
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => void handleSave()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] whitespace-nowrap disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] whitespace-nowrap disabled:opacity-60"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
@@ -1305,21 +1157,31 @@ export function W2ReportView({
             </div>
 
             {viewMode === 'preview' ? (
-              <div className="p-6 bg-slate-100 overflow-x-auto space-y-3">
+              <div className="p-5 bg-slate-100 overflow-x-auto space-y-3">
                 <div className="max-w-[780px] mx-auto flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-md px-3.5 py-2">
-                  <span className="text-xs text-slate-600">
-                    Jika dialog <strong>Cetak</strong> tidak terbuka di pratinjau, gunakan tombol{' '}
-                    <strong>Unduh PDF</strong> untuk menyimpan W2 ukuran A4 siap kirim SKDR.
-                  </span>
-                  <button
-                    type="button"
-                    disabled={exportingPdf}
-                    onClick={() => void handleDownloadPdf()}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#0f4c5c] bg-[#eef5f7] border border-[#0f4c5c]/30 rounded hover:bg-[#dcebef] whitespace-nowrap disabled:opacity-60"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>{exportingPdf ? 'Membuat PDF...' : 'Unduh PDF'}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CopyButton compact text={tsvText} label="Salin Excel" />
+                    <CopyButton compact text={summaryText} label="Salin Ringkas" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={onPrint}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50 whitespace-nowrap"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Cetak</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={exportingPdf}
+                      onClick={() => void handleDownloadPdf()}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#0f4c5c] bg-[#eef5f7] border border-[#0f4c5c]/30 rounded hover:bg-[#dcebef] whitespace-nowrap disabled:opacity-60"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Unduh PDF</span>
+                    </button>
+                  </div>
                 </div>
                 <div className="max-w-[780px] mx-auto bg-white border border-black p-8 shadow-xs">
                   <PrintW2Form
@@ -1494,32 +1356,32 @@ export function W2ReportView({
                 )}
 
                 {/* Identitas Faskes & Periode Minggu-Sabtu */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Nama Faskes *
-                    </label>
-                    <input
-                      type="text"
-                      list="w2-faskes-list"
-                      value={draft.namaFaskes}
-                      onChange={(e) => setDraft({ ...draft, namaFaskes: e.target.value })}
-                      placeholder="Contoh: PKM. CIMARAGAS"
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md"
-                    />
-                    <datalist id="w2-faskes-list">
-                      <option value="Seluruh Faskes (Gabungan)" />
-                      {faskesOptions.map((f) => (
-                        <option key={f} value={f} />
-                      ))}
-                    </datalist>
-                  </div>
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        Nama Faskes
+                      </label>
+                      <input
+                        type="text"
+                        list="w2-faskes-list"
+                        value={draft.namaFaskes}
+                        onChange={(e) => setDraft({ ...draft, namaFaskes: e.target.value })}
+                        placeholder="Contoh: PKM. CIMARAGAS"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md"
+                      />
+                      <datalist id="w2-faskes-list">
+                        <option value="Seluruh Faskes (Gabungan)" />
+                        {faskesOptions.map((f) => (
+                          <option key={f} value={f} />
+                        ))}
+                      </datalist>
+                    </div>
 
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Pilih Tanggal (Auto Minggu s.d. Sabtu)
-                    </label>
-                    <div className="relative">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        Tanggal Acuan (Auto Minggu–Sabtu)
+                      </label>
                       <input
                         type="date"
                         value={pickerIso}
@@ -1527,122 +1389,120 @@ export function W2ReportView({
                         className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-md"
                       />
                     </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        Status Web SKDR
+                      </label>
+                      <SearchSelect
+                        value={draft.skdrStatus}
+                        onChange={(e) => {
+                          const next = e.target.value as SkdrSyncStatus;
+                          const today = new Date();
+                          const dmy = `${pad2(today.getDate())}-${pad2(today.getMonth() + 1)}-${today.getFullYear()}`;
+                          setDraft({
+                            ...draft,
+                            skdrStatus: next,
+                            skdrInputTanggal:
+                              next !== 'belum_diinput' && !draft.skdrInputTanggal
+                                ? dmy
+                                : draft.skdrInputTanggal,
+                          });
+                        }}
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
+                      >
+                        <option value="belum_diinput">Belum diinput</option>
+                        <option value="sudah_diinput">Sudah diinput</option>
+                        <option value="sudah_diverifikasi">Terverifikasi</option>
+                      </SearchSelect>
+                    </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Status Input Web SKDR
-                    </label>
-                    <SearchSelect
-                      value={draft.skdrStatus}
-                      onChange={(e) => {
-                        const next = e.target.value as SkdrSyncStatus;
-                        const today = new Date();
-                        const dmy = `${pad2(today.getDate())}-${pad2(today.getMonth() + 1)}-${today.getFullYear()}`;
-                        setDraft({
-                          ...draft,
-                          skdrStatus: next,
-                          skdrInputTanggal:
-                            next !== 'belum_diinput' && !draft.skdrInputTanggal
-                              ? dmy
-                              : draft.skdrInputTanggal,
-                        });
-                      }}
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white"
-                    >
-                      <option value="belum_diinput">Belum diinput ke SKDR</option>
-                      <option value="sudah_diinput">Sudah diinput ke SKDR</option>
-                      <option value="sudah_diverifikasi">Sudah diverifikasi SKDR</option>
-                    </SearchSelect>
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Hari/Tanggal Kunjungan
-                    </label>
-                    <input
-                      type="text"
-                      value={draft.hariTanggalKunjungan}
-                      onChange={(e) =>
-                        setDraft({ ...draft, hariTanggalKunjungan: e.target.value })
-                      }
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Tanggal Input SKDR
-                    </label>
-                    <input
-                      type="text"
-                      value={draft.skdrInputTanggal}
-                      onChange={(e) => setDraft({ ...draft, skdrInputTanggal: e.target.value })}
-                      placeholder="DD-MM-YYYY"
-                      className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-md"
-                    />
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Periode Pengambilan Data
-                    </label>
-                    <input
-                      type="text"
-                      value={draft.periodePengambilanData}
-                      onChange={(e) =>
-                        setDraft({ ...draft, periodePengambilanData: e.target.value })
-                      }
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Catatan Petugas
-                    </label>
-                    <input
-                      type="text"
-                      value={draft.catatanPetugas}
-                      onChange={(e) => setDraft({ ...draft, catatanPetugas: e.target.value })}
-                      placeholder="Opsional..."
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md"
-                    />
-                  </div>
+                  <details className="rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2">
+                    <summary className="text-xs font-medium text-slate-600 cursor-pointer select-none">
+                      Detail Periode, Tanggal Input &amp; Catatan (opsional)
+                    </summary>
+                    <div className="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Hari/Tanggal Kunjungan
+                        </label>
+                        <input
+                          type="text"
+                          value={draft.hariTanggalKunjungan}
+                          onChange={(e) =>
+                            setDraft({ ...draft, hariTanggalKunjungan: e.target.value })
+                          }
+                          className="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Tanggal Input SKDR
+                        </label>
+                        <input
+                          type="text"
+                          value={draft.skdrInputTanggal}
+                          onChange={(e) => setDraft({ ...draft, skdrInputTanggal: e.target.value })}
+                          placeholder="DD-MM-YYYY"
+                          className="w-full px-3 py-1.5 text-sm font-mono bg-white border border-slate-300 rounded-md"
+                        />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Periode Pengambilan Data
+                        </label>
+                        <input
+                          type="text"
+                          value={draft.periodePengambilanData}
+                          onChange={(e) =>
+                            setDraft({ ...draft, periodePengambilanData: e.target.value })
+                          }
+                          className="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Catatan Petugas
+                        </label>
+                        <input
+                          type="text"
+                          value={draft.catatanPetugas}
+                          onChange={(e) => setDraft({ ...draft, catatanPetugas: e.target.value })}
+                          placeholder="Opsional..."
+                          className="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md"
+                        />
+                      </div>
+                    </div>
+                  </details>
                 </div>
 
-                {/* Strip Hitung Otomatis */}
-                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-50 border border-slate-200 rounded-md">
-                  <div className="flex items-center gap-2 text-xs text-slate-600">
+                {/* Strip Ringkas + 1 Tombol Hitung Ulang */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-md">
+                  <div className="flex items-center gap-2 text-xs text-slate-700">
                     <CalendarRange className="w-4 h-4 text-[#0f4c5c] shrink-0" />
                     <span>
-                      Minggu ke-<strong>{draft.minggu}</strong> Tahun{' '}
-                      <strong>{draft.tahun}</strong> ({draft.periodeMulai} s.d.{' '}
-                      {draft.periodeSelesai}) · Total Kasus A–AC:{' '}
+                      <strong>W{draft.minggu}/{draft.tahun}</strong> ({draft.periodeMulai} –{' '}
+                      {draft.periodeSelesai}) · Total Kasus:{' '}
                       <strong className="font-mono tabular-nums text-slate-900">
                         {totalKasusPenyakit}
                       </strong>
-                      {draft.sumberData ? ` · ${draft.sumberData}` : ''}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleAutoCountFromCases('draft_faskes')}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#0f4c5c] bg-white border border-[#0f4c5c]/30 rounded hover:bg-[#eef5f7] whitespace-nowrap"
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      <span>Hitung Ulang (Faskes Ini)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleAutoCountFromCases('all')}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50 whitespace-nowrap"
-                    >
-                      <Layers className="w-3 h-3" />
-                      <span>Hitung Seluruh Faskes</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleAutoCountFromCases(
+                        draft.namaFaskes.trim().toLowerCase() === 'seluruh faskes (gabungan)'
+                          ? 'all'
+                          : 'draft_faskes',
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#0f4c5c] bg-white border border-[#0f4c5c]/30 rounded hover:bg-[#eef5f7] whitespace-nowrap"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Hitung Ulang dari BNBA</span>
+                  </button>
                 </div>
 
                 {(() => {
