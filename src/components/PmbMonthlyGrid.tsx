@@ -242,6 +242,44 @@ export function PmbMonthlyGrid({
     [],
   );
 
+  // Semua daftar dusun (resmi + tambahan Kamus Dusun) untuk dropdown Alamat / Dusun
+  const allDusunEntries = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ dusun: string; desa: string; isCustom: boolean }> = [];
+    for (const item of builtInDusunList) {
+      const k = normalizeVillageKey(item.dusun);
+      if (k && !seen.has(k)) {
+        seen.add(k);
+        list.push({ dusun: item.dusun, desa: item.desa, isCustom: false });
+      }
+    }
+    for (const item of customDusunMap) {
+      const k = normalizeVillageKey(item.dusun);
+      if (k && !seen.has(k)) {
+        seen.add(k);
+        list.push({ dusun: item.dusun, desa: item.desa, isCustom: true });
+      }
+    }
+    return list;
+  }, [builtInDusunList, customDusunMap]);
+
+  function getDusunDropdownOptions(desaValue: string): SearchSelectOption[] {
+    const cleanDesa = desaValue.trim().toLowerCase();
+    const matching: SearchSelectOption[] = [];
+    const others: SearchSelectOption[] = [];
+    for (const item of allDusunEntries) {
+      const isMatch = Boolean(cleanDesa) && item.desa.trim().toLowerCase() === cleanDesa;
+      const opt: SearchSelectOption = {
+        value: item.dusun,
+        label: isMatch ? item.dusun : `${item.dusun} (${item.desa})`,
+        keywords: `${item.dusun} ${item.desa}`,
+      };
+      if (isMatch) matching.push(opt);
+      else others.push(opt);
+    }
+    return [...matching, ...others];
+  }
+
   function updateRow(rowId: string, patch: Partial<BatchEntryRow>) {
     onChangeRows(rows.map((r) => (r.rowId === rowId ? { ...r, ...patch } : r)));
   }
@@ -273,12 +311,17 @@ export function PmbMonthlyGrid({
     updateRow(row.rowId, { umurTahun: parsed.tahun, umurBulan: parsed.bulan });
   }
 
-  function handleDusunBlur(row: BatchEntryRow) {
-    const val = (row.dusun || '').trim();
-    if (!val) return;
-    const matchedDesa = resolveDesaFromDusunOrAlias(val, customDusunMap);
-    if (matchedDesa && matchedDesa !== row.desa) {
-      updateRow(row.rowId, { desa: matchedDesa });
+  function handleSelectDusun(row: BatchEntryRow, raw: string) {
+    const clean = raw.trim();
+    if (!clean) {
+      updateRow(row.rowId, { dusun: '' });
+      return;
+    }
+    const matchedDesa = resolveDesaFromDusunOrAlias(clean, customDusunMap);
+    if (matchedDesa) {
+      updateRow(row.rowId, { dusun: clean, desa: matchedDesa });
+    } else {
+      updateRow(row.rowId, { dusun: clean });
     }
   }
 
@@ -678,8 +721,8 @@ export function PmbMonthlyGrid({
                 </h3>
                 <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
                   Tambahkan dusun atau singkatan dari buku PMB (contoh: <strong>Nagrak</strong>{' '}
-                  → pilih desanya). Sekali disimpan di browser ini, setiap mengetik nama dusun itu
-                  kolom <strong>Desa</strong> akan terisi otomatis.
+                  → pilih desanya). Tersimpan permanen di akun database Anda — otomatis muncul di
+                  dropdown <strong>Alamat / Dusun</strong> di semua perangkat.
                 </p>
               </div>
               <button
@@ -823,11 +866,17 @@ export function PmbMonthlyGrid({
                   dayDrafts[r.rowId] !== undefined
                     ? dayDrafts[r.rowId]
                     : extractDayFromIso(r.tglPeriksa);
-                const epi = getEpiWeekFromDmy(isoDateToDmy(r.tglPeriksa));
+                const syncedIso = buildMonthlyIsoDate(
+                  selectedYear,
+                  selectedMonth,
+                  displayDay || 1,
+                );
+                const epi = getEpiWeekFromDmy(isoDateToDmy(syncedIso));
                 const ageVal =
                   ageDrafts[r.rowId] !== undefined ? ageDrafts[r.rowId] : formatAgeRawFromRow(r);
                 const ageHint = formatParsedAgeHint(r);
                 const offerLearn = canOfferQuickSaveDusun(r);
+                const dusunOptions = getDusunDropdownOptions(r.desa);
 
                 return (
                   <tr
@@ -922,13 +971,14 @@ export function PmbMonthlyGrid({
                     </td>
 
                     <td className="py-2 px-2">
-                      <input
-                        type="text"
+                      <SearchSelect
                         value={r.dusun}
-                        onChange={(e) => updateRow(r.rowId, { dusun: e.target.value })}
-                        onBlur={() => handleDusunBlur(r)}
-                        placeholder="Kaso / Nagrak / Bj Malang"
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+                        allowCustom
+                        placeholder="Pilih / ketik dusun..."
+                        searchPlaceholder="Cari dusun atau ketik baru..."
+                        onValueChange={(val) => handleSelectDusun(r, val)}
+                        options={dusunOptions}
+                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
                       />
                       {offerLearn && (
                         <button

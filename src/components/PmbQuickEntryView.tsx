@@ -44,13 +44,15 @@ import type {
   PmbReportDoc,
   PmbStatus,
   SkdrCaseRecord,
+  UnitProfile,
   W2ReportDoc,
 } from '../types';
 import {
   loadCustomDusunMappings,
-  removeCustomDusunMapping,
+  normalizeCustomDusuns,
+  normalizeVillageKey,
   resolveDesaFromDusunOrAlias,
-  upsertCustomDusunMapping,
+  saveCustomDusunMappings,
   type CustomDusunMapping,
 } from '../utils/addressNormalizer';
 import { dmyToIsoDate, isoDateToDmy, parseDateToDmy } from '../utils/fileParser';
@@ -104,6 +106,8 @@ interface PmbQuickEntryViewProps {
   uid: string;
   cases: SkdrCaseRecord[];
   w2Reports?: W2ReportDoc[];
+  profile?: UnitProfile;
+  onSaveCustomDusuns?: (next: CustomDusunMapping[]) => Promise<void>;
   facilities: PmbFacilityDoc[];
   existingFaskesNames: string[];
   pmbReports: PmbReportDoc[];
@@ -133,6 +137,8 @@ export function PmbQuickEntryView({
   uid,
   cases,
   w2Reports = [],
+  profile,
+  onSaveCustomDusuns,
   facilities,
   existingFaskesNames,
   pmbReports,
@@ -163,8 +169,24 @@ export function PmbQuickEntryView({
   const [selectedMonth, setSelectedMonth] = useState<number>(() => todayObj.getMonth());
   const [selectedYear, setSelectedYear] = useState<number>(() => todayObj.getFullYear());
   const [customDusunMap, setCustomDusunMap] = useState<CustomDusunMapping[]>(() =>
-    loadCustomDusunMappings(),
+    normalizeCustomDusuns([
+      ...(profile?.customDusuns || []),
+      ...loadCustomDusunMappings(),
+    ]),
   );
+
+  // Sinkronkan kamus dusun dari akun cloud bila berubah/selesai dimuat
+  useEffect(() => {
+    const cloudList = normalizeCustomDusuns(profile?.customDusuns || []);
+    const localList = loadCustomDusunMappings();
+    const merged = normalizeCustomDusuns([...cloudList, ...localList]);
+    setCustomDusunMap((prev) => {
+      const same =
+        prev.length === merged.length &&
+        prev.every((p, i) => p.dusun === merged[i].dusun && p.desa === merged[i].desa);
+      return same ? prev : merged;
+    });
+  }, [profile?.customDusuns]);
 
   const [namaFaskes, setNamaFaskes] = useState('');
   const [defaultIsoDate, setDefaultIsoDate] = useState(todayIso);
@@ -198,8 +220,30 @@ export function PmbQuickEntryView({
   }, [savedMonthDailyMap]);
 
   const [rows, setRows] = useState<BatchEntryRow[]>(() => [
-    makeEmptyBatchRow(new Date().toISOString().slice(0, 10), '', 'ISPA'),
+    makeEmptyBatchRow(
+      buildMonthlyIsoDate(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate()),
+      '',
+      'ISPA',
+    ),
   ]);
+
+  // Pastikan seluruh baris di mode Tabel Bulanan selalu berada di Bulan & Tahun yang sedang dipilih
+  // agar nomor minggu epidemiologi (W1–W53) tidak pernah meleset antara baris lama dan baris baru.
+  useEffect(() => {
+    if (entryMode !== 'monthly') return;
+    setRows((prev) => {
+      let changed = false;
+      const next = prev.map((r) => {
+        if (r.tglPeriksa && r.tglPeriksa.startsWith(monthPrefix)) return r;
+        const m = String(r.tglPeriksa || '').match(/^\d{4}-\d{2}-(\d{2})$/);
+        const day = m ? Number(m[1]) || 1 : 1;
+        const syncedIso = buildMonthlyIsoDate(selectedYear, selectedMonth, day);
+        if (syncedIso !== r.tglPeriksa) changed = true;
+        return syncedIso === r.tglPeriksa ? r : { ...r, tglPeriksa: syncedIso };
+      });
+      return changed ? next : prev;
+    });
+  }, [entryMode, selectedYear, selectedMonth, monthPrefix]);
   const [pendingFocusRowId, setPendingFocusRowId] = useState<string | null>(null);
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [pasteText, setPasteText] = useState('');
@@ -243,11 +287,16 @@ export function PmbQuickEntryView({
   );
 
   function getDusunOptions(desaValue: string): string[] {
+    const cleanDesa = desaValue.trim().toLowerCase();
     const found = CIMARAGAS_VILLAGE_DIRECTORY.find(
-      (v) => v.desa.toLowerCase() === desaValue.trim().toLowerCase(),
+      (v) => v.desa.toLowerCase() === cleanDesa,
     );
-    const list = found ? found.dusuns : [];
-    return ['Tidak tahu', ...list];
+    const builtIn = found ? found.dusuns : [];
+    const customMatches = customDusunMap
+      .filter((m) => !cleanDesa || m.desa.trim().toLowerCase() === cleanDesa)
+      .map((m) => m.dusun);
+    const unique = Array.from(new Set([...builtIn, ...customMatches]));
+    return ['Tidak tahu', ...unique];
   }
 
   useEffect(() => {
@@ -611,13 +660,26 @@ export function PmbQuickEntryView({
   }
 
   function handleUpsertDusun(dusun: string, desa: string) {
-    const next = upsertCustomDusunMapping(dusun, desa);
+    const key = normalizeVillageKey(dusun);
+    const next = normalizeCustomDusuns([
+      ...customDusunMap.filter((m) => normalizeVillageKey(m.dusun) !== key),
+      { dusun: dusun.trim(), desa: desa.trim() },
+    ]);
     setCustomDusunMap(next);
+    saveCustomDusunMappings(next);
+    if (onSaveCustomDusuns) {
+      void onSaveCustomDusuns(next);
+    }
   }
 
   function handleRemoveDusun(dusun: string) {
-    const next = removeCustomDusunMapping(dusun);
+    const key = normalizeVillageKey(dusun);
+    const next = customDusunMap.filter((m) => normalizeVillageKey(m.dusun) !== key);
     setCustomDusunMap(next);
+    saveCustomDusunMappings(next);
+    if (onSaveCustomDusuns) {
+      void onSaveCustomDusuns(next);
+    }
     onNotify(`Dusun "${dusun}" dihapus dari kamus.`, 'info');
   }
 

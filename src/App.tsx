@@ -1150,6 +1150,20 @@ function AppShell() {
     }
   }
 
+  async function handleSaveCustomDusuns(nextDusuns: Array<{ dusun: string; desa: string }>) {
+    if (!user) return;
+    const nextProfile: UnitProfile = { ...profile, customDusuns: nextDusuns };
+    try {
+      await saveUserProfile(user.uid, nextProfile);
+      setProfile(nextProfile);
+    } catch (err) {
+      flash(
+        err instanceof Error ? err.message : 'Gagal menyinkronkan kamus dusun ke database.',
+        'err',
+      );
+    }
+  }
+
   function handlePrint() {
     try {
       window.print();
@@ -1655,6 +1669,8 @@ function AppShell() {
               uid={user.uid}
               cases={cases}
               w2Reports={w2Reports}
+              profile={profile}
+              onSaveCustomDusuns={handleSaveCustomDusuns}
               facilities={pmbFacilities}
               existingFaskesNames={existingFaskesNames}
               pmbReports={pmbReports}

@@ -38,6 +38,11 @@ export interface FaskesContact {
   sumberInformasi: string;
 }
 
+export interface CustomDusunItem {
+  dusun: string;
+  desa: string;
+}
+
 export interface UnitProfile {
   ownerId: string;
   unitPelapor: string;
@@ -57,6 +62,7 @@ export interface UnitProfile {
   stempelDataUrl?: string;
   kopTtdConfig?: KopTtdConfig;
   faskesContacts?: FaskesContact[];
+  customDusuns?: CustomDusunItem[];
 }
 
 export interface SkdrCaseRecord {

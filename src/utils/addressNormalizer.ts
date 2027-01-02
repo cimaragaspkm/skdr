@@ -66,24 +66,31 @@ export interface CustomDusunMapping {
   desa: string;
 }
 
+export function normalizeCustomDusuns(raw: unknown): CustomDusunMapping[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: CustomDusunMapping[] = [];
+  for (const x of raw) {
+    if (!x || typeof x !== 'object') continue;
+    const item = x as { dusun?: unknown; desa?: unknown };
+    const dusun = typeof item.dusun === 'string' ? item.dusun.trim().slice(0, 80) : '';
+    const desa = typeof item.desa === 'string' ? item.desa.trim().slice(0, 80) : '';
+    if (!dusun || !desa) continue;
+    const key = normalizeVillageKey(dusun);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ dusun, desa });
+    if (out.length >= 200) break;
+  }
+  return out.sort((a, b) => a.dusun.localeCompare(b.dusun));
+}
+
 export function loadCustomDusunMappings(): CustomDusunMapping[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(CUSTOM_DUSUN_STORAGE_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (x): x is CustomDusunMapping =>
-          x &&
-          typeof x === 'object' &&
-          typeof x.dusun === 'string' &&
-          typeof x.desa === 'string' &&
-          Boolean(x.dusun.trim()) &&
-          Boolean(x.desa.trim()),
-      )
-      .map((x) => ({ dusun: x.dusun.trim(), desa: x.desa.trim() }));
+    return normalizeCustomDusuns(JSON.parse(raw));
   } catch {
     return [];
   }

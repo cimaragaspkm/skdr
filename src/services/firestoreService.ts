@@ -29,6 +29,7 @@ import type {
 } from '../types';
 import { DEFAULT_KOP_TTD_CONFIG, normalizeKopTtdConfig } from '../utils/printAssets';
 import { normalizeFaskesContacts } from '../utils/faskesDirectory';
+import { normalizeCustomDusuns } from '../utils/addressNormalizer';
 import {
   aggregateCasesToW2,
   dailyCountsToIsoMap,
@@ -60,6 +61,7 @@ export function makeDefaultProfile(ownerId: string): UnitProfile {
     stempelDataUrl: '',
     kopTtdConfig: { ...DEFAULT_KOP_TTD_CONFIG },
     faskesContacts: [],
+    customDusuns: [],
   };
 }
 
@@ -75,6 +77,7 @@ export async function loadUserProfile(uid: string): Promise<UnitProfile> {
         ownerId: uid,
         kopTtdConfig: normalizeKopTtdConfig(d.kopTtdConfig),
         faskesContacts: normalizeFaskesContacts(d.faskesContacts),
+        customDusuns: normalizeCustomDusuns(d.customDusuns),
       };
     }
     const def = makeDefaultProfile(uid);
@@ -113,6 +116,7 @@ export async function saveUserProfile(uid: string, profile: UnitProfile): Promis
       stempelDataUrl: (profile.stempelDataUrl || '').slice(0, 280000),
       kopTtdConfig: safeConfig,
       faskesContacts: normalizeFaskesContacts(profile.faskesContacts),
+      customDusuns: normalizeCustomDusuns(profile.customDusuns),
       updatedAt: serverTimestamp(),
     };
     if (snap.exists()) {
