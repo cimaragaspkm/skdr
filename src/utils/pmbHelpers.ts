@@ -361,3 +361,130 @@ export function buildErmVisitSummaryForFaskes(
     dailyCounts: [{ dateDmy: normalizedDmy, count }],
   };
 }
+
+export const MONTH_NAMES_ID: ReadonlyArray<string> = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+export function getDaysInMonth(year: number, monthIndex0: number): number {
+  return new Date(year, monthIndex0 + 1, 0).getDate();
+}
+
+export function buildMonthlyIsoDate(
+  year: number,
+  monthIndex0: number,
+  dayRaw: number | string,
+): string {
+  const maxDay = getDaysInMonth(year, monthIndex0);
+  const num = Math.max(1, Math.min(maxDay, Math.round(Number(dayRaw) || 1)));
+  const mm = String(monthIndex0 + 1).padStart(2, '0');
+  const dd = String(num).padStart(2, '0');
+  return `${year}-${mm}-${dd}`;
+}
+
+/**
+ * Mengurai format umur singkat dari buku kunjungan PMB:
+ * "34" -> { tahun: '34', bulan: '' }
+ * "6 bln" -> { tahun: '', bulan: '6' }
+ * "2.5 th" / "2,5th" -> { tahun: '2', bulan: '6' }
+ * "1 th 4 bln" -> { tahun: '1', bulan: '4' }
+ */
+export function parseSmartAgeInput(raw: string): { tahun: string; bulan: string } {
+  const s = String(raw || '').trim().toLowerCase().replace(/,/g, '.');
+  if (!s) return { tahun: '', bulan: '' };
+
+  // "1 th 4 bln"
+  const full = s.match(/(\d+)\s*(?:th|thn|tahun|t)\s*(\d+)\s*(?:bl|bln|bulan|b)/);
+  if (full) {
+    return {
+      tahun: String(Math.max(0, Number(full[1]) || 0)),
+      bulan: String(Math.max(0, Math.min(11, Number(full[2]) || 0))),
+    };
+  }
+
+  // "2.5 th" atau "2.5"
+  const decYear = s.match(/^(\d+(?:\.\d+)?)\s*(?:th|thn|tahun|t|y)?$/);
+  if (decYear) {
+    const val = Number(decYear[1]);
+    if (Number.isFinite(val) && val >= 0) {
+      const yrs = Math.floor(val);
+      const bln = Math.round((val - yrs) * 12);
+      if (bln >= 12) {
+        return { tahun: String(yrs + 1), bulan: '' };
+      }
+      return {
+        tahun: yrs > 0 ? String(yrs) : '',
+        bulan: bln > 0 ? String(bln) : '',
+      };
+    }
+  }
+
+  // "6 bln" atau "6b"
+  const blnOnly = s.match(/^(\d+)\s*(?:bl|bln|bulan|b|m)$/);
+  if (blnOnly) {
+    return { tahun: '', bulan: String(Math.max(0, Number(blnOnly[1]) || 0)) };
+  }
+
+  return parseAgeToken(s);
+}
+
+/**
+ * Mengubah singkatan klinis umum bidan / buku register menjadi nama penyakit SKDR resmi.
+ * Contoh: "cc" / "common cold" / "bp" -> "ISPA", "gea" -> "Diare Akut", "tipes" -> "Suspek Demam Tifoid".
+ */
+export function expandClinicalShorthand(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const k = s.toLowerCase().replace(/[^a-z0-9/\s]/g, '').replace(/\s+/g, ' ').trim();
+  if (k === 'cc' || k === 'common cold' || k === 'bp' || k === 'b/p' || k === 'batuk pilek' || k === 'uri' || k === 'ira' || k === 'ispa') {
+    return 'ISPA';
+  }
+  if (k === 'gea' || k === 'ge' || k === 'diare' || k === 'mencret' || k === 'muntaber') {
+    return 'Diare Akut';
+  }
+  if (k === 'disentri' || k === 'diare darah' || k === 'diare berdarah') {
+    return 'Diare Berdarah';
+  }
+  if (k === 'pneumoni' || k === 'pneumonia' || k === 'pnemonia') {
+    return 'Pnemonia';
+  }
+  if (k === 'tipes' || k === 'tifoid' || k === 'typhoid' || k === 'thypoid' || k === 'demam tifoid') {
+    return 'Suspek Demam Tifoid';
+  }
+  if (k === 'dbd' || k === 'dhf' || k === 'df' || k === 'dengue') {
+    return 'Suspek DBD';
+  }
+  if (k === 'campak' || k === 'morbili') {
+    return 'Suspek Campak';
+  }
+  if (k === 'ili' || k === 'flu berat') {
+    return 'ILI';
+  }
+  if (k === 'hfmd' || k === 'flu singapura') {
+    return 'Suspek HFMD';
+  }
+  if (k === 'ghpr' || k === 'rabies') {
+    return 'GHPR';
+  }
+  return s;
+}
+
+export function isKnownNonSkdrShorthand(raw: string): boolean {
+  const k = String(raw || '').toLowerCase().replace(/[^a-z0-9.\s]/g, '').trim();
+  if (!k) return false;
+  return /^(ht|hipertensi|dm|diabetes|ra|rematik|gastritis|maag|dispepsia|dermatitis|gatal|asma|ic|h\s*\d+\s*mg|hamil|anc|kb|imunisasi|pnc|nifas|kontrol|cek tensi)$/.test(
+    k,
+  );
+}
+

@@ -40,9 +40,129 @@ const OFFICIAL_KEY_MAP = new Map<string, string>(
   OFFICIAL_DESA_NAMES.map((name) => [normalizeVillageKey(name), name]),
 );
 
+const CUSTOM_DUSUN_STORAGE_KEY = 'skdr_custom_dusun_map_v1';
+
+/**
+ * Alias singkatan desa/dusun resmi yang sudah terverifikasi di sbmCatalog.ts.
+ * Catatan: dusun yang belum pasti desa induknya (mis. Nagrak) sengaja TIDAK ditebak di sini —
+ * petugas dapat menambahkannya lewat Kamus Dusun agar tersimpan rapi.
+ */
+const VERIFIED_ALIAS_TO_DESA: ReadonlyArray<{ aliasKey: string; desa: string }> = [
+  { aliasKey: 'bmalang', desa: 'Bojongmalang' },
+  { aliasKey: 'bjmalang', desa: 'Bojongmalang' },
+  { aliasKey: 'bjgmalang', desa: 'Bojongmalang' },
+  { aliasKey: 'bjm', desa: 'Bojongmalang' },
+  { aliasKey: 'bojongm', desa: 'Bojongmalang' },
+  ...CIMARAGAS_VILLAGE_DIRECTORY.flatMap((v) =>
+    v.dusuns.map((d) => ({
+      aliasKey: normalizeVillageKey(d),
+      desa: v.desa,
+    })),
+  ),
+];
+
+export interface CustomDusunMapping {
+  dusun: string;
+  desa: string;
+}
+
+export function loadCustomDusunMappings(): CustomDusunMapping[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_DUSUN_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (x): x is CustomDusunMapping =>
+          x &&
+          typeof x === 'object' &&
+          typeof x.dusun === 'string' &&
+          typeof x.desa === 'string' &&
+          Boolean(x.dusun.trim()) &&
+          Boolean(x.desa.trim()),
+      )
+      .map((x) => ({ dusun: x.dusun.trim(), desa: x.desa.trim() }));
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomDusunMappings(list: CustomDusunMapping[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CUSTOM_DUSUN_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // abaikan jika storage penuh / diblokir
+  }
+}
+
+export function upsertCustomDusunMapping(
+  dusun: string,
+  desa: string,
+): CustomDusunMapping[] {
+  const cleanDusun = dusun.trim();
+  const cleanDesa = desa.trim();
+  const current = loadCustomDusunMappings();
+  if (!cleanDusun || !cleanDesa) return current;
+  const key = normalizeVillageKey(cleanDusun);
+  const next = [
+    ...current.filter((m) => normalizeVillageKey(m.dusun) !== key),
+    { dusun: cleanDusun, desa: cleanDesa },
+  ].sort((a, b) => a.dusun.localeCompare(b.dusun));
+  saveCustomDusunMappings(next);
+  return next;
+}
+
+export function removeCustomDusunMapping(dusun: string): CustomDusunMapping[] {
+  const key = normalizeVillageKey(dusun);
+  const next = loadCustomDusunMappings().filter((m) => normalizeVillageKey(m.dusun) !== key);
+  saveCustomDusunMappings(next);
+  return next;
+}
+
+/**
+ * Mencocokkan teks alamat/dusun mentah (mis. "B. Malang", "Bj Malang", "Kaso", atau kamus kustom petugas)
+ * ke nama desa resmi.
+ */
+export function resolveDesaFromDusunOrAlias(
+  raw: string,
+  customMappings?: CustomDusunMapping[],
+): string | null {
+  const key = normalizeVillageKey(
+    String(raw || '').replace(/\b(?:dusun|dsn)\b\.?/gi, ' '),
+  );
+  if (!key) return null;
+
+  const customList = customMappings ?? loadCustomDusunMappings();
+  for (const m of customList) {
+    if (normalizeVillageKey(m.dusun) === key) {
+      return m.desa;
+    }
+  }
+
+  for (const entry of VERIFIED_ALIAS_TO_DESA) {
+    if (entry.aliasKey && entry.aliasKey === key) {
+      return entry.desa;
+    }
+  }
+
+  const exact = OFFICIAL_KEY_MAP.get(key);
+  if (exact) return exact;
+
+  for (const [officialKey, officialName] of OFFICIAL_KEY_MAP.entries()) {
+    if (key.includes(officialKey)) {
+      return officialName;
+    }
+  }
+
+  return null;
+}
+
 /**
  * Menyarankan nama desa resmi UPTD Puskesmas Cimaragas dari teks mentah (mis. dari ePus/SKDR).
- * Contoh: "Bojong Malang" -> "Bojongmalang", "Ds. Raksa Baya" -> "Raksabaya", "Cima Ragas" -> "Cimaragas".
+ * Contoh: "Bojong Malang" -> "Bojongmalang", "B. Malang" -> "Bojongmalang", "Ds. Raksa Baya" -> "Raksabaya".
  */
 export function suggestCanonicalDesa(raw: string): string | null {
   const key = normalizeVillageKey(raw);
@@ -50,6 +170,11 @@ export function suggestCanonicalDesa(raw: string): string | null {
 
   const exact = OFFICIAL_KEY_MAP.get(key);
   if (exact) return exact;
+
+  const aliasHit = VERIFIED_ALIAS_TO_DESA.find(
+    (entry) => entry.aliasKey && entry.aliasKey === key,
+  );
+  if (aliasHit) return aliasHit.desa;
 
   // Cek apakah nama resmi ada sebagai substring (mis. "Bojong Malang, Kec. Cimaragas")
   for (const [officialKey, officialName] of OFFICIAL_KEY_MAP.entries()) {
@@ -83,6 +208,8 @@ export function inferDesaFromAlamat(alamat: string): string | null {
     const suggested = suggestCanonicalDesa(fromMatch[1]);
     if (suggested) return suggested;
   }
+  const aliasFromRaw = resolveDesaFromDusunOrAlias(raw);
+  if (aliasFromRaw) return aliasFromRaw;
   return suggestCanonicalDesa(raw);
 }
 

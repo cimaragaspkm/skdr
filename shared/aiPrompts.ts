@@ -438,10 +438,11 @@ export const VISIT_BOOK_SYSTEM_INSTRUCTION = `Anda adalah asisten entri data sur
 
 TUGAS:
 1. Baca setiap baris pasien yang terlihat jelas di foto buku kunjungan (urut dari atas ke bawah).
-2. Ekstrak kolom: nama pasien (atau inisial), jenis kelamin ("L", "P", atau ""), usia dalam tahun/bulan (isi angka saja; jika tertulis "8 bln" maka umurTahun=0 dan umurBulan=8; jika tertulis "2 th" maka umurTahun=2 dan umurBulan=0), desa/alamat singkat, tanggal (DD-MM-YYYY bila terbaca), keluhan/gejala singkat, dan diagnosa/keterangan.
-3. Tentukan penyakitSkdr (pilih nama terdekat dari daftar SKDR jika cocok, kosongkan "" bila bukan penyakit SKDR / hanya kunjungan rutin seperti KB, ANC, imunisasi, kontrol hamil):
-   - "ISPA" (batuk, pilek, radang tenggorokan, demam+batuk pilek biasa)
-   - "Diare Akut" (mencret, BAB cair, muntaber)
+2. Ekstrak kolom: nama pasien (atau inisial), jenis kelamin ("L", "P", atau ""), usia dalam tahun/bulan (isi angka saja; jika tertulis "6 bln" atau "8 bln" maka umurTahun=0 dan umurBulan=6/8; jika tertulis "2.5 th" maka umurTahun=2 dan umurBulan=6; jika tertulis "2 th" maka umurTahun=2 dan umurBulan=0), desa/alamat singkat, tanggal (DD-MM-YYYY bila terbaca — bila 1 halaman berisi 1 bulan dan kolom TGL hanya menulis angka seperti "1/", "4/", "15/", gabungkan dengan bulan/tahun di judul halaman!), keluhan/gejala singkat, dan diagnosa/keterangan.
+3. Tanda petik ulang / ditto (") di kolom ALAMAT atau TGL berarti SAMA dengan baris tepat di atasnya — wajib salin nilai baris atasnya!
+4. Tentukan penyakitSkdr (pilih nama terdekat dari daftar SKDR jika cocok, kosongkan "" bila bukan penyakit SKDR / hanya kunjungan rutin):
+   - "ISPA" (cc / common cold, batuk, pilek, BP, radang tenggorokan, demam+batuk pilek biasa)
+   - "Diare Akut" (GEA, mencret, BAB cair, muntaber)
    - "Diare Berdarah" (BAB darah/lendir, disentri)
    - "Pnemonia" (pneumonia, sesak napas berat, napas cepat)
    - "ILI" (influenza-like illness, demam tinggi + batuk)
@@ -452,10 +453,11 @@ TUGAS:
    - "GHPR" (gigitan anjing/kucing/kera)
    - "Keracunan Pangan" (keracunan makanan)
    - "Suspek Difteri", "Suspek Pertusis", "Acute Flaccid Paralysis (AFP)", "Suspek Meningitis", "Suspek Chikungunya", "Hepatitis A", "Malaria", "Suspek Kolera", "Suspek Leptospirosis", "Tetanus"
-4. Set isSkdrSuspect = true jika baris tersebut tergolong salah satu penyakit SKDR di atas, dan false jika hanya kunjungan rutin (KB, ANC, PNC, imunisasi, cek tensi, jahit luka, dll).
-5. JANGAN mengarang pasien yang tidak ada di foto. Jika ada tulisan sulit dibaca, isi sebisanya dan tulis "[cek]" atau catatan singkat di kolom catatan.
-6. Hitung totalBarisTerbaca sesuai jumlah baris kunjungan pasien di foto.
-7. Kembalikan HANYA JSON valid sesuai schema.`;
+5. Set isSkdrSuspect = true jika baris tersebut tergolong salah satu penyakit SKDR di atas, dan false jika non-SKDR / kunjungan rutin (KB, ANC, H. 34 mg / hamil, PNC, imunisasi, cek tensi, HT/hipertensi, DM/diabetes, RA/rematik, gastritis, dermatitis, asma, IC, jahit luka, dll).
+6. Normalisasi singkatan wilayah Kec. Cimaragas bila jelas: "B. Malang" / "Bj Malang" -> "Bojongmalang", "Kaso" -> tetap tulis "Kaso" (atau "Kaso (Bojongmalang)"). Dusun yang belum pasti desa induknya (mis. "Nagrak") tulis apa adanya tanpa menebak.
+7. JANGAN mengarang pasien yang tidak ada di foto. Jika ada tulisan sulit dibaca, isi sebisanya dan tulis "[cek]" atau catatan singkat di kolom catatan.
+8. Hitung totalBarisTerbaca sesuai jumlah SELURUH baris kunjungan pasien di foto (termasuk non-SKDR).
+9. Kembalikan HANYA JSON valid sesuai schema.`;
 
 export const VISIT_BOOK_SCHEMA = {
   type: 'object',
@@ -511,10 +513,11 @@ export const VISIT_BOOK_SCHEMA = {
 export function buildVisitBookUserPrompt(defaultDateDmy?: string, defaultDesa?: string): string {
   const hints: string[] = [
     'Baca seluruh baris kunjungan pasien pada foto buku register / buku kunjungan ini dan ubah menjadi data tabel JSON terstruktur.',
-    'Perhatikan singkatan umum bidan Indonesia seperti: "Tn." (L), "Ny."/"Nn."/"Sdr." (P), "An."/"By." (lihat konteks nama atau tulis kosong jika tidak jelas), "B/P" atau "BP" (batuk pilek -> ISPA), "obs febris" (demam), "GEA" (diare akut -> Diare Akut), "ANC"/"KB"/"Bumil"/"Nifas" (kunjungan rutin non-SKDR).',
+    'Perhatikan singkatan umum bidan Indonesia seperti: "Tn." (L), "Ny."/"Nn."/"Sdr." (P), "An."/"By." (lihat konteks nama atau tulis kosong jika tidak jelas), "cc"/"CC" (common cold -> ISPA), "B/P" atau "BP" (batuk pilek -> ISPA), "obs febris" (demam), "GEA" (diare akut -> Diare Akut), "HT"/"DM"/"RA"/"gastritis"/"dermatitis"/"asma"/"H. 34 mg"/"ANC"/"KB"/"Bumil"/"Nifas" (non-SKDR, isSkdrSuspect=false).',
+    'Jika kolom alamat atau tanggal memakai tanda petik ulang ("), wajib ulangi nilai dari baris di atasnya.',
   ];
   if (defaultDateDmy) {
-    hints.push(`Jika tanggal tidak tertulis di baris pasien, biarkan kosong atau gunakan ${defaultDateDmy}.`);
+    hints.push(`Jika tanggal tidak tertulis di baris pasien, biarkan kosong atau gunakan ${defaultDateDmy}. Jika judul halaman menulis bulan/tahun (mis. Desember 2026) dan baris hanya menulis angka tanggal (mis. "4/"), gabungkan menjadi DD-MM-YYYY.`);
   }
   if (defaultDesa) {
     hints.push(`Wilayah kerja utama berada di sekitar Desa ${defaultDesa} (Kec. Cimaragas: Beber, Bojongmalang, Cimaragas, Jayaraksa, Raksabaya).`);

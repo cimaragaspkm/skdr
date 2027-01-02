@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom';
 export interface SearchSelectOption {
   value: string;
   label: string;
+  keywords?: string;
   disabled?: boolean;
 }
 
@@ -145,7 +146,8 @@ export function SearchSelect({
     return options.filter(
       (o) =>
         o.label.toLowerCase().includes(q) ||
-        o.value.toLowerCase().includes(q),
+        o.value.toLowerCase().includes(q) ||
+        (o.keywords ? o.keywords.toLowerCase().includes(q) : false),
     );
   }, [options, query]);
 

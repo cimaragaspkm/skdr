@@ -20,6 +20,8 @@ import {
   Upload,
   UserPlus,
   X,
+  Table2,
+  LayoutList,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -42,17 +44,28 @@ import type {
   PmbReportDoc,
   PmbStatus,
   SkdrCaseRecord,
+  W2ReportDoc,
 } from '../types';
+import {
+  loadCustomDusunMappings,
+  removeCustomDusunMapping,
+  resolveDesaFromDusunOrAlias,
+  upsertCustomDusunMapping,
+  type CustomDusunMapping,
+} from '../utils/addressNormalizer';
 import { dmyToIsoDate, isoDateToDmy, parseDateToDmy } from '../utils/fileParser';
 import { compressImageForVision } from '../utils/imageCompress';
 import {
   buildErmVisitSummaryForFaskes,
+  buildMonthlyIsoDate,
   buildSkdrCasesFromBatchRows,
   buildTemplateRowsFromPmbReport,
   countPmbReportTargetCases,
   formatSbmStyleAddress,
+  getDaysInMonth,
   makeBatchRowId,
   makeEmptyBatchRow,
+  MONTH_NAMES_ID,
   parsePastedRowsToBatch,
   type BatchEntryRow,
 } from '../utils/pmbHelpers';
@@ -61,6 +74,7 @@ import { DrivePhotoSidePanel } from './DrivePhotoSidePanel';
 import { DrivePhotoViewerModal } from './DrivePhotoViewerModal';
 import { PmbDriveGalleryPanel } from './PmbDriveGalleryPanel';
 import { PmbManagerPanel } from './PmbManagerPanel';
+import { PmbMonthlyGrid } from './PmbMonthlyGrid';
 import { SearchableSelect } from './SearchableSelect';
 import { SearchSelect } from './SearchSelect';
 
@@ -88,6 +102,7 @@ interface ViewerState {
 interface PmbQuickEntryViewProps {
   uid: string;
   cases: SkdrCaseRecord[];
+  w2Reports?: W2ReportDoc[];
   facilities: PmbFacilityDoc[];
   existingFaskesNames: string[];
   pmbReports: PmbReportDoc[];
@@ -116,6 +131,7 @@ interface PmbQuickEntryViewProps {
 export function PmbQuickEntryView({
   uid,
   cases,
+  w2Reports = [],
   facilities,
   existingFaskesNames,
   pmbReports,
@@ -140,7 +156,15 @@ export function PmbQuickEntryView({
   const [activePmbSource, setActivePmbSource] = useState<PmbReportDoc | null>(null);
   const [showSidePhoto, setShowSidePhoto] = useState(false);
 
-  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const todayObj = useMemo(() => new Date(), []);
+  const todayIso = useMemo(() => todayObj.toISOString().slice(0, 10), [todayObj]);
+  const [entryMode, setEntryMode] = useState<'monthly' | 'card'>('monthly');
+  const [selectedMonth, setSelectedMonth] = useState<number>(() => todayObj.getMonth());
+  const [selectedYear, setSelectedYear] = useState<number>(() => todayObj.getFullYear());
+  const [customDusunMap, setCustomDusunMap] = useState<CustomDusunMapping[]>(() =>
+    loadCustomDusunMappings(),
+  );
+
   const [namaFaskes, setNamaFaskes] = useState('');
   const [defaultIsoDate, setDefaultIsoDate] = useState(todayIso);
   const [defaultPenyakit, setDefaultPenyakit] = useState('ISPA');
@@ -351,7 +375,14 @@ export function PmbQuickEntryView({
         ? dmyToIsoDate(parseDateToDmy(extracted.tanggalTerdeteksi)) || ''
         : '';
       const fallbackIso = detectedIso || activeIso;
-      if (detectedIso) setDefaultIsoDate(detectedIso);
+      if (detectedIso) {
+        setDefaultIsoDate(detectedIso);
+        const [yy, mm] = detectedIso.split('-').map(Number);
+        if (yy >= 2000 && mm >= 1 && mm <= 12) {
+          setSelectedYear(yy);
+          setSelectedMonth(mm - 1);
+        }
+      }
 
       const newRows: BatchEntryRow[] = (extracted.rows || []).map((r) => {
         const rowIso = r.tglPeriksa
@@ -359,7 +390,15 @@ export function PmbQuickEntryView({
           : fallbackIso;
         const jk =
           r.jenisKelamin === 'L' || r.jenisKelamin === 'P' ? r.jenisKelamin : '';
-        const desaClean = r.desa?.trim() || activeDesa || '';
+        const rawAddr = (r.desa || '').trim();
+        const resolvedDesa = rawAddr
+          ? resolveDesaFromDusunOrAlias(rawAddr, customDusunMap)
+          : null;
+        const desaClean = resolvedDesa || (rawAddr && CIMARAGAS_VILLAGE_DIRECTORY.some((v) => v.desa.toLowerCase() === rawAddr.toLowerCase()) ? rawAddr : activeDesa || '');
+        const dusunClean =
+          rawAddr && (!resolvedDesa || rawAddr.toLowerCase() !== resolvedDesa.toLowerCase())
+            ? rawAddr
+            : '';
         return {
           rowId: makeBatchRowId(),
           selected: false,
@@ -370,7 +409,7 @@ export function PmbQuickEntryView({
           umurBulan: r.umurBulan > 0 ? String(Math.round(r.umurBulan)) : '',
           penyakit: r.penyakitSkdr || defaultPenyakit || 'ISPA',
           desa: desaClean,
-          dusun: '',
+          dusun: dusunClean,
           rw: '',
           rt: '',
           patokanLokasi: '',
@@ -512,6 +551,51 @@ export function PmbQuickEntryView({
     [rows],
   );
 
+  async function handleSaveMonthlyTotalOnly() {
+    const faskes = namaFaskes.trim();
+    if (!faskes) {
+      onNotify('Pilih atau isi dulu Nama Faskes / PMB.', 'err');
+      return;
+    }
+    const totalVisitNum = Math.max(0, Math.round(Number(totalKunjunganInput) || 0));
+    if (totalVisitNum <= 0) {
+      onNotify('Isi angka Total Kunjungan lebih dari 0 terlebih dahulu.', 'err');
+      return;
+    }
+    const lastDay = getDaysInMonth(selectedYear, selectedMonth);
+    const anchorIso = buildMonthlyIsoDate(selectedYear, selectedMonth, lastDay);
+    const w2Visit = buildErmVisitSummaryForFaskes(
+      faskes,
+      isoDateToDmy(anchorIso),
+      totalVisitNum,
+    );
+    if (!w2Visit) return;
+    rememberFaskes(faskes);
+    const monthName = MONTH_NAMES_ID[selectedMonth] || '';
+    const res = await onSaveBatch(
+      [],
+      `Total Kunjungan ${faskes} (${monthName} ${selectedYear})`,
+      w2Visit,
+    );
+    if (res.ok) {
+      onNotify(
+        `Total Kunjungan ${monthName} ${selectedYear} (${totalVisitNum}) untuk ${faskes} berhasil disimpan ke W2.`,
+        'ok',
+      );
+    }
+  }
+
+  function handleUpsertDusun(dusun: string, desa: string) {
+    const next = upsertCustomDusunMapping(dusun, desa);
+    setCustomDusunMap(next);
+  }
+
+  function handleRemoveDusun(dusun: string) {
+    const next = removeCustomDusunMapping(dusun);
+    setCustomDusunMap(next);
+    onNotify(`Dusun "${dusun}" dihapus dari kamus.`, 'info');
+  }
+
   async function handleSaveAll() {
     const faskes = namaFaskes.trim();
     if (!faskes) {
@@ -519,18 +603,25 @@ export function PmbQuickEntryView({
       return;
     }
 
+    const monthlyAnchorIso = buildMonthlyIsoDate(
+      selectedYear,
+      selectedMonth,
+      getDaysInMonth(selectedYear, selectedMonth),
+    );
+    const effectiveDefaultIso = entryMode === 'monthly' ? monthlyAnchorIso : defaultIsoDate;
+
     const casesToSave = buildSkdrCasesFromBatchRows({
       uid,
       rows,
       namaFaskes: faskes,
-      defaultIsoDate,
+      defaultIsoDate: effectiveDefaultIso,
       sourceLabel: `Input Cepat ${faskes}`,
     });
 
     const totalVisitNum = Math.max(0, Math.round(Number(totalKunjunganInput) || 0));
     const w2Visit = buildErmVisitSummaryForFaskes(
       faskes,
-      isoDateToDmy(defaultIsoDate),
+      isoDateToDmy(effectiveDefaultIso),
       totalVisitNum,
     );
 
@@ -558,7 +649,15 @@ export function PmbQuickEntryView({
       setLastSavedIds(casesToSave);
       setActivePmbSource(null);
       setShowSidePhoto(false);
-      setRows([makeEmptyBatchRow(defaultIsoDate, defaultDesa, defaultPenyakit)]);
+      setRows([
+        makeEmptyBatchRow(
+          entryMode === 'monthly'
+            ? buildMonthlyIsoDate(selectedYear, selectedMonth, 1)
+            : defaultIsoDate,
+          defaultDesa,
+          defaultPenyakit,
+        ),
+      ]);
       setTotalKunjunganInput('');
       setPhotoBlob(null);
       setPhotoPreview('');
@@ -590,6 +689,7 @@ export function PmbQuickEntryView({
     setScanSummary(null);
     setScanError('');
     setShowSidePhoto((report.photos || []).length > 0);
+    setEntryMode('card');
     setSubTab('input');
     if (templateRows[0]) {
       setPendingFocusRowId(templateRows[0].rowId);
@@ -884,7 +984,72 @@ export function PmbQuickEntryView({
             </div>
           )}
 
-          {/* 1. Info Bersama / Default untuk Pasien Baru */}
+          {/* Switcher Mode Input: Tabel Bulanan (Cepat) vs Mode Kartu Lengkap */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white border border-slate-200 rounded-lg px-3.5 py-2.5">
+            <div className="text-xs text-slate-600">
+              <strong className="text-slate-800">Mode Input:</strong>{' '}
+              {entryMode === 'monthly'
+                ? 'Tabel cepat bulanan untuk buku register PMB lintas tanggal.'
+                : 'Kartu lengkap dengan RT/RW, patokan lokasi, & foto samping.'}
+            </div>
+            <div className="inline-flex gap-1 bg-slate-100 p-0.5 rounded-md">
+              <button
+                type="button"
+                onClick={() => setEntryMode('monthly')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors ${
+                  entryMode === 'monthly'
+                    ? 'bg-[#0f4c5c] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Table2 className="w-3.5 h-3.5" />
+                <span>Tabel Bulanan (Cepat)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setEntryMode('card')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors ${
+                  entryMode === 'card'
+                    ? 'bg-[#0f4c5c] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <LayoutList className="w-3.5 h-3.5" />
+                <span>Kartu Lengkap</span>
+              </button>
+            </div>
+          </div>
+
+          {entryMode === 'monthly' && (
+            <PmbMonthlyGrid
+              namaFaskes={namaFaskes}
+              onSelectFaskes={handleSelectFaskes}
+              allFaskesSuggestions={allFaskesSuggestions}
+              matchedFacility={matchedFacility}
+              desaOptions={desaOptions}
+              w2Reports={w2Reports}
+              saving={saving}
+              rows={rows}
+              onChangeRows={setRows}
+              selectedMonth={selectedMonth}
+              selectedYear={selectedYear}
+              onChangeMonth={setSelectedMonth}
+              onChangeYear={setSelectedYear}
+              defaultPenyakit={defaultPenyakit}
+              onChangeDefaultPenyakit={setDefaultPenyakit}
+              totalKunjunganInput={totalKunjunganInput}
+              onChangeTotalKunjungan={setTotalKunjunganInput}
+              onSaveMonthlyTotalOnly={handleSaveMonthlyTotalOnly}
+              onSaveAll={handleSaveAll}
+              customDusunMap={customDusunMap}
+              onUpsertDusun={handleUpsertDusun}
+              onRemoveDusun={handleRemoveDusun}
+              onNotify={onNotify}
+            />
+          )}
+
+          {/* 1. Info Bersama / Default untuk Pasien Baru (Mode Kartu Lengkap) */}
+          {entryMode === 'card' && (
           <section className="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 space-y-3.5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
@@ -1026,6 +1191,7 @@ export function PmbQuickEntryView({
               </div>
             </div>
           </section>
+          )}
 
           {/* 2. Scan Foto Buku Kunjungan (AI) + Arsip ke Drive */}
           <section className="bg-white border border-[#cbdce1] rounded-lg p-4 sm:p-5 space-y-3">
@@ -1208,7 +1374,7 @@ export function PmbQuickEntryView({
           </section>
 
           {/* 3. Form Kartu Pasien + Alamat Lengkap ala SBM (+ Panel Foto Samping Opsional) */}
-          {(() => {
+          {entryMode === 'card' && (() => {
             const sideDrivePhotos = activePmbSource?.photos || [];
             const sideVisible =
               showSidePhoto && (sideDrivePhotos.length > 0 || Boolean(photoPreview));

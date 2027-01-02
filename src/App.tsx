@@ -1649,6 +1649,7 @@ function AppShell() {
             <PmbQuickEntryView
               uid={user.uid}
               cases={cases}
+              w2Reports={w2Reports}
               facilities={pmbFacilities}
               existingFaskesNames={existingFaskesNames}
               pmbReports={pmbReports}
