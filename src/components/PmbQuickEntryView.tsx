@@ -1293,7 +1293,9 @@ export function PmbQuickEntryView({
               <div>
                 <h2 className="text-sm font-bold text-[#0f4c5c] flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4" />
-                  <span>2. Scan Foto Buku Kunjungan Jadi Kartu Pasien (AI)</span>
+                  <span>
+                    {entryMode === 'monthly' ? '3.' : '2.'} Scan Foto Buku Kunjungan Jadi Kartu Pasien (AI)
+                  </span>
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                   Ambil foto, pilih dari perangkat, atau tekan <strong>Ctrl+V</strong> untuk
