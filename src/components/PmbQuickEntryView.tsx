@@ -48,9 +48,12 @@ import type {
   W2ReportDoc,
 } from '../types';
 import {
+  getAddressEntryKey,
+  hasDusunRegistered,
   loadCustomDusunMappings,
   normalizeCustomDusuns,
   normalizeVillageKey,
+  OFFICIAL_DESA_NAMES,
   resolveDesaFromDusunOrAlias,
   saveCustomDusunMappings,
   type CustomDusunMapping,
@@ -175,7 +178,7 @@ export function PmbQuickEntryView({
     ]),
   );
 
-  // Sinkronkan kamus dusun dari akun cloud bila berubah/selesai dimuat
+  // Sinkronkan Master Alamat dari akun cloud bila berubah/selesai dimuat
   useEffect(() => {
     const cloudList = normalizeCustomDusuns(profile?.customDusuns || []);
     const localList = loadCustomDusunMappings();
@@ -183,7 +186,14 @@ export function PmbQuickEntryView({
     setCustomDusunMap((prev) => {
       const same =
         prev.length === merged.length &&
-        prev.every((p, i) => p.dusun === merged[i].dusun && p.desa === merged[i].desa);
+        prev.every(
+          (p, i) =>
+            getAddressEntryKey(p) === getAddressEntryKey(merged[i]) &&
+            (p.catatan || '') === (merged[i].catatan || '') &&
+            (p.kecamatan || '') === (merged[i].kecamatan || '') &&
+            (p.kabKota || '') === (merged[i].kabKota || '') &&
+            (p.provinsi || '') === (merged[i].provinsi || ''),
+        );
       return same ? prev : merged;
     });
   }, [profile?.customDusuns]);
@@ -659,28 +669,71 @@ export function PmbQuickEntryView({
     }
   }
 
-  function handleUpsertDusun(dusun: string, desa: string) {
-    const key = normalizeVillageKey(dusun);
-    const next = normalizeCustomDusuns([
-      ...customDusunMap.filter((m) => normalizeVillageKey(m.dusun) !== key),
-      { dusun: dusun.trim(), desa: desa.trim() },
-    ]);
+  function handleAutoSaveDusun(dusun: string, desa: string) {
+    const cleanDusun = dusun.trim();
+    const cleanDesa = desa.trim();
+    if (!cleanDusun || !cleanDesa) return;
+    if (hasDusunRegistered(cleanDusun, cleanDesa, customDusunMap)) return;
+    const isWithinArea = OFFICIAL_DESA_NAMES.some(
+      (n) => normalizeVillageKey(n) === normalizeVillageKey(cleanDesa),
+    );
+    const newEntry: CustomDusunMapping = {
+      id: `addr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      dusun: cleanDusun,
+      desa: cleanDesa,
+      ...(isWithinArea
+        ? {
+            kecamatan: profile?.kecamatan || 'Cimaragas',
+            kabKota: profile?.kabKota || 'KAB. CIAMIS',
+            provinsi: profile?.provinsi || 'JAWA BARAT',
+          }
+        : {}),
+    };
+    const next = normalizeCustomDusuns([...customDusunMap, newEntry]);
     setCustomDusunMap(next);
     saveCustomDusunMappings(next);
     if (onSaveCustomDusuns) {
       void onSaveCustomDusuns(next);
     }
+    onNotify(
+      `Dusun "${cleanDusun}" (${cleanDesa}) otomatis tersimpan ke Master Alamat.`,
+      'info',
+    );
   }
 
-  function handleRemoveDusun(dusun: string) {
-    const key = normalizeVillageKey(dusun);
-    const next = customDusunMap.filter((m) => normalizeVillageKey(m.dusun) !== key);
+  function autoRegisterDusunsFromRows(targetRows: BatchEntryRow[]) {
+    const additions: CustomDusunMapping[] = [];
+    let running = [...customDusunMap];
+    for (const r of targetRows) {
+      const cleanDusun = (r.dusun || '').trim();
+      const cleanDesa = (r.desa || '').trim();
+      if (!cleanDusun || !cleanDesa) continue;
+      if (hasDusunRegistered(cleanDusun, cleanDesa, running)) continue;
+      const isWithinArea = OFFICIAL_DESA_NAMES.some(
+        (n) => normalizeVillageKey(n) === normalizeVillageKey(cleanDesa),
+      );
+      const entry: CustomDusunMapping = {
+        id: `addr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        dusun: cleanDusun,
+        desa: cleanDesa,
+        ...(isWithinArea
+          ? {
+              kecamatan: profile?.kecamatan || 'Cimaragas',
+              kabKota: profile?.kabKota || 'KAB. CIAMIS',
+              provinsi: profile?.provinsi || 'JAWA BARAT',
+            }
+          : {}),
+      };
+      additions.push(entry);
+      running = [...running, entry];
+    }
+    if (additions.length === 0) return;
+    const next = normalizeCustomDusuns(running);
     setCustomDusunMap(next);
     saveCustomDusunMappings(next);
     if (onSaveCustomDusuns) {
       void onSaveCustomDusuns(next);
     }
-    onNotify(`Dusun "${dusun}" dihapus dari kamus.`, 'info');
   }
 
   async function handleSaveAll() {
@@ -727,6 +780,7 @@ export function PmbQuickEntryView({
     }
 
     rememberFaskes(faskes);
+    autoRegisterDusunsFromRows(rows);
     const res = await onSaveBatch(
       casesToSave,
       activePmbSource ? `PMB ${activePmbSource.tiketKode}` : `Input Cepat ${faskes}`,
@@ -1136,8 +1190,7 @@ export function PmbQuickEntryView({
               onSaveMonthlyTotalOnly={handleSaveMonthlyTotalOnly}
               onSaveAll={handleSaveAll}
               customDusunMap={customDusunMap}
-              onUpsertDusun={handleUpsertDusun}
-              onRemoveDusun={handleRemoveDusun}
+              onAutoSaveDusun={handleAutoSaveDusun}
               onNotify={onNotify}
             />
           )}

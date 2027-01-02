@@ -62,8 +62,42 @@ const VERIFIED_ALIAS_TO_DESA: ReadonlyArray<{ aliasKey: string; desa: string }> 
 ];
 
 export interface CustomDusunMapping {
+  id?: string;
   dusun: string;
   desa: string;
+  rw?: string;
+  rt?: string;
+  kecamatan?: string;
+  kabKota?: string;
+  provinsi?: string;
+  catatan?: string;
+}
+
+export function formatRtRwLabel(raw: string | undefined, prefix: 'RT' | 'RW'): string {
+  const cleaned = String(raw || '').trim();
+  if (!cleaned) return '';
+  const digits = cleaned.replace(/\D/g, '');
+  if (digits) {
+    return `${prefix} ${digits.padStart(2, '0').slice(0, 3)}`;
+  }
+  return cleaned.slice(0, 20);
+}
+
+export function normalizeRtRwKey(raw: string | undefined): string {
+  const cleaned = String(raw || '').trim().toLowerCase();
+  if (!cleaned) return '';
+  const digits = cleaned.replace(/\D/g, '');
+  if (digits) return String(Number(digits));
+  return cleaned.replace(/[^a-z0-9]/g, '');
+}
+
+export function getAddressEntryKey(item: Pick<CustomDusunMapping, 'desa' | 'dusun' | 'rw' | 'rt'>): string {
+  return [
+    normalizeVillageKey(item.desa),
+    normalizeVillageKey(item.dusun),
+    normalizeRtRwKey(item.rw),
+    normalizeRtRwKey(item.rt),
+  ].join('|');
 }
 
 export function normalizeCustomDusuns(raw: unknown): CustomDusunMapping[] {
@@ -72,17 +106,44 @@ export function normalizeCustomDusuns(raw: unknown): CustomDusunMapping[] {
   const out: CustomDusunMapping[] = [];
   for (const x of raw) {
     if (!x || typeof x !== 'object') continue;
-    const item = x as { dusun?: unknown; desa?: unknown };
+    const item = x as Record<string, unknown>;
     const dusun = typeof item.dusun === 'string' ? item.dusun.trim().slice(0, 80) : '';
     const desa = typeof item.desa === 'string' ? item.desa.trim().slice(0, 80) : '';
     if (!dusun || !desa) continue;
-    const key = normalizeVillageKey(dusun);
+
+    const rw = typeof item.rw === 'string' ? formatRtRwLabel(item.rw, 'RW') : '';
+    const rt = typeof item.rt === 'string' ? formatRtRwLabel(item.rt, 'RT') : '';
+    const kecamatan = typeof item.kecamatan === 'string' ? item.kecamatan.trim().slice(0, 80) : '';
+    const kabKota = typeof item.kabKota === 'string' ? item.kabKota.trim().slice(0, 80) : '';
+    const provinsi = typeof item.provinsi === 'string' ? item.provinsi.trim().slice(0, 80) : '';
+    const catatan = typeof item.catatan === 'string' ? item.catatan.trim().slice(0, 160) : '';
+    const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim().slice(0, 80) : '';
+
+    const key = getAddressEntryKey({ desa, dusun, rw, rt });
     if (!key || seen.has(key)) continue;
     seen.add(key);
-    out.push({ dusun, desa });
-    if (out.length >= 200) break;
+
+    const record: CustomDusunMapping = { dusun, desa };
+    if (id) record.id = id;
+    if (rw) record.rw = rw;
+    if (rt) record.rt = rt;
+    if (kecamatan) record.kecamatan = kecamatan;
+    if (kabKota) record.kabKota = kabKota;
+    if (provinsi) record.provinsi = provinsi;
+    if (catatan) record.catatan = catatan;
+
+    out.push(record);
+    if (out.length >= 500) break;
   }
-  return out.sort((a, b) => a.dusun.localeCompare(b.dusun));
+  return out.sort((a, b) => {
+    const byDesa = a.desa.localeCompare(b.desa);
+    if (byDesa !== 0) return byDesa;
+    const byDusun = a.dusun.localeCompare(b.dusun);
+    if (byDusun !== 0) return byDusun;
+    const byRw = (a.rw || '').localeCompare(b.rw || '', undefined, { numeric: true });
+    if (byRw !== 0) return byRw;
+    return (a.rt || '').localeCompare(b.rt || '', undefined, { numeric: true });
+  });
 }
 
 export function loadCustomDusunMappings(): CustomDusunMapping[] {
@@ -113,11 +174,8 @@ export function upsertCustomDusunMapping(
   const cleanDesa = desa.trim();
   const current = loadCustomDusunMappings();
   if (!cleanDusun || !cleanDesa) return current;
-  const key = normalizeVillageKey(cleanDusun);
-  const next = [
-    ...current.filter((m) => normalizeVillageKey(m.dusun) !== key),
-    { dusun: cleanDusun, desa: cleanDesa },
-  ].sort((a, b) => a.dusun.localeCompare(b.dusun));
+  if (hasDusunRegistered(cleanDusun, cleanDesa, current)) return current;
+  const next = normalizeCustomDusuns([...current, { dusun: cleanDusun, desa: cleanDesa }]);
   saveCustomDusunMappings(next);
   return next;
 }
@@ -127,6 +185,36 @@ export function removeCustomDusunMapping(dusun: string): CustomDusunMapping[] {
   const next = loadCustomDusunMappings().filter((m) => normalizeVillageKey(m.dusun) !== key);
   saveCustomDusunMappings(next);
   return next;
+}
+
+/**
+ * Mengecek apakah pasangan dusun & desa sudah dikenal (baik bawaan resmi maupun data tambahan/RT).
+ * Digunakan agar penyimpanan otomatis dari Tabel Cepat tidak pernah membuat data ganda.
+ */
+export function hasDusunRegistered(
+  dusun: string,
+  desa: string,
+  customMappings?: CustomDusunMapping[],
+): boolean {
+  const dKey = normalizeVillageKey(String(dusun || '').replace(/\b(?:dusun|dsn)\b\.?/gi, ' '));
+  const dsKey = normalizeVillageKey(desa);
+  if (!dKey || !dsKey) return false;
+
+  for (const v of CIMARAGAS_VILLAGE_DIRECTORY) {
+    if (normalizeVillageKey(v.desa) === dsKey) {
+      if (v.dusuns.some((name) => normalizeVillageKey(name) === dKey)) return true;
+    }
+  }
+  const builtInAlias = VERIFIED_ALIAS_TO_DESA.find(
+    (entry) => entry.aliasKey === dKey && normalizeVillageKey(entry.desa) === dsKey,
+  );
+  if (builtInAlias) return true;
+
+  const list = customMappings ?? loadCustomDusunMappings();
+  return list.some(
+    (m) =>
+      normalizeVillageKey(m.dusun) === dKey && normalizeVillageKey(m.desa) === dsKey,
+  );
 }
 
 /**

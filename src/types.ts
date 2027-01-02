@@ -39,8 +39,15 @@ export interface FaskesContact {
 }
 
 export interface CustomDusunItem {
+  id?: string;
   dusun: string;
   desa: string;
+  rw?: string;
+  rt?: string;
+  kecamatan?: string;
+  kabKota?: string;
+  provinsi?: string;
+  catatan?: string;
 }
 
 export interface UnitProfile {
@@ -456,4 +463,5 @@ export type ActiveTab =
   | 'data-export'
   | 'buletin-video'
   | 'atur-alert'
+  | 'master-alamat'
   | 'pengaturan';

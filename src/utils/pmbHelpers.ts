@@ -15,6 +15,7 @@ export interface BatchEntryRow {
   jk: 'L' | 'P' | '';
   umurTahun: string;
   umurBulan: string;
+  umurHari?: string;
   penyakit: string;
   desa: string;
   dusun: string;
@@ -214,6 +215,7 @@ export function buildSkdrCasesFromBatchRows(params: {
     const id = makeStableManualId(faskes, tglDmy, nama, penyakit, idx + 1);
     const umurTahun = Math.max(0, Math.min(150, Math.round(Number(row.umurTahun) || 0)));
     const umurBulan = Math.max(0, Math.min(120, Math.round(Number(row.umurBulan) || 0)));
+    const umurHari = Math.max(0, Math.min(3650, Math.round(Number(row.umurHari) || 0)));
     const fullAddr = formatSbmStyleAddress({
       desa: row.desa,
       dusun: row.dusun,
@@ -236,7 +238,7 @@ export function buildSkdrCasesFromBatchRows(params: {
       jenisKelamin: row.jk,
       umurTahun,
       umurBulan,
-      umurHari: 0,
+      umurHari,
       kasus: penyakit,
       keluhanUtama: row.keluhan.trim() || mapSkdrDiseaseToEbsOption(penyakit),
       keluhanTambahan: row.catatan.trim(),
@@ -400,9 +402,9 @@ export function buildMonthlyIsoDate(
  * "2.5 th" / "2,5th" -> { tahun: '2', bulan: '6' }
  * "1 th 4 bln" -> { tahun: '1', bulan: '4' }
  */
-export function parseSmartAgeInput(raw: string): { tahun: string; bulan: string } {
+export function parseSmartAgeInput(raw: string): { tahun: string; bulan: string; hari: string } {
   const s = String(raw || '').trim().toLowerCase().replace(/,/g, '.');
-  if (!s) return { tahun: '', bulan: '' };
+  if (!s) return { tahun: '', bulan: '', hari: '' };
 
   // "1 th 4 bln"
   const full = s.match(/(\d+)\s*(?:th|thn|tahun|t)\s*(\d+)\s*(?:bl|bln|bulan|b)/);
@@ -410,7 +412,28 @@ export function parseSmartAgeInput(raw: string): { tahun: string; bulan: string 
     return {
       tahun: String(Math.max(0, Number(full[1]) || 0)),
       bulan: String(Math.max(0, Math.min(11, Number(full[2]) || 0))),
+      hari: '',
     };
+  }
+
+  // "2 mg" / "3 mgg" / "2 minggu" -> konversi ke hari agar akurat masuk 0-7 hr / 8-28 hr / < 1 th
+  const mgOnly = s.match(/^(\d+(?:\.\d+)?)\s*(?:mg|mgg|minggu|wk|w)$/);
+  if (mgOnly) {
+    const days = Math.max(0, Math.round((Number(mgOnly[1]) || 0) * 7));
+    if (days >= 30) {
+      return { tahun: '', bulan: String(Math.floor(days / 30)), hari: '' };
+    }
+    return { tahun: '', bulan: '', hari: String(days) };
+  }
+
+  // "5 hr" / "12 hari" / "5h"
+  const hrOnly = s.match(/^(\d+)\s*(?:hr|hari|h|d)$/);
+  if (hrOnly) {
+    const days = Math.max(0, Number(hrOnly[1]) || 0);
+    if (days >= 30) {
+      return { tahun: '', bulan: String(Math.floor(days / 30)), hari: '' };
+    }
+    return { tahun: '', bulan: '', hari: String(days) };
   }
 
   // "2.5 th" atau "2.5"
@@ -421,11 +444,12 @@ export function parseSmartAgeInput(raw: string): { tahun: string; bulan: string 
       const yrs = Math.floor(val);
       const bln = Math.round((val - yrs) * 12);
       if (bln >= 12) {
-        return { tahun: String(yrs + 1), bulan: '' };
+        return { tahun: String(yrs + 1), bulan: '', hari: '' };
       }
       return {
         tahun: yrs > 0 ? String(yrs) : '',
         bulan: bln > 0 ? String(bln) : '',
+        hari: '',
       };
     }
   }
@@ -433,10 +457,11 @@ export function parseSmartAgeInput(raw: string): { tahun: string; bulan: string 
   // "6 bln" atau "6b"
   const blnOnly = s.match(/^(\d+)\s*(?:bl|bln|bulan|b|m)$/);
   if (blnOnly) {
-    return { tahun: '', bulan: String(Math.max(0, Number(blnOnly[1]) || 0)) };
+    return { tahun: '', bulan: String(Math.max(0, Number(blnOnly[1]) || 0)), hari: '' };
   }
 
-  return parseAgeToken(s);
+  const parsed = parseAgeToken(s);
+  return { ...parsed, hari: '' };
 }
 
 /**

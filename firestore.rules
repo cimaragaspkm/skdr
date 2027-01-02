@@ -61,7 +61,7 @@ service cloud.firestore {
         && isOptionalString(data, 'stempelDataUrl', 280000)
         && (!('kopTtdConfig' in data) || (data.kopTtdConfig is map && data.kopTtdConfig.keys().size() <= 25))
         && (!('faskesContacts' in data) || (data.faskesContacts is list && data.faskesContacts.size() <= 50))
-        && (!('customDusuns' in data) || (data.customDusuns is list && data.customDusuns.size() <= 200))
+        && (!('customDusuns' in data) || (data.customDusuns is list && data.customDusuns.size() <= 500))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }

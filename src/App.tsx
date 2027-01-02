@@ -21,6 +21,7 @@ import {
   FolderKanban,
   Lock,
   LogOut,
+  MapPin,
   Megaphone,
   Menu,
   Settings,
@@ -38,6 +39,7 @@ import {
   type AlertDraft,
   type DetectedAlertItem,
 } from './components/AlertVerificationView';
+import { AddressManagerView } from './components/AddressManagerView';
 import { DashboardView } from './components/DashboardView';
 import { DataAddressExportView } from './components/DataAddressExportView';
 import { EbsView } from './components/EbsView';
@@ -98,6 +100,7 @@ import type {
   ActiveTab,
   AlertRuleDoc,
   AlertVerificationDoc,
+  CustomDusunItem,
   EbsFormPayload,
   EbsReportDoc,
   PmbFacilityDoc,
@@ -178,6 +181,7 @@ const NAV_TREE: ReadonlyArray<NavEntry> = [
     icon: Settings,
     items: [
       { id: 'atur-alert', label: 'Atur Alert', icon: SlidersHorizontal },
+      { id: 'master-alamat', label: 'Master Alamat', icon: MapPin },
       { id: 'pengaturan', label: 'Identitas & Profil', icon: Settings },
     ],
   },
@@ -236,6 +240,10 @@ const TAB_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
   'atur-alert': {
     title: 'Pengaturan Penyakit Alert',
     subtitle: 'Tentukan penyakit mana yang memunculkan alert, ambang batas mingguan, atau tandai manual.',
+  },
+  'master-alamat': {
+    title: 'Master Alamat & Wilayah',
+    subtitle: 'Kelola daftar resmi Desa, Dusun, hingga RW/RT (boleh isi sampai dusun dulu). Alamat baru dari Tabel Cepat otomatis masuk ke sini.',
   },
   pengaturan: {
     title: 'Identitas Puskesmas & Petugas',
@@ -1150,7 +1158,7 @@ function AppShell() {
     }
   }
 
-  async function handleSaveCustomDusuns(nextDusuns: Array<{ dusun: string; desa: string }>) {
+  async function handleSaveCustomDusuns(nextDusuns: CustomDusunItem[]) {
     if (!user) return;
     const nextProfile: UnitProfile = { ...profile, customDusuns: nextDusuns };
     try {
@@ -1158,7 +1166,7 @@ function AppShell() {
       setProfile(nextProfile);
     } catch (err) {
       flash(
-        err instanceof Error ? err.message : 'Gagal menyinkronkan kamus dusun ke database.',
+        err instanceof Error ? err.message : 'Gagal menyinkronkan data alamat ke database.',
         'err',
       );
     }
@@ -1777,6 +1785,13 @@ function AppShell() {
               cases={cases}
               onSaveRule={handleSaveRule}
               onDeleteRule={handleDeleteRule}
+            />
+          ) : activeTab === 'master-alamat' ? (
+            <AddressManagerView
+              profile={profile}
+              saving={saving}
+              onSaveAddresses={handleSaveCustomDusuns}
+              onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
             />
           ) : (
             <SettingsView

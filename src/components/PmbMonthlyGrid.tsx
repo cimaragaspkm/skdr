@@ -1,14 +1,10 @@
 import {
-  BookOpen,
   Calendar,
-  Check,
   Copy,
   HardDrive,
-  MapPin,
   Plus,
   Save,
   Trash2,
-  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { PMB_QUICK_DISEASE_NAMES } from '../data/pmbCatalog';
@@ -31,6 +27,7 @@ import {
   parseSmartAgeInput,
   type BatchEntryRow,
 } from '../utils/pmbHelpers';
+import { bucketForCase } from '../utils/surveillanceCopy';
 import { getEpiWeekFromDmy } from '../utils/w2Report';
 import { SearchSelect, type SearchSelectOption } from './SearchSelect';
 
@@ -56,8 +53,7 @@ interface PmbMonthlyGridProps {
   onSaveMonthlyTotalOnly: () => Promise<void>;
   onSaveAll: () => Promise<void>;
   customDusunMap: CustomDusunMapping[];
-  onUpsertDusun: (dusun: string, desa: string) => void;
-  onRemoveDusun: (dusun: string) => void;
+  onAutoSaveDusun: (dusun: string, desa: string) => void;
   onNotify: (text: string, kind?: 'ok' | 'err' | 'info') => void;
 }
 
@@ -91,19 +87,24 @@ function extractDayFromIso(iso: string): string {
 function formatAgeRawFromRow(r: BatchEntryRow): string {
   const th = Number(r.umurTahun) || 0;
   const bln = Number(r.umurBulan) || 0;
+  const hr = Number(r.umurHari) || 0;
   if (th > 0 && bln > 0) return `${th} th ${bln} bln`;
   if (th > 0) return String(th);
   if (bln > 0) return `${bln} bln`;
+  if (hr > 0) return `${hr} hr`;
   return '';
 }
 
 function formatParsedAgeHint(r: BatchEntryRow): string {
   const th = Number(r.umurTahun) || 0;
   const bln = Number(r.umurBulan) || 0;
-  if (th === 0 && bln === 0) return '';
-  if (th > 0 && bln > 0) return `${th}th ${bln}bln`;
-  if (th > 0) return `${th} th`;
-  return `${bln} bln`;
+  const hr = Number(r.umurHari) || 0;
+  if (th === 0 && bln === 0 && hr === 0) return '';
+  const bucket = bucketForCase({ umurTahun: th, umurBulan: bln, umurHari: hr });
+  if (th > 0 && bln > 0) return `${th}t ${bln}b · ${bucket}`;
+  if (th > 0) return bucket;
+  if (bln > 0) return `${bln} bln · ${bucket}`;
+  return `${hr} hr · ${bucket}`;
 }
 
 export function PmbMonthlyGrid({
@@ -128,15 +129,11 @@ export function PmbMonthlyGrid({
   onSaveMonthlyTotalOnly,
   onSaveAll,
   customDusunMap,
-  onUpsertDusun,
-  onRemoveDusun,
+  onAutoSaveDusun,
   onNotify,
 }: PmbMonthlyGridProps) {
   const [ageDrafts, setAgeDrafts] = useState<Record<string, string>>({});
   const [dayDrafts, setDayDrafts] = useState<Record<string, string>>({});
-  const [showDusunManager, setShowDusunManager] = useState(false);
-  const [newDusunName, setNewDusunName] = useState('');
-  const [newDusunDesa, setNewDusunDesa] = useState('');
   const [focusRowId, setFocusRowId] = useState<string | null>(null);
 
   const monthLabel = MONTH_NAMES_ID[selectedMonth] || 'Januari';
@@ -245,22 +242,38 @@ export function PmbMonthlyGrid({
     [],
   );
 
-  // Semua daftar dusun (resmi + tambahan Kamus Dusun) untuk dropdown Alamat / Dusun
+  // Semua daftar dusun & RT/RW (bawaan + Master Alamat) untuk dropdown Alamat / Dusun
   const allDusunEntries = useMemo(() => {
-    const seen = new Set<string>();
-    const list: Array<{ dusun: string; desa: string; isCustom: boolean }> = [];
+    const seenDusun = new Set<string>();
+    const list: Array<{
+      dusun: string;
+      desa: string;
+      rw?: string;
+      rt?: string;
+      optionValue: string;
+    }> = [];
     for (const item of builtInDusunList) {
-      const k = normalizeVillageKey(item.dusun);
-      if (k && !seen.has(k)) {
-        seen.add(k);
-        list.push({ dusun: item.dusun, desa: item.desa, isCustom: false });
+      const k = `${normalizeVillageKey(item.desa)}|${normalizeVillageKey(item.dusun)}`;
+      if (k && !seenDusun.has(k)) {
+        seenDusun.add(k);
+        list.push({ dusun: item.dusun, desa: item.desa, optionValue: item.dusun });
       }
     }
     for (const item of customDusunMap) {
-      const k = normalizeVillageKey(item.dusun);
-      if (k && !seen.has(k)) {
-        seen.add(k);
-        list.push({ dusun: item.dusun, desa: item.desa, isCustom: true });
+      const k = `${normalizeVillageKey(item.desa)}|${normalizeVillageKey(item.dusun)}`;
+      if (k && !seenDusun.has(k)) {
+        seenDusun.add(k);
+        list.push({ dusun: item.dusun, desa: item.desa, optionValue: item.dusun });
+      }
+      if (item.rt || item.rw) {
+        const rtRwLabel = [item.rw, item.rt].filter(Boolean).join(' / ');
+        list.push({
+          dusun: item.dusun,
+          desa: item.desa,
+          rw: item.rw,
+          rt: item.rt,
+          optionValue: `${item.dusun} · ${rtRwLabel}`,
+        });
       }
     }
     return list;
@@ -273,9 +286,9 @@ export function PmbMonthlyGrid({
     for (const item of allDusunEntries) {
       const isMatch = Boolean(cleanDesa) && item.desa.trim().toLowerCase() === cleanDesa;
       const opt: SearchSelectOption = {
-        value: item.dusun,
-        label: isMatch ? item.dusun : `${item.dusun} (${item.desa})`,
-        keywords: `${item.dusun} ${item.desa}`,
+        value: item.optionValue,
+        label: isMatch ? item.optionValue : `${item.optionValue} (${item.desa})`,
+        keywords: `${item.dusun} ${item.desa} ${item.rw || ''} ${item.rt || ''}`,
       };
       if (isMatch) matching.push(opt);
       else others.push(opt);
@@ -311,7 +324,11 @@ export function PmbMonthlyGrid({
   function handleAgeChange(row: BatchEntryRow, raw: string) {
     setAgeDrafts((prev) => ({ ...prev, [row.rowId]: raw }));
     const parsed = parseSmartAgeInput(raw);
-    updateRow(row.rowId, { umurTahun: parsed.tahun, umurBulan: parsed.bulan });
+    updateRow(row.rowId, {
+      umurTahun: parsed.tahun,
+      umurBulan: parsed.bulan,
+      umurHari: parsed.hari,
+    });
   }
 
   function handleSelectDusun(row: BatchEntryRow, raw: string) {
@@ -320,11 +337,37 @@ export function PmbMonthlyGrid({
       updateRow(row.rowId, { dusun: '' });
       return;
     }
+
+    // Jika memilih opsi ber-RT/RW dari Master Alamat (contoh: "Nagrak · RW 01 / RT 02")
+    const richMatch = allDusunEntries.find(
+      (entry) => (entry.rt || entry.rw) && entry.optionValue === clean,
+    );
+    if (richMatch) {
+      updateRow(row.rowId, {
+        dusun: richMatch.dusun,
+        desa: richMatch.desa,
+        rw: richMatch.rw || row.rw,
+        rt: richMatch.rt || row.rt,
+      });
+      return;
+    }
+
     const matchedDesa = resolveDesaFromDusunOrAlias(clean, customDusunMap);
     if (matchedDesa) {
       updateRow(row.rowId, { dusun: clean, desa: matchedDesa });
     } else {
       updateRow(row.rowId, { dusun: clean });
+      if (row.desa.trim()) {
+        onAutoSaveDusun(clean, row.desa.trim());
+      }
+    }
+  }
+
+  function handleSelectDesa(row: BatchEntryRow, val: string) {
+    const cleanDesa = val.trim();
+    updateRow(row.rowId, { desa: val });
+    if (cleanDesa && row.dusun.trim()) {
+      onAutoSaveDusun(row.dusun.trim(), cleanDesa);
     }
   }
 
@@ -385,77 +428,20 @@ export function PmbMonthlyGrid({
     onChangeRows(rows.filter((r) => r.rowId !== rowId));
   }
 
-  function handleSaveNewDusun() {
-    const d = newDusunName.trim();
-    const ds = newDusunDesa.trim();
-    if (!d || !ds) {
-      onNotify('Isi nama dusun/singkatan dan pilih desa resminya.', 'err');
-      return;
-    }
-    onUpsertDusun(d, ds);
-    // Terapkan langsung ke baris tabel yang dusunnya cocok tapi desanya masih kosong
-    const key = normalizeVillageKey(d);
-    const updated = rows.map((r) =>
-      normalizeVillageKey(r.dusun) === key && !r.desa ? { ...r, desa: ds } : r,
-    );
-    onChangeRows(updated);
-    setNewDusunName('');
-    setNewDusunDesa('');
-    onNotify(`Kamus tersimpan: "${d}" otomatis mengarah ke Desa ${ds}.`, 'ok');
-  }
-
-  function handleQuickLearnDusun(dusun: string, desa: string) {
-    onUpsertDusun(dusun, desa);
-    const key = normalizeVillageKey(dusun);
-    onChangeRows(
-      rows.map((r) =>
-        normalizeVillageKey(r.dusun) === key && !r.desa ? { ...r, desa } : r,
-      ),
-    );
-    onNotify(`Disimpan ke Kamus Dusun: "${dusun}" → Desa ${desa}.`, 'ok');
-  }
-
-  function canOfferQuickSaveDusun(row: BatchEntryRow): boolean {
-    const d = row.dusun.trim();
-    const ds = row.desa.trim();
-    if (!d || !ds) return false;
-    const known = resolveDesaFromDusunOrAlias(d, customDusunMap);
-    return known !== ds;
-  }
-
   return (
     <div className="space-y-4">
       {/* 1. Pilih PMB, Bulan, Tahun & Penyakit Utama */}
       <section className="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-[#0f4c5c]" />
-              <span>1. Pilih PMB &amp; Bulan Buku Kunjungan</span>
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-              Pilih PMB dan bulan sekali saja. Setiap baris di bawah bebas memakai{' '}
-              <strong>tanggal (Tgl 1–{maxDayInMonth}) berbeda</strong> dan otomatis masuk ke minggu
-              epidemiologi (W1–W53) yang tepat.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowDusunManager((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors shrink-0 ${
-              showDusunManager
-                ? 'bg-[#0f4c5c] text-white border-[#0f4c5c]'
-                : 'bg-[#eef5f7] text-[#0f4c5c] border-[#cbdce1] hover:bg-[#dcecef]'
-            }`}
-          >
-            <MapPin className="w-3.5 h-3.5" />
-            <span>Kamus Dusun &amp; Alamat</span>
-            {customDusunMap.length > 0 && (
-              <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-white/20">
-                {customDusunMap.length}
-              </span>
-            )}
-          </button>
+        <div>
+          <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <Calendar className="w-4 h-4 text-[#0f4c5c]" />
+            <span>1. Pilih PMB &amp; Bulan Buku Kunjungan</span>
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+            Pilih PMB dan bulan sekali saja. Setiap baris di bawah bebas memakai{' '}
+            <strong>tanggal (Tgl 1–{maxDayInMonth}) berbeda</strong> dan otomatis masuk ke minggu
+            epidemiologi (W1–W53) yang tepat.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
@@ -712,117 +698,6 @@ export function PmbMonthlyGrid({
             </div>
           </div>
         </div>
-
-        {/* Panel Kamus Dusun & Singkatan Alamat */}
-        {showDusunManager && (
-          <div className="rounded-lg bg-slate-50 border border-slate-200 p-4 space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5 text-[#0f4c5c]" />
-                  <span>Kamus Dusun / Singkatan Alamat → Desa Resmi</span>
-                </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                  Tambahkan dusun atau singkatan dari buku PMB (contoh: <strong>Nagrak</strong>{' '}
-                  → pilih desanya). Tersimpan permanen di akun database Anda — otomatis muncul di
-                  dropdown <strong>Alamat / Dusun</strong> di semua perangkat.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowDusunManager(false)}
-                aria-label="Tutup kamus dusun"
-                className="p-1 text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-              <div className="sm:col-span-5">
-                <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                  Nama Dusun / Singkatan di Buku
-                </label>
-                <input
-                  type="text"
-                  value={newDusunName}
-                  onChange={(e) => setNewDusunName(e.target.value)}
-                  placeholder="Contoh: Nagrak"
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
-                />
-              </div>
-              <div className="sm:col-span-5">
-                <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                  Masuk ke Desa Resmi
-                </label>
-                <SearchSelect
-                  value={newDusunDesa}
-                  allowCustom
-                  placeholder="Pilih desa..."
-                  searchPlaceholder="Cari desa..."
-                  onValueChange={setNewDusunDesa}
-                  options={desaOptions}
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <button
-                  type="button"
-                  onClick={handleSaveNewDusun}
-                  className="w-full inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642]"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Simpan</span>
-                </button>
-              </div>
-            </div>
-
-            {customDusunMap.length > 0 && (
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-semibold text-slate-600">
-                  Dusun Tambahan Anda ({customDusunMap.length}):
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {customDusunMap.map((m) => (
-                    <span
-                      key={m.dusun}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] bg-white border border-[#b7d3da] text-[#0f4c5c] rounded-md"
-                    >
-                      <strong>{m.dusun}</strong>
-                      <span className="text-slate-400">→</span>
-                      <span>{m.desa}</span>
-                      <button
-                        type="button"
-                        onClick={() => onRemoveDusun(m.dusun)}
-                        aria-label={`Hapus dusun ${m.dusun}`}
-                        className="text-slate-400 hover:text-[#b91c1c]"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="pt-2 border-t border-slate-200 space-y-1">
-              <div className="text-[11px] font-semibold text-slate-500">
-                Sudah otomatis dikenali sistem (termasuk singkatan B. Malang / Bj Malang →
-                Bojongmalang):
-              </div>
-              <div className="flex flex-wrap gap-1.5 text-[11px] text-slate-600">
-                {builtInDusunList.map((item) => (
-                  <span
-                    key={`${item.desa}-${item.dusun}`}
-                    className="px-2 py-0.5 bg-white border border-slate-200 rounded"
-                  >
-                    {item.dusun} → {item.desa}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
       </section>
 
       {/* 2. Tabel Cepat Multi-Tanggal (Mirip Buku Kunjungan PMB) */}
@@ -864,7 +739,6 @@ export function PmbMonthlyGrid({
             const ageVal =
               ageDrafts[r.rowId] !== undefined ? ageDrafts[r.rowId] : formatAgeRawFromRow(r);
             const ageHint = formatParsedAgeHint(r);
-            const offerLearn = canOfferQuickSaveDusun(r);
             const dusunOptions = getDusunDropdownOptions(r.desa);
 
             return (
@@ -1007,24 +881,12 @@ export function PmbMonthlyGrid({
                     <SearchSelect
                       value={r.dusun}
                       allowCustom
-                      placeholder="Pilih dusun..."
+                      placeholder="Pilih / ketik dusun..."
                       searchPlaceholder="Cari dusun atau ketik baru..."
                       onValueChange={(val) => handleSelectDusun(r, val)}
                       options={dusunOptions}
                       className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
                     />
-                    {offerLearn && (
-                      <button
-                        type="button"
-                        onClick={() => handleQuickLearnDusun(r.dusun, r.desa)}
-                        className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#0f4c5c] hover:underline"
-                      >
-                        <Check className="w-3 h-3 shrink-0" />
-                        <span className="truncate">
-                          Ingat &ldquo;{r.dusun}&rdquo; → {r.desa}
-                        </span>
-                      </button>
-                    )}
                   </div>
 
                   <div className="min-w-0">
@@ -1036,7 +898,7 @@ export function PmbMonthlyGrid({
                       allowCustom
                       placeholder="Pilih desa..."
                       searchPlaceholder="Ketik desa..."
-                      onValueChange={(val) => updateRow(r.rowId, { desa: val })}
+                      onValueChange={(val) => handleSelectDesa(r, val)}
                       options={desaOptions}
                       className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
                     />
@@ -1101,7 +963,6 @@ export function PmbMonthlyGrid({
                 const ageVal =
                   ageDrafts[r.rowId] !== undefined ? ageDrafts[r.rowId] : formatAgeRawFromRow(r);
                 const ageHint = formatParsedAgeHint(r);
-                const offerLearn = canOfferQuickSaveDusun(r);
                 const dusunOptions = getDusunDropdownOptions(r.desa);
 
                 return (
@@ -1206,16 +1067,6 @@ export function PmbMonthlyGrid({
                         options={dusunOptions}
                         className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
                       />
-                      {offerLearn && (
-                        <button
-                          type="button"
-                          onClick={() => handleQuickLearnDusun(r.dusun, r.desa)}
-                          className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#0f4c5c] hover:underline"
-                        >
-                          <Check className="w-3 h-3" />
-                          <span>Ingat &ldquo;{r.dusun}&rdquo; → {r.desa}</span>
-                        </button>
-                      )}
                     </td>
 
                     <td className="py-2 px-2">
@@ -1224,7 +1075,7 @@ export function PmbMonthlyGrid({
                         allowCustom
                         placeholder="Pilih desa..."
                         searchPlaceholder="Ketik desa..."
-                        onValueChange={(val) => updateRow(r.rowId, { desa: val })}
+                        onValueChange={(val) => handleSelectDesa(r, val)}
                         options={desaOptions}
                         className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
                       />
