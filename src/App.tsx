@@ -32,7 +32,7 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertRulesView } from './components/AlertRulesView';
 import {
   AlertVerificationView,
@@ -196,6 +196,53 @@ function findNavGroupKeyForTab(tab: ActiveTab): string | null {
   return null;
 }
 
+const TAB_PATHS: Record<ActiveTab, string> = {
+  ringkasan: '/ringkasan',
+  sbm: '/laporan-sbm',
+  pmb: '/data-pmb',
+  upload: '/upload',
+  ebs: '/ebs',
+  alert: '/alert',
+  w2: '/w2',
+  'kalender-epi': '/kalender-epi',
+  'data-export': '/alamat-excel',
+  'buletin-video': '/buletin-video',
+  'atur-alert': '/atur-alert',
+  'master-alamat': '/master-alamat',
+  pengaturan: '/pengaturan',
+};
+
+const PATH_TO_TAB: Record<string, ActiveTab> = {
+  '/': 'ringkasan',
+  '/ringkasan': 'ringkasan',
+  '/dashboard': 'ringkasan',
+  '/laporan-sbm': 'sbm',
+  '/sbm-masuk': 'sbm',
+  '/data-pmb': 'pmb',
+  '/pmb-input': 'pmb',
+  '/upload': 'upload',
+  '/upload-kasus': 'upload',
+  '/ebs': 'ebs',
+  '/formulir-ebs': 'ebs',
+  '/alert': 'alert',
+  '/verifikasi-alert': 'alert',
+  '/w2': 'w2',
+  '/laporan-w2': 'w2',
+  '/kalender-epi': 'kalender-epi',
+  '/alamat-excel': 'data-export',
+  '/data-export': 'data-export',
+  '/buletin-video': 'buletin-video',
+  '/atur-alert': 'atur-alert',
+  '/master-alamat': 'master-alamat',
+  '/pengaturan': 'pengaturan',
+};
+
+function getInitialTabFromLocation(): ActiveTab {
+  if (typeof window === 'undefined') return 'ringkasan';
+  const clean = window.location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  return PATH_TO_TAB[clean] || 'ringkasan';
+}
+
 const TAB_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
   ringkasan: {
     title: 'Ringkasan Surveilans',
@@ -260,14 +307,37 @@ function AppShell() {
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('ringkasan');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => getInitialTabFromLocation());
+  const isPopStateRef = useRef(false);
   const [openNavGroups, setOpenNavGroups] = useState<Record<string, boolean>>({});
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const onPopState = () => {
+      isPopStateRef.current = true;
+      setActiveTab(getInitialTabFromLocation());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
     const groupKey = findNavGroupKeyForTab(activeTab);
     if (groupKey) {
       setOpenNavGroups((prev) => (prev[groupKey] ? prev : { ...prev, [groupKey]: true }));
+    }
+    const targetPath = TAB_PATHS[activeTab];
+    const currentPath = window.location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+    if (isPopStateRef.current) {
+      isPopStateRef.current = false;
+      return;
+    }
+    if (currentPath !== targetPath) {
+      if (currentPath === '/' || !PATH_TO_TAB[currentPath]) {
+        window.history.replaceState({ tab: activeTab }, '', targetPath);
+      } else {
+        window.history.pushState({ tab: activeTab }, '', targetPath);
+      }
     }
   }, [activeTab]);
   const [loadingData, setLoadingData] = useState(false);
@@ -1700,6 +1770,18 @@ function AppShell() {
             <UploadCasesView
               uid={user.uid}
               defaultFaskes={profile.unitPelapor}
+              faskesNames={Array.from(
+                new Set(
+                  [
+                    profile.unitPelapor,
+                    ...(profile.faskesContacts || []).map((f) => f.namaFaskes),
+                    ...w2Reports.map((r) => r.namaFaskes),
+                    ...cases.map((c) => c.namaFaskes || ''),
+                  ]
+                    .map((s) => (s || '').trim())
+                    .filter((s) => s && s.toLowerCase() !== 'seluruh faskes (gabungan)'),
+                ),
+              )}
               cases={cases}
               ebsReports={ebsReports}
               onGoToEbsReport={handleSelectEbsReport}
@@ -1753,6 +1835,7 @@ function AppShell() {
               saving={saving}
               onSaveReport={handleSaveW2Report}
               onDeleteReport={handleDeleteW2Report}
+              onSyncErmVisitsOnly={handleSyncErmVisitsOnly}
               onPrint={handlePrint}
               onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}
             />

@@ -406,6 +406,10 @@ export function extractErmHeaderFaskes(rows: string[][], fallback: string): stri
         ? val
         : `PKM. ${val.toUpperCase()}`;
     }
+    const bareKlinik = joined.match(/\b(klinik\s+(?:pratama|utama)\s+[a-z0-9][a-z0-9.\s-]{1,40})/i);
+    if (bareKlinik && bareKlinik[1]?.trim() && !/laporan|register|harian|kunjungan|tanggal/i.test(bareKlinik[1])) {
+      return bareKlinik[1].trim();
+    }
   }
   return fallback;
 }

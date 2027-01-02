@@ -42,6 +42,7 @@ import { SearchSelect } from './SearchSelect';
 interface UploadCasesViewProps {
   uid: string;
   defaultFaskes: string;
+  faskesNames?: string[];
   cases: SkdrCaseRecord[];
   ebsReports: EbsReportDoc[];
   onGoToEbsReport: (report: EbsReportDoc) => void;
@@ -78,6 +79,7 @@ function getIsoBounds(datesDmy: string[]): { min: string; max: string } {
 export function UploadCasesView({
   uid,
   defaultFaskes,
+  faskesNames = [],
   cases,
   ebsReports,
   onGoToEbsReport,
@@ -276,6 +278,23 @@ export function UploadCasesView({
     }
     return { previewNewCount: newCount, previewExistingCount: existingCount };
   }, [previewMerged, existingCaseKeys]);
+
+  const ermFaskesOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    const add = (raw?: string) => {
+      const cleaned = (raw || '').trim();
+      if (!cleaned || cleaned.toLowerCase() === 'seluruh faskes (gabungan)') return;
+      const key = cleaned.toLowerCase();
+      if (!map.has(key)) map.set(key, cleaned);
+    };
+    add(defaultFaskes);
+    add(ermFaskes);
+    for (const f of faskesNames) add(f);
+    for (const c of cases) add(c.namaFaskes);
+    return Array.from(map.values())
+      .sort((a, b) => a.localeCompare(b))
+      .map((name) => ({ value: name, label: name }));
+  }, [defaultFaskes, ermFaskes, faskesNames, cases]);
 
   const ermWeekSummaries = useMemo(
     () => summarizeErmVisitsByWeek(ermBuffer, ermFaskes || defaultFaskes),
@@ -703,10 +722,10 @@ export function UploadCasesView({
               <Upload className="w-5 h-5 text-[#0f4c5c] shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-slate-900">
-                  2. Laporan Harian eRM / Kunjungan Klinik
+                  2. Laporan Harian ePuskesmas / eKlinik (eRM)
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
-                  Mendukung eRM Puskesmas maupun Laporan Kunjungan Pasien Klinik (melengkapi alamat, JK, umur, poli, diagnosa, dan total kunjungan X).
+                  Mendukung ePuskesmas &amp; eKlinik (mis. Klinik Assyifa) — otomatis menghitung total kunjungan (X) per tanggal &amp; per minggu untuk Laporan W2, plus melengkapi alamat, JK, umur, poli, dan diagnosa.
                 </p>
                 {ermBuffer.length > 0 && (
                   <div className="mt-2 text-xs font-medium text-[#15803d] flex items-center gap-1.5">
@@ -892,51 +911,82 @@ export function UploadCasesView({
         {/* eRM Total Kunjungan (X) -> Laporan W2 summary & eRM-only sync */}
         {ermWeekSummaries.length > 0 && (
           <div className="mt-4 p-3.5 bg-[#f8fafc] border border-slate-200 rounded-md space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-slate-800">
-                Total Kunjungan eRM (X) per Minggu Surveilans (Minggu–Sabtu)
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <div className="text-xs font-semibold text-slate-800">
+                  Total Kunjungan ePuskesmas / eKlinik (X) per Tanggal &amp; Minggu
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  {ermWeekSummaries.length} minggu terdeteksi · Total keseluruhan{' '}
+                  <strong className="text-slate-900">X = {ermUniqueTotal}</strong> kunjungan unik
+                </div>
               </div>
-              {skdrBuffer.length > 0 && (
-                <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={syncErmToW2}
-                    onChange={(e) => setSyncErmToW2(e.target.checked)}
-                    className="rounded border-slate-300 text-[#0f4c5c] focus:ring-[#0f4c5c]"
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-[210px]">
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                    Simpan X ke Faskes
+                  </label>
+                  <SearchSelect
+                    value={ermFaskes || defaultFaskes}
+                    onValueChange={(val) => setErmFaskes(val)}
+                    options={ermFaskesOptions}
+                    allowCustom
+                    placeholder="Pilih faskes tujuan..."
+                    searchPlaceholder="Cari atau ketik nama faskes..."
+                    className="w-full px-2.5 py-1.5 text-xs bg-white text-slate-800 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
                   />
-                  <span>Otomatis isi X di Laporan W2</span>
-                </label>
-              )}
+                </div>
+                {skdrBuffer.length > 0 && (
+                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer select-none pb-1.5">
+                    <input
+                      type="checkbox"
+                      checked={syncErmToW2}
+                      onChange={(e) => setSyncErmToW2(e.target.checked)}
+                      className="rounded border-slate-300 text-[#0f4c5c] focus:ring-[#0f4c5c]"
+                    />
+                    <span>Otomatis isi X di Laporan W2</span>
+                  </label>
+                )}
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 text-xs tabular-nums">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs tabular-nums">
               {ermWeekSummaries.map((g) => (
                 <div
                   key={g.week.key}
-                  className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-md text-slate-700 space-y-0.5"
+                  className="p-2.5 bg-white border border-slate-200 rounded-md text-slate-700 space-y-2"
                 >
-                  <div>
-                    <span className="font-semibold text-[#0f4c5c]">
-                      Mgg {g.week.minggu}/{g.week.tahun}
-                    </span>{' '}
-                    <span className="text-slate-500">
-                      ({g.week.startDmy} s.d. {g.week.endDmy})
-                    </span>{' '}
-                    · <span>{g.namaFaskes}</span> ·{' '}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div>
+                      <span className="font-semibold text-[#0f4c5c]">
+                        Mgg {g.week.minggu}/{g.week.tahun}
+                      </span>{' '}
+                      <span className="text-slate-500">
+                        ({g.week.startDmy} s.d. {g.week.endDmy})
+                      </span>
+                    </div>
                     <strong className="text-slate-900">X = {g.totalKunjungan}</strong>
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {g.namaFaskes}
                     {g.duplicateDropped > 0 && (
                       <span className="text-[#b45309]">
                         {' '}
-                        (dari {g.rawRows} baris, {g.duplicateDropped} duplikat file diabaikan)
+                        · dari {g.rawRows} baris ({g.duplicateDropped} duplikat file diabaikan)
                       </span>
                     )}
                   </div>
                   {g.dailyCounts.length > 0 && (
-                    <div className="text-[11px] text-slate-500">
-                      Rincian tgl:{' '}
-                      {g.dailyCounts
-                        .map((d) => `${d.dateDmy.slice(0, 5)}: ${d.count}`)
-                        .join(' · ')}
+                    <div className="flex flex-wrap gap-1 pt-1 border-t border-slate-100">
+                      {g.dailyCounts.map((d) => (
+                        <span
+                          key={d.dateDmy}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-mono bg-slate-50 border border-slate-200 rounded text-slate-700"
+                        >
+                          <span className="text-slate-500">{d.dateDmy.slice(0, 5)}:</span>
+                          <strong className="text-slate-900">{d.count}</strong>
+                        </span>
+                      ))}
                     </div>
                   )}
                 </div>

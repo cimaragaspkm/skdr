@@ -46,6 +46,7 @@ import {
   W2_DISEASES,
   W2_TOTAL_ROW,
   type EpiWeekInfo,
+  type ErmWeekVisitSummary,
   type ImportedW2Bundle,
 } from '../utils/w2Report';
 import { CopyButton } from './CopyButton';
@@ -103,6 +104,10 @@ interface W2ReportViewProps {
   saving: boolean;
   onSaveReport: (draft: W2DraftState) => Promise<string | null>;
   onDeleteReport: (id: string) => Promise<void>;
+  onSyncErmVisitsOnly?: (
+    entries: ErmWeekVisitSummary[],
+    sourceFileName: string,
+  ) => Promise<{ ok: boolean; created: number; updated: number; totalX: number; error?: string }>;
   onPrint: () => void;
   onNotify: (text: string, kind?: 'ok' | 'err' | 'info') => void;
 }
@@ -161,6 +166,7 @@ export function W2ReportView({
   saving,
   onSaveReport,
   onDeleteReport,
+  onSyncErmVisitsOnly,
   onPrint,
   onNotify,
 }: W2ReportViewProps) {
@@ -172,6 +178,8 @@ export function W2ReportView({
   const [importing, setImporting] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [importedErmBanner, setImportedErmBanner] = useState<ImportedW2Bundle | null>(null);
+  const [importedErmFaskes, setImportedErmFaskes] = useState<string>('');
+  const [syncingErmAll, setSyncingErmAll] = useState(false);
 
   const [showDailyEditor, setShowDailyEditor] = useState(false);
   const [showBnbaList, setShowBnbaList] = useState(false);
@@ -231,8 +239,9 @@ export function W2ReportView({
     add(defaultFaskes);
     for (const r of reports) add(r.namaFaskes);
     for (const c of cases) add(c.namaFaskes);
+    for (const fc of profile.faskesContacts || []) add(fc.namaFaskes);
     return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
-  }, [defaultFaskes, reports, cases]);
+  }, [defaultFaskes, reports, cases, profile.faskesContacts]);
 
   // Semua minggu surveilans (Minggu–Sabtu) dari arsip W2 + kasus tersimpan
   const weekOptions = useMemo(() => {
@@ -690,14 +699,16 @@ export function W2ReportView({
   function applyErmGroupToDraft(
     group: ImportedW2Bundle['groups'][number],
     sourceFileName: string,
+    overrideFaskes?: string,
   ) {
+    const targetFaskes = (overrideFaskes || importedErmFaskes || group.namaFaskes || defaultFaskes).trim();
     const existingSaved = reports.find(
       (r) =>
         r.tahun === group.week.tahun &&
         r.minggu === group.week.minggu &&
-        r.namaFaskes.trim().toLowerCase() === group.namaFaskes.trim().toLowerCase(),
+        r.namaFaskes.trim().toLowerCase() === targetFaskes.toLowerCase(),
     );
-    const agg = aggregateCasesToW2(cases, group.week, group.namaFaskes, defaultFaskes);
+    const agg = aggregateCasesToW2(cases, group.week, targetFaskes, defaultFaskes);
     const incomingDaily = dailyCountsToIsoMap(group.dailyCounts);
     const mergedDaily = mergeDailyVisits(existingSaved?.dailyVisits, incomingDaily);
     const mergedTotal =
@@ -725,7 +736,7 @@ export function W2ReportView({
     } else {
       setDraft({
         id: undefined,
-        namaFaskes: group.namaFaskes,
+        namaFaskes: targetFaskes,
         tahun: group.week.tahun,
         minggu: group.week.minggu,
         periodeMulai: group.week.startDmy,
@@ -744,6 +755,29 @@ export function W2ReportView({
     setViewMode('edit');
   }
 
+  async function handleSyncAllImportedErmWeeks() {
+    if (!importedErmBanner || importedErmBanner.sourceType !== 'erm' || !onSyncErmVisitsOnly) return;
+    const targetFaskes = (importedErmFaskes || importedErmBanner.namaFaskes || defaultFaskes).trim();
+    const entries: ErmWeekVisitSummary[] = importedErmBanner.groups.map((g) => ({
+      week: g.week,
+      namaFaskes: targetFaskes,
+      totalKunjungan: g.totalKunjungan,
+      rawRows: g.rawRows ?? g.totalKunjungan,
+      duplicateDropped: g.duplicateDropped ?? 0,
+      dailyCounts: g.dailyCounts ?? [],
+    }));
+    setSyncingErmAll(true);
+    try {
+      const res = await onSyncErmVisitsOnly(entries, importedErmBanner.sourceFileName);
+      if (res.ok) {
+        setImportedErmBanner(null);
+        setFilterFaskes(targetFaskes);
+      }
+    } finally {
+      setSyncingErmAll(false);
+    }
+  }
+
   async function handleImportCsv(file: File | undefined) {
     if (!file) return;
     setImporting(true);
@@ -755,7 +789,9 @@ export function W2ReportView({
       }
 
       if (bundle.sourceType === 'erm') {
+        const initialFaskes = (bundle.namaFaskes || defaultFaskes).trim();
         setImportedErmBanner(bundle);
+        setImportedErmFaskes(initialFaskes);
         // Prefer currently open draft week if present; otherwise pick the week with the most visits
         // (avoids grabbing a 1-day Sunday tail like Dec 20 when the file covers Dec 13–20).
         const matchingCurrent = bundle.groups.find(
@@ -765,7 +801,7 @@ export function W2ReportView({
           (a, b) => b.totalKunjungan - a.totalKunjungan,
         )[0];
         const picked = matchingCurrent || largest;
-        applyErmGroupToDraft(picked, bundle.sourceFileName);
+        applyErmGroupToDraft(picked, bundle.sourceFileName, initialFaskes);
 
         const weekSummaryText = bundle.groups
           .map((g) => `Mgg ${g.week.minggu}: X=${g.totalKunjungan}`)
@@ -775,7 +811,7 @@ export function W2ReportView({
             ? ` (${bundle.skippedNoDate} baris tanpa tanggal valid dilewati)`
             : '';
         onNotify(
-          `File eRM terbaca: ${weekSummaryText}${skippedNote}. Menampilkan Minggu ke-${picked.week.minggu} (${picked.week.startDmy} s.d. ${picked.week.endDmy}).`,
+          `File ePus/eKlinik terbaca (${initialFaskes}): ${weekSummaryText}${skippedNote}. Cek faskes lalu klik "Simpan Semua Minggu" bila ingin langsung mengisi semua minggu sekaligus.`,
           bundle.groups.length > 1 || (bundle.skippedNoDate || 0) > 0 ? 'info' : 'ok',
         );
       } else {
@@ -1331,65 +1367,127 @@ export function W2ReportView({
               </div>
             ) : (
               <div className="p-6 space-y-5">
-                {importedErmBanner && importedErmBanner.sourceType === 'erm' && (
-                  <div className="p-3.5 bg-[#eef5f7] border border-[#cbdce1] rounded-md space-y-2 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-[#0f4c5c]">
-                        Hasil Impor eRM: {importedErmBanner.sourceFileName} (
-                        {importedErmBanner.groups.length} minggu terdeteksi)
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setImportedErmBanner(null)}
-                        className="text-slate-500 hover:text-slate-800"
-                      >
-                        Tutup
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {importedErmBanner.groups.map((g) => {
-                        const isActive =
-                          draft.tahun === g.week.tahun && draft.minggu === g.week.minggu;
-                        return (
-                          <button
-                            key={g.week.key}
-                            type="button"
-                            onClick={() =>
-                              applyErmGroupToDraft(g, importedErmBanner.sourceFileName)
-                            }
-                            className={`px-2.5 py-1.5 rounded border text-left tabular-nums transition-colors ${
-                              isActive
-                                ? 'bg-[#0f4c5c] text-white border-[#0f4c5c]'
-                                : 'bg-white text-slate-700 border-slate-300 hover:border-[#0f4c5c]'
-                            }`}
-                          >
-                            <div className="font-semibold">
-                              Mgg {g.week.minggu}/{g.week.tahun} · X = {g.totalKunjungan}
-                            </div>
-                            <div className={`text-[11px] ${isActive ? 'text-white/80' : 'text-slate-500'}`}>
-                              {g.week.startDmy} s.d. {g.week.endDmy}
-                              {(g.duplicateDropped || 0) > 0
-                                ? ` · ${g.duplicateDropped} duplikat file diabaikan`
-                                : ''}
-                            </div>
-                            {g.dailyCounts && g.dailyCounts.length > 0 && (
-                              <div className={`text-[10px] mt-0.5 ${isActive ? 'text-white/75' : 'text-slate-500'}`}>
-                                {g.dailyCounts
-                                  .map((d) => `${d.dateDmy.slice(0, 5)}: ${d.count}`)
-                                  .join(' · ')}
-                              </div>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {(importedErmBanner.skippedNoDate || 0) > 0 && (
-                      <div className="text-[#b91c1c] font-medium">
-                        {importedErmBanner.skippedNoDate} baris eRM dilewati karena kolom tanggal kosong/tidak terbaca.
+                {importedErmBanner && importedErmBanner.sourceType === 'erm' && (() => {
+                  const totalImportedX = importedErmBanner.groups.reduce(
+                    (sum, g) => sum + g.totalKunjungan,
+                    0,
+                  );
+                  const bannerFaskesOptions = Array.from(
+                    new Set(
+                      [
+                        ...faskesOptions,
+                        importedErmBanner.namaFaskes,
+                        importedErmFaskes,
+                      ]
+                        .map((s) => (s || '').trim())
+                        .filter(Boolean),
+                    ),
+                  )
+                    .sort((a, b) => a.localeCompare(b))
+                    .map((name) => ({ value: name, label: name }));
+                  return (
+                    <div className="p-3.5 bg-[#eef5f7] border border-[#cbdce1] rounded-md space-y-2.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-[#0f4c5c]">
+                          Hasil Impor ePuskesmas / eKlinik: {importedErmBanner.sourceFileName} (
+                          {importedErmBanner.groups.length} minggu · Total X = {totalImportedX})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setImportedErmBanner(null)}
+                          className="text-slate-500 hover:text-slate-800"
+                        >
+                          Tutup
+                        </button>
                       </div>
-                    )}
-                  </div>
-                )}
+                      <div className="flex flex-wrap items-end justify-between gap-2.5">
+                        <div className="min-w-[220px] flex-1 max-w-xs">
+                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                            Simpan X ke Faskes
+                          </label>
+                          <SearchSelect
+                            value={importedErmFaskes || importedErmBanner.namaFaskes || defaultFaskes}
+                            onValueChange={(val) => {
+                              setImportedErmFaskes(val);
+                              const activeGrp = importedErmBanner.groups.find(
+                                (g) => g.week.tahun === draft.tahun && g.week.minggu === draft.minggu,
+                              );
+                              if (activeGrp) {
+                                applyErmGroupToDraft(activeGrp, importedErmBanner.sourceFileName, val);
+                              }
+                            }}
+                            options={bannerFaskesOptions}
+                            allowCustom
+                            placeholder="Pilih faskes tujuan..."
+                            searchPlaceholder="Cari atau ketik nama faskes..."
+                            className="w-full px-2.5 py-1.5 text-xs bg-white text-slate-800 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+                          />
+                        </div>
+                        {onSyncErmVisitsOnly && (
+                          <button
+                            type="button"
+                            disabled={saving || syncingErmAll}
+                            onClick={() => void handleSyncAllImportedErmWeeks()}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] disabled:opacity-60 whitespace-nowrap"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>
+                              {syncingErmAll
+                                ? 'Menyimpan...'
+                                : `Simpan Semua (${importedErmBanner.groups.length} Minggu · X = ${totalImportedX}) ke W2`}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {importedErmBanner.groups.map((g) => {
+                          const isActive =
+                            draft.tahun === g.week.tahun && draft.minggu === g.week.minggu;
+                          return (
+                            <button
+                              key={g.week.key}
+                              type="button"
+                              onClick={() =>
+                                applyErmGroupToDraft(
+                                  g,
+                                  importedErmBanner.sourceFileName,
+                                  importedErmFaskes,
+                                )
+                              }
+                              className={`px-2.5 py-1.5 rounded border text-left tabular-nums transition-colors ${
+                                isActive
+                                  ? 'bg-[#0f4c5c] text-white border-[#0f4c5c]'
+                                  : 'bg-white text-slate-700 border-slate-300 hover:border-[#0f4c5c]'
+                              }`}
+                            >
+                              <div className="font-semibold">
+                                Mgg {g.week.minggu}/{g.week.tahun} · X = {g.totalKunjungan}
+                              </div>
+                              <div className={`text-[11px] ${isActive ? 'text-white/80' : 'text-slate-500'}`}>
+                                {g.week.startDmy} s.d. {g.week.endDmy}
+                                {(g.duplicateDropped || 0) > 0
+                                  ? ` · ${g.duplicateDropped} duplikat file diabaikan`
+                                  : ''}
+                              </div>
+                              {g.dailyCounts && g.dailyCounts.length > 0 && (
+                                <div className={`text-[10px] mt-0.5 ${isActive ? 'text-white/75' : 'text-slate-500'}`}>
+                                  {g.dailyCounts
+                                    .map((d) => `${d.dateDmy.slice(0, 5)}: ${d.count}`)
+                                    .join(' · ')}
+                                </div>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {(importedErmBanner.skippedNoDate || 0) > 0 && (
+                        <div className="text-[#b91c1c] font-medium">
+                          {importedErmBanner.skippedNoDate} baris eRM dilewati karena kolom tanggal kosong/tidak terbaca.
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Identitas Faskes & Periode Minggu-Sabtu */}
                 <div className="space-y-3">

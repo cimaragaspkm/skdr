@@ -124,7 +124,7 @@ function normalizeTwoDigitYear(y: string): string {
   return String(n >= 70 ? 1900 + n : 2000 + n);
 }
 
-export function parseDateToDmy(raw: unknown): string {
+export function parseDateToDmy(raw: unknown, preferDmy = false): string {
   if (raw == null) return '';
 
   if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
@@ -157,21 +157,20 @@ export function parseDateToDmy(raw: unknown): string {
     return `${pad2(Number(iso[3]))}-${pad2(Number(iso[2]))}-${iso[1]}`;
   }
 
-  // Slash format from SKDR CSV / Excel: MM/DD/YYYY or DD/MM/YYYY (2 or 4 digit year, optional time)
+  // Slash format: MM/DD/YYYY (SKDR CSV) or DD/MM/YYYY (ePuskesmas/eKlinik Indonesia)
   const slash = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
   if (slash) {
     const a = Number(slash[1]);
     const b = Number(slash[2]);
     const year = normalizeTwoDigitYear(slash[3]);
-    // SKDR CSV uses M/D/YYYY; if b > 12 it must be D/M/YYYY? No, if b > 12 then b is day and a is month
     if (b > 12 && a <= 12) {
       return `${pad2(b)}-${pad2(a)}-${year}`;
     }
     if (a > 12 && b <= 12) {
       return `${pad2(a)}-${pad2(b)}-${year}`;
     }
-    // Ambiguous (e.g. 12/8/2026 in SKDR export is Dec 8, 2026)
-    return `${pad2(b)}-${pad2(a)}-${year}`;
+    // Ambiguous (both <= 12): ePus/eKlinik prefers DD/MM/YYYY, SKDR CSV prefers MM/DD/YYYY
+    return preferDmy ? `${pad2(a)}-${pad2(b)}-${year}` : `${pad2(b)}-${pad2(a)}-${year}`;
   }
 
   // Dash format: DD-MM-YYYY (with optional time suffix)
@@ -434,15 +433,68 @@ function extractInlineRtRw(alamatRaw: string): { rt: string; rw: string; cleaned
   return { rt, rw, cleanedAlamat };
 }
 
+const ERM_DATE_ALIASES = [
+  'tanggal',
+  'tanggal pemeriksaan',
+  'tgl. pemeriksaan',
+  'tgl pemeriksaan',
+  'tanggal periksa',
+  'tgl. periksa',
+  'tgl periksa',
+  'tanggal pelayanan',
+  'tgl. pelayanan',
+  'tgl pelayanan',
+  'tanggal kunjungan',
+  'tgl. kunjungan',
+  'tgl kunjungan',
+  'tanggal daftar',
+  'tgl. daftar',
+  'tgl daftar',
+  'tgl',
+];
+
+const ERM_RM_ALIASES = [
+  'no. erm',
+  'no erm',
+  'no. rm',
+  'no rm',
+  'no. rekam medis',
+  'no rekam medis',
+  'no.rm',
+];
+
 export function isErmHeaderRow(cells: string[]): boolean {
   const norm = cells.map((c) => c.trim().toLowerCase().replace(/\s+/g, ' '));
-  const hasNama = norm.some((c) => c === 'nama pasien');
-  const hasErm = norm.some((c) => c.includes('erm'));
+  const hasNama = norm.some((c) => c === 'nama pasien' || c === 'nama');
+  const hasErm = norm.some(
+    (c) =>
+      c.includes('erm') ||
+      c === 'no. rm' ||
+      c === 'no rm' ||
+      c === 'no.rm' ||
+      c.includes('rekam medis'),
+  );
   const hasKeluhan = norm.some((c) => c.includes('keluhan utama'));
   const hasDiagnosa = norm.some(
-    (c) => c.includes('kode diagnosa') || c === 'diagnosa' || c === 'diagnosa 1' || c.includes('icd-x'),
+    (c) =>
+      c.includes('kode diagnosa') ||
+      c === 'diagnosa' ||
+      c === 'diagnosa 1' ||
+      c.includes('diagnosa primer') ||
+      c.includes('diagnosa utama') ||
+      c.includes('nama diagnosa') ||
+      c.includes('icd-x'),
   );
-  return hasNama && hasErm && (hasKeluhan || hasDiagnosa);
+  const hasPoliOrDate =
+    norm.some((c) => c.includes('poli') || c.includes('ruangan')) &&
+    norm.some((c) => c.includes('tgl') || c.includes('tanggal'));
+  // Exclude SKDR Form Individu/Agregat rows which have "kasus" + "minggu" + "puskesmas"
+  const looksLikeSkdr =
+    norm.some((c) => c === 'kasus') &&
+    norm.some((c) => c === 'minggu') &&
+    norm.some((c) => c === 'puskesmas');
+  if (looksLikeSkdr) return false;
+  return hasNama && ((hasErm && (hasKeluhan || hasDiagnosa || hasPoliOrDate)) || (hasPoliOrDate && (hasKeluhan || hasDiagnosa)));
 }
 
 function findErmHeaderIndex(rows: string[][]): number {
@@ -452,20 +504,44 @@ function findErmHeaderIndex(rows: string[][]): number {
   return -1;
 }
 
+function detectPreferDmyForColumn(
+  rows: string[][],
+  headerIdx: number,
+  colMap: Record<string, number>,
+): boolean {
+  let dmyEvidence = 0;
+  let mdyEvidence = 0;
+  const limit = Math.min(rows.length, headerIdx + 250);
+  for (let i = headerIdx + 1; i < limit; i++) {
+    const r = rows[i];
+    if (!r) continue;
+    const raw = String(getCell(r, colMap, ERM_DATE_ALIASES) ?? '').trim();
+    const slash = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (!slash) continue;
+    const a = Number(slash[1]);
+    const b = Number(slash[2]);
+    if (a > 12 && b <= 12) dmyEvidence += 1;
+    else if (b > 12 && a <= 12) mdyEvidence += 1;
+  }
+  if (mdyEvidence > 0 && dmyEvidence === 0) return false;
+  return true; // Default to Indonesian DD/MM/YYYY for ePuskesmas / eKlinik
+}
+
 export function parseErmRows(rows: string[][]): ErmRow[] {
   const headerIdx = findErmHeaderIndex(rows);
   if (headerIdx < 0) {
     throw new Error(
-      'Format Laporan Harian eRM / Kunjungan Klinik tidak dikenali. Pastikan file berisi kolom "Nama Pasien", "No. eRM" / "No eRM", serta "Keluhan Utama" atau "Kode Diagnosa" / "Diagnosa".',
+      'Format Laporan Harian ePuskesmas / eKlinik tidak dikenali. Pastikan file berisi kolom "Nama Pasien", "No. eRM" / "No. RM", serta "Keluhan Utama", "Poli/Ruangan", atau "Diagnosa".',
     );
   }
   const colMap = buildColumnMap(rows[headerIdx]);
+  const preferDmy = detectPreferDmyForColumn(rows, headerIdx, colMap);
   const parsed: ErmRow[] = [];
 
   for (let i = headerIdx + 1; i < rows.length; i++) {
     const r = rows[i];
-    if (!r || r.length < 5) continue;
-    const namaPasien = cleanText(getCell(r, colMap, ['nama pasien']), 160);
+    if (!r || r.length < 4) continue;
+    const namaPasien = cleanText(getCell(r, colMap, ['nama pasien', 'nama']), 160);
     if (!namaPasien) continue;
 
     const rawAlamat = cleanText(getCell(r, colMap, ['alamat']), 300);
@@ -489,17 +565,8 @@ export function parseErmRows(rows: string[][]): ErmRow[] {
       namaPasien,
       namaNorm: normalizeName(namaPasien),
       nik: cleanText(getCell(r, colMap, ['nik']), 40).replace(/\D/g, ''),
-      tanggal: parseDateToDmy(
-        getCell(r, colMap, [
-          'tanggal',
-          'tanggal pemeriksaan',
-          'tgl. pemeriksaan',
-          'tanggal pelayanan',
-          'tgl kunjungan',
-          'tgl',
-        ]),
-      ),
-      noErm: cleanText(getCell(r, colMap, ['no. erm', 'no erm']), 40),
+      tanggal: parseDateToDmy(getCell(r, colMap, ERM_DATE_ALIASES), preferDmy),
+      noErm: cleanText(getCell(r, colMap, ERM_RM_ALIASES), 40),
       jenisKelamin: parseSex(getCell(r, colMap, ['jenis kelamin', 'l/p'])),
       noTelp: cleanText(getCell(r, colMap, ['no telp', 'no. telp', 'telepon', 'no. hp', 'no hp']), 40),
       alamat,
@@ -509,7 +576,7 @@ export function parseErmRows(rows: string[][]): ErmRow[] {
       umurTahun: ageParsed.tahun,
       umurBulan,
       umurHari,
-      poli: cleanPipeList(getCell(r, colMap, ['poli/ruangan', 'poli']), 120),
+      poli: cleanPipeList(getCell(r, colMap, ['poli/ruangan', 'poli', 'unit pelayanan', 'ruangan', 'unit/poli']), 120),
       keluhanUtama: cleanText(getCell(r, colMap, ['keluhan utama']), 600),
       keluhanTambahan: cleanText(getCell(r, colMap, ['keluhan tambahan']), 600),
       lamaSakit: cleanText(getCell(r, colMap, ['lama sakit']), 60),
@@ -522,8 +589,8 @@ export function parseErmRows(rows: string[][]): ErmRow[] {
       sistole: cleanText(getCell(r, colMap, ['sistole']), 20),
       diastole: cleanText(getCell(r, colMap, ['diastole']), 20),
       suhu: cleanText(getCell(r, colMap, ['suhu']), 30),
-      icdX1: cleanPipeList(getCell(r, colMap, ['icd-x 1', 'icd-x', 'kode diagnosa']), 80),
-      diagnosa1: cleanPipeList(getCell(r, colMap, ['diagnosa 1', 'diagnosa']), 300),
+      icdX1: cleanPipeList(getCell(r, colMap, ['icd-x 1', 'icd-x', 'kode diagnosa', 'kode diagnosa primer']), 80),
+      diagnosa1: cleanPipeList(getCell(r, colMap, ['diagnosa 1', 'diagnosa', 'diagnosa primer', 'diagnosa utama', 'nama diagnosa']), 300),
       resep: String(getCell(r, colMap, ['resep']) ?? '').trim().slice(0, 1200),
     });
   }
