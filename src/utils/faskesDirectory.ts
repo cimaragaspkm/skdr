@@ -42,7 +42,11 @@ export function inferSumberInformasiFromFaskes(namaFaskes: string): string {
   if (s.includes('sbm') || s.includes('masyarakat') || s.includes('kader')) {
     return 'Surveilans Berbasis Masyarakat (SBM)';
   }
+  if (/\b(pmb|bpm)\b|prakt[ei]k\s+mandiri\s+bidan|bidan\s+prakt[ei]k\s+mandiri/.test(s)) {
+    return 'lainnya';
+  }
   if (/\bpkm\b|puskesmas/.test(s)) return 'Petugas Puskesmas';
+  if (/\bbidan\b|\bbd\.?\s/.test(s)) return 'lainnya';
   return 'Petugas Puskesmas';
 }
 
