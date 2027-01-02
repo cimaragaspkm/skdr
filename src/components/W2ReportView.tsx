@@ -80,6 +80,7 @@ interface UnifiedW2Item {
   unmappedCaseCount: number;
   effectiveCounts: W2Counts;
   totalKasusPenyakit: number;
+  savedTotalKasus: number;
   hasStaleSavedCounts: boolean;
   dailyVisits: Record<string, number>;
   hasDailyVisits: boolean;
@@ -173,6 +174,7 @@ export function W2ReportView({
   const [importedErmBanner, setImportedErmBanner] = useState<ImportedW2Bundle | null>(null);
 
   const [showDailyEditor, setShowDailyEditor] = useState(false);
+  const [showBnbaList, setShowBnbaList] = useState(false);
   const [showSyncConfirm, setShowSyncConfirm] = useState(false);
   const [syncingBatch, setSyncingBatch] = useState(false);
 
@@ -312,8 +314,12 @@ export function W2ReportView({
             ? { ...b.saved.counts }
             : makeEmptyW2Counts();
       const totalKasusPenyakit = sumW2DiseaseCases(effectiveCounts);
+      const savedTotalKasus = b.saved ? sumW2DiseaseCases(b.saved.counts) : 0;
       const hasStaleSavedCounts = Boolean(
-        b.saved && agg && agg.rowCount > 0 && b.saved.totalKasusPenyakit !== totalKasusPenyakit,
+        b.saved &&
+          agg &&
+          agg.rowCount > 0 &&
+          (b.saved.totalKasusPenyakit !== totalKasusPenyakit || savedTotalKasus !== totalKasusPenyakit),
       );
 
       const dailyVisits = normalizeDailyVisits(b.saved?.dailyVisits);
@@ -352,6 +358,7 @@ export function W2ReportView({
         unmappedCaseCount: agg?.unmappedCount || 0,
         effectiveCounts,
         totalKasusPenyakit,
+        savedTotalKasus,
         hasStaleSavedCounts,
         dailyVisits,
         hasDailyVisits,
@@ -471,6 +478,24 @@ export function W2ReportView({
       kunjunganValue: Object.prototype.hasOwnProperty.call(dv, s.iso) ? dv[s.iso] : '',
     }));
   }, [draft.tahun, draft.minggu, draft.namaFaskes, draft.dailyVisits, cases, defaultFaskes]);
+
+  const draftBnbaCases = useMemo(() => {
+    const wk = getEpiWeekFromYearWeek(draft.tahun, draft.minggu);
+    const isCombined = draft.namaFaskes.trim().toLowerCase() === 'seluruh faskes (gabungan)';
+    return cases
+      .filter((c) => {
+        const cWk = getEpiWeekFromDmy(c.tglPeriksa);
+        if (!cWk || cWk.key !== wk.key) return false;
+        if (isCombined) return true;
+        const faskes = normalizeFaskesName(c.namaFaskes || '', defaultFaskes);
+        return faskes.toLowerCase() === draft.namaFaskes.trim().toLowerCase();
+      })
+      .sort(
+        (a, b) =>
+          (dmyToIsoDate(a.tglPeriksa) || '').localeCompare(dmyToIsoDate(b.tglPeriksa) || '') ||
+          (a.namaPasien || a.inisial || '').localeCompare(b.namaPasien || b.inisial || ''),
+      );
+  }, [cases, draft.tahun, draft.minggu, draft.namaFaskes, defaultFaskes]);
 
   const draftDailySum = useMemo(() => sumDailyVisits(draft.dailyVisits), [draft.dailyVisits]);
   const draftHasDailyVisits = useMemo(
@@ -958,14 +983,14 @@ export function W2ReportView({
                 <strong className="text-slate-800">{combinedStats.totalKunjungan}</strong>
               </p>
               <p className="text-[11px] text-slate-400 mt-1">
-                1 kartu per minggu (Minggu–Sabtu). Klik panah untuk buka rincian per tanggal.
+                Klik faskes untuk lihat daftar pasien BNBA &amp; isi form.
               </p>
 
               {staleW2Items.length > 0 && (
                 <div className="mt-2.5 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-900 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold">
-                      {staleW2Items.length} rekap beda dengan BNBA
+                      {staleW2Items.length} arsip perlu disinkronkan
                     </span>
                     {!showSyncConfirm && (
                       <button
@@ -982,16 +1007,27 @@ export function W2ReportView({
                   {showSyncConfirm && (
                     <div className="space-y-2 pt-1.5 border-t border-amber-200">
                       <ul className="space-y-1 text-[11px] text-amber-950">
-                        {staleW2Items.slice(0, 6).map((it) => (
-                          <li key={it.key} className="flex justify-between gap-2 tabular-nums">
-                            <span className="truncate">
-                              {it.namaFaskes} (W{it.minggu})
-                            </span>
-                            <span className="font-mono shrink-0">
-                              {it.totalKasusPenyakit} &rarr; {it.caseCount} kss · X:{it.totalKunjungan}
-                            </span>
-                          </li>
-                        ))}
+                        {staleW2Items.slice(0, 6).map((it) => {
+                          const nextShown = it.caseCount === 0 ? 0 : it.totalKasusPenyakit;
+                          const savedShown = it.saved
+                            ? it.saved.totalKasusPenyakit !== nextShown
+                              ? it.saved.totalKasusPenyakit
+                              : it.savedTotalKasus
+                            : 0;
+                          return (
+                            <li key={it.key} className="flex justify-between gap-2 tabular-nums">
+                              <span className="truncate">
+                                {it.namaFaskes} (W{it.minggu})
+                              </span>
+                              <span className="font-mono shrink-0">
+                                {savedShown !== nextShown
+                                  ? `${savedShown} → ${nextShown} kss`
+                                  : `perbarui arsip (${nextShown} kss)`}{' '}
+                                · X:{it.totalKunjungan}
+                              </span>
+                            </li>
+                          );
+                        })}
                         {staleW2Items.length > 6 && (
                           <li className="text-amber-800">
                             +{staleW2Items.length - 6} rekap lainnya
@@ -1533,6 +1569,73 @@ export function W2ReportView({
                     </div>
                   );
                 })()}
+
+                {/* Daftar Pasien BNBA pada Minggu & Faskes ini */}
+                <div className="border border-slate-200 rounded-md overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowBnbaList((v) => !v)}
+                    className="w-full px-4 py-2.5 bg-[#eef5f7]/60 hover:bg-[#eef5f7] flex items-center justify-between gap-2 text-xs font-semibold text-[#0f4c5c]"
+                  >
+                    <span>
+                      Lihat Daftar Pasien BNBA ({draftBnbaCases.length} pasien)
+                    </span>
+                    {showBnbaList ? (
+                      <ChevronUp className="w-4 h-4" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4" />
+                    )}
+                  </button>
+                  {showBnbaList && (
+                    <div className="bg-white border-t border-slate-200">
+                      {draftBnbaCases.length === 0 ? (
+                        <div className="px-4 py-3 text-xs text-slate-500">
+                          Tidak ada baris pasien BNBA tersimpan untuk{' '}
+                          <strong>{draft.namaFaskes}</strong> di <strong>W{draft.minggu}/{draft.tahun}</strong>.
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-xs border-collapse min-w-[520px]">
+                            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
+                              <tr>
+                                <th className="py-1.5 px-2.5 text-left">Tgl</th>
+                                <th className="py-1.5 px-2.5 text-left">Nama Pasien</th>
+                                <th className="py-1.5 px-2.5 text-center">L/P · Umur</th>
+                                <th className="py-1.5 px-2.5 text-left">Penyakit</th>
+                                <th className="py-1.5 px-2.5 text-left">Desa / Faskes</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {draftBnbaCases.map((c) => (
+                                <tr key={c.id} className="hover:bg-slate-50">
+                                  <td className="py-1.5 px-2.5 whitespace-nowrap font-mono text-slate-600">
+                                    {c.tglPeriksa}
+                                  </td>
+                                  <td className="py-1.5 px-2.5 font-medium text-slate-900">
+                                    {c.namaPasien || c.inisial}
+                                  </td>
+                                  <td className="py-1.5 px-2.5 text-center whitespace-nowrap text-slate-600">
+                                    {c.jenisKelamin || '-'} · {c.umurTahun || 0}t
+                                    {c.umurBulan ? ` ${c.umurBulan}b` : ''}
+                                    {c.umurHari ? ` ${c.umurHari}h` : ''}
+                                  </td>
+                                  <td className="py-1.5 px-2.5 text-slate-800 font-medium">
+                                    {c.kasus}
+                                  </td>
+                                  <td className="py-1.5 px-2.5 text-slate-500">
+                                    {c.kelurahan || '-'}
+                                    {draft.namaFaskes.trim().toLowerCase() === 'seluruh faskes (gabungan)' &&
+                                      c.namaFaskes && ` · ${c.namaFaskes}`}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
 
                 {/* Rincian Kunjungan (X) & Kasus per Tanggal (Minggu–Sabtu) */}
                 <div className="border border-slate-200 rounded-md overflow-hidden">
