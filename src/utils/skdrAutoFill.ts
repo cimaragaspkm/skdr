@@ -841,13 +841,27 @@ const SKDR_WEEK_SYNC_RUNNER_FN = String.raw`function runSkdrWeekSyncPanel(initia
     return String(Math.floor(diffDays / 7) + 1);
   }
 
-  // Deteksi indeks kolom otomatis dari header tabel (fallback ke indeks baku SKDR: 1, 3, 7, 23)
-  function detectColIndexes() {
-    var idx = { id: 1, minggu: 3, tglPeriksa: 7, tglUpload: 23 };
-    var ths = Array.from(document.querySelectorAll('table thead th'));
+  // Pilih tabel data utama (yang punya baris tbody terbanyak)
+  function getMainTable() {
+    var tables = Array.from(document.querySelectorAll('table'));
+    var best = null;
+    var bestCount = -1;
+    for (var i = 0; i < tables.length; i++) {
+      var cnt = tables[i].querySelectorAll('tbody tr').length;
+      if (cnt > bestCount) {
+        bestCount = cnt;
+        best = tables[i];
+      }
+    }
+    return best;
+  }
+
+  // Deteksi indeks kolom otomatis dari header tabel utama (fallback ke indeks baku SKDR: 1, 3, 7, 23)
+  function detectColIndexes(table) {
+    var idx = { id: 1, minggu: 3, tglPeriksa: 7, tglUpload: 23, foundUpload: false, foundPeriksa: false };
+    if (!table) return idx;
+    var ths = Array.from(table.querySelectorAll('thead th'));
     if (ths.length === 0) return idx;
-    var foundUpload = false;
-    var foundPeriksa = false;
     var foundMinggu = false;
     var foundId = false;
     for (var i = 0; i < ths.length; i++) {
@@ -855,15 +869,22 @@ const SKDR_WEEK_SYNC_RUNNER_FN = String.raw`function runSkdrWeekSyncPanel(initia
       if (!foundId && (h === 'id' || h === 'no id' || h === 'id skdr')) {
         idx.id = i;
         foundId = true;
-      } else if (!foundMinggu && h.indexOf('minggu') !== -1) {
+      } else if (!foundMinggu && (h === 'minggu' || h === 'mgg' || (h.indexOf('minggu') !== -1 && h.indexOf('tgl') === -1 && h.indexOf('tanggal') === -1))) {
         idx.minggu = i;
         foundMinggu = true;
-      } else if (!foundPeriksa && h.indexOf('periksa') !== -1) {
+      } else if (!idx.foundPeriksa && h.indexOf('periksa') !== -1) {
         idx.tglPeriksa = i;
-        foundPeriksa = true;
-      } else if (!foundUpload && (h.indexOf('upload') !== -1 || h.indexOf('unggah') !== -1)) {
+        idx.foundPeriksa = true;
+      } else if (
+        !idx.foundUpload &&
+        (h.indexOf('upload') !== -1 || h.indexOf('unggah') !== -1) &&
+        h.indexOf('oleh') === -1 &&
+        h.indexOf('user') === -1 &&
+        h.indexOf('petugas') === -1 &&
+        h.indexOf('by') === -1
+      ) {
         idx.tglUpload = i;
-        foundUpload = true;
+        idx.foundUpload = true;
       }
     }
     return idx;
@@ -923,8 +944,10 @@ const SKDR_WEEK_SYNC_RUNNER_FN = String.raw`function runSkdrWeekSyncPanel(initia
     // Pengaman wajib: jangan pernah memproses semua baris bila Tgl Upload belum diisi valid
     if (!isValidIsoDate(targetUpload)) return [];
 
-    var col = detectColIndexes();
-    var rows = Array.from(document.querySelectorAll('table tbody tr'));
+    var table = getMainTable();
+    if (!table) return [];
+    var col = detectColIndexes(table);
+    var rows = Array.from(table.querySelectorAll('tbody tr'));
     var targets = [];
 
     for (var i = 0; i < rows.length; i++) {
@@ -934,6 +957,18 @@ const SKDR_WEEK_SYNC_RUNNER_FN = String.raw`function runSkdrWeekSyncPanel(initia
       if (cells.length < minNeed) continue;
 
       var tglUpload = (cells[col.tglUpload] ? cells[col.tglUpload].textContent : '').replace(/\s+/g, '');
+      // Cadangan bila header terpisah (mis. sticky header): cari sel terakhir yang berbentuk YYYY-MM-DD HH:MM
+      if (!/\d{4}-\d{2}-\d{2}/.test(tglUpload)) {
+        var foundDt = '';
+        for (var c = cells.length - 1; c >= Math.max(0, cells.length - 5); c--) {
+          var txt = (cells[c].textContent || '').replace(/\s+/g, '');
+          if (/\d{4}-\d{2}-\d{2}/.test(txt)) {
+            foundDt = txt;
+            break;
+          }
+        }
+        tglUpload = foundDt;
+      }
       if (!tglUpload || tglUpload.indexOf(targetUpload) === -1) continue;
 
       var id = (cells[col.id] ? cells[col.id].textContent : '').trim();
@@ -1129,7 +1164,7 @@ export function buildChromeExtensionFiles(): { name: string; content: string }[]
     {
       manifest_version: 3,
       name: 'Auto-Isi EBS SKDR (Puskesmas)',
-      version: '1.2.0',
+      version: '1.2.1',
       description:
         'Semi auto-isi formulir EBS, pembersih status "Belum diupdate", dan ganti minggu otomatis berdasarkan Tgl Upload & Tgl Periksa di skdr.kemkes.go.id. Tidak menyimpan kata sandi.',
       permissions: ['activeTab', 'scripting', 'storage'],
@@ -1522,7 +1557,7 @@ export function buildChromeExtensionFiles(): { name: string; content: string }[]
 </head>
 <body>
   <div class="header">
-    <div class="title">Auto-Isi EBS SKDR <span class="ver">v1.2</span></div>
+    <div class="title">Auto-Isi EBS SKDR <span class="ver">v1.2.1</span></div>
     <div class="sub">Isi form EBS, hapus &ldquo;Belum diupdate&rdquo;, &amp; ganti minggu otomatis</div>
   </div>
   <div class="tabs">
@@ -2094,7 +2129,7 @@ document.getElementById('btn-fill').addEventListener('click', async function () 
 });
 `;
 
-  const readme = `PANDUAN EKSTENSI CHROME "AUTO-ISI EBS SKDR" (v1.2.0)
+  const readme = `PANDUAN EKSTENSI CHROME "AUTO-ISI EBS SKDR" (v1.2.1)
 =====================================================
 
 FITUR:
