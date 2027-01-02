@@ -1769,6 +1769,14 @@ function AppShell() {
               cases={cases}
               unitPelapor={profile.unitPelapor}
               pmbFacilityNames={pmbFacilities.map((f) => f.namaPmb)}
+              pmbPicByName={Object.fromEntries([
+                ...(profile.faskesContacts || [])
+                  .filter((c) => c.namaFaskes.trim() && c.namaKontak.trim())
+                  .map((c) => [c.namaFaskes.trim().toLowerCase(), c.namaKontak.trim()] as const),
+                ...pmbFacilities
+                  .filter((f) => f.namaPmb.trim() && f.namaBidan.trim())
+                  .map((f) => [f.namaPmb.trim().toLowerCase(), f.namaBidan.trim()] as const),
+              ])}
               saving={saving}
               onUpdateAddresses={handleUpdateCaseAddresses}
               onNotify={(msg, kind) => flash(msg, kind ?? 'ok')}

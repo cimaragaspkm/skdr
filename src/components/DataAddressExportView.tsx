@@ -37,6 +37,7 @@ interface DataAddressExportViewProps {
   cases: SkdrCaseRecord[];
   unitPelapor?: string;
   pmbFacilityNames?: string[];
+  pmbPicByName?: Record<string, string>;
   saving: boolean;
   onUpdateAddresses: (updates: CaseAddressPatch[], message: string) => Promise<void>;
   onNotify: (text: string, kind?: 'ok' | 'err' | 'info') => void;
@@ -46,6 +47,7 @@ export function DataAddressExportView({
   cases,
   unitPelapor,
   pmbFacilityNames = [],
+  pmbPicByName,
   saving,
   onUpdateAddresses,
   onNotify,
@@ -269,6 +271,7 @@ export function DataAddressExportView({
       onlyPmb: tplOnlyPmb,
       faskesLabel: tplFaskes,
       useAutoCleanDesa: tplAutoCleanDesa,
+      pmbPicByName,
     });
     const extraWarn =
       res.missingIcdCount > 0
@@ -558,6 +561,12 @@ export function DataAddressExportView({
           <span className="text-slate-500">
             Terdeteksi: <strong>{filteredTemplateCases.length} pasien</strong> dari{' '}
             <strong>{tplStats.faskesCount} PMB/faskes</strong>
+            {tplFaskes !== '__all__' && pmbPicByName?.[tplFaskes.trim().toLowerCase()] && (
+              <>
+                {' '}
+                · PJ: <strong>{pmbPicByName[tplFaskes.trim().toLowerCase()]}</strong>
+              </>
+            )}
           </span>
         </div>
 

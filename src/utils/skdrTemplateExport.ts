@@ -287,6 +287,7 @@ export function downloadSkdrTemplateExcel(params: {
   onlyPmb?: boolean;
   faskesLabel?: string;
   useAutoCleanDesa?: boolean;
+  pmbPicByName?: Record<string, string>;
 }): SkdrTemplateExportResult {
   const {
     cases,
@@ -296,9 +297,14 @@ export function downloadSkdrTemplateExcel(params: {
     onlyPmb = true,
     faskesLabel,
     useAutoCleanDesa = true,
+    pmbPicByName,
   } = params;
 
   const headerUnit = (unitPelapor || 'UPTD Puskesmas Cimaragas').trim();
+  const resolvePic = (faskesName: string): string => {
+    const key = faskesName.trim().toLowerCase();
+    return (key && pmbPicByName?.[key]?.trim()) || '';
+  };
 
   let periodLabel = 'Semua Periode';
   let dateRangeText = '';
@@ -407,7 +413,8 @@ export function downloadSkdrTemplateExcel(params: {
     setCellText(ws, r, 23, 'Baru'); // X: Jenis Kunjungan
     setCellText(ws, r, 24, faskesName || c.poli || 'PMB'); // Y: Poli / Unit
     setCellText(ws, r, 25, 'Umum'); // Z: Asuransi
-    if (faskesName) setCellText(ws, r, 28, faskesName); // AC: Dokter
+    const picName = resolvePic(faskesName);
+    if (picName || faskesName) setCellText(ws, r, 28, picName || faskesName); // AC: Dokter / PJ PMB
 
     if (keluhanUtama) setCellText(ws, r, 34, keluhanUtama); // AI: Keluhan Utama
     if (keluhanTambahan) setCellText(ws, r, 35, keluhanTambahan); // AJ: Keluhan Tambahan
@@ -482,10 +489,10 @@ export function downloadSkdrTemplateExcel(params: {
     ['Baris tanpa ICD-X', missingIcdCount],
     ['Baris tanpa Desa/Kelurahan', missingDesaCount],
     [],
-    ['RINGKASAN PER PMB / FASKES', 'Jumlah Pasien'],
+    ['RINGKASAN PER PMB / FASKES', 'Jumlah Pasien', 'Penanggung Jawab / Bidan'],
     ...Array.from(faskesCounter.entries())
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([name, count]) => [name, count]),
+      .map(([name, count]) => [name, count, resolvePic(name) || '-']),
     [],
     ['DESA RESMI WILAYAH KERJA'],
     ...OFFICIAL_DESA_NAMES.map((d) => [d]),

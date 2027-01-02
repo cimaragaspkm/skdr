@@ -175,6 +175,8 @@ export function W2ReportView({
 
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
   const [showDailyEditor, setShowDailyEditor] = useState(true);
+  const [showSyncConfirm, setShowSyncConfirm] = useState(false);
+  const [syncingBatch, setSyncingBatch] = useState(false);
 
   const [draft, setDraft] = useState<W2DraftState>(() => {
     if (reports.length > 0) {
@@ -411,6 +413,58 @@ export function W2ReportView({
     };
   }, [filteredItems]);
 
+  const staleW2Items = useMemo(
+    () =>
+      filteredItems.filter(
+        (item) =>
+          Boolean(item.saved) &&
+          item.namaFaskes.trim().toLowerCase() !== 'seluruh faskes (gabungan)' &&
+          (item.hasStaleSavedCounts || (item.caseCount === 0 && item.totalKasusPenyakit > 0)),
+      ),
+    [filteredItems],
+  );
+
+  async function handleSyncAllStaleToBnba() {
+    if (staleW2Items.length === 0) return;
+    setSyncingBatch(true);
+    let okCount = 0;
+    try {
+      for (const item of staleW2Items) {
+        const agg = aggregateCasesToW2(cases, item.week, item.namaFaskes, defaultFaskes);
+        const saved = item.saved!;
+        const payload: W2DraftState = {
+          id: saved.id,
+          namaFaskes: item.namaFaskes,
+          tahun: item.tahun,
+          minggu: item.minggu,
+          periodeMulai: saved.periodeMulai || item.week.startDmy,
+          periodeSelesai: saved.periodeSelesai || item.week.endDmy,
+          hariTanggalKunjungan: saved.hariTanggalKunjungan || item.week.hariTanggalLabel,
+          periodePengambilanData: saved.periodePengambilanData || item.week.periodeLabel,
+          counts: { ...agg.counts },
+          totalKunjungan: item.totalKunjungan, // Pertahankan X & rincian harian agar tidak hilang!
+          dailyVisits: { ...item.dailyVisits },
+          sumberData:
+            agg.rowCount > 0
+              ? `Disinkronkan dari BNBA (${agg.rowCount} pasien)`
+              : 'Disinkronkan ke BNBA (0 pasien, X dipertahankan)',
+          skdrStatus: saved.skdrStatus,
+          skdrInputTanggal: saved.skdrInputTanggal,
+          catatanPetugas: saved.catatanPetugas,
+        };
+        const res = await onSaveReport(payload);
+        if (res) okCount += 1;
+      }
+      setShowSyncConfirm(false);
+      onNotify(
+        `${okCount} rekap W2 berhasil disamakan dengan data BNBA (Total Kunjungan X tetap aman).`,
+        'ok',
+      );
+    } finally {
+      setSyncingBatch(false);
+    }
+  }
+
   const draftDayRows = useMemo(() => {
     const slots = getWeekDaySlots(draft.tahun, draft.minggu);
     const isCombined = draft.namaFaskes.trim().toLowerCase() === 'seluruh faskes (gabungan)';
@@ -565,12 +619,15 @@ export function W2ReportView({
   }
 
   function handleBuildCombinedFromSaved(targetWeekKey?: string) {
-    const pool =
+    const rawPool =
       targetWeekKey && targetWeekKey !== 'ALL'
         ? unifiedItems.filter((item) => item.week.key === targetWeekKey)
         : filteredItems;
+    const pool = rawPool.filter(
+      (item) => item.namaFaskes.trim().toLowerCase() !== 'seluruh faskes (gabungan)',
+    );
     if (pool.length === 0) {
-      onNotify('Belum ada laporan W2 yang bisa digabungkan.', 'info');
+      onNotify('Belum ada laporan W2 per faskes yang bisa digabungkan.', 'info');
       return;
     }
     const first = pool[0];
@@ -946,6 +1003,71 @@ export function W2ReportView({
               <p className="text-[11px] text-slate-400 mt-1">
                 1 kartu per minggu (Minggu–Sabtu). Klik panah untuk buka rincian per tanggal.
               </p>
+
+              {staleW2Items.length > 0 && (
+                <div className="mt-2.5 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-900 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">
+                      {staleW2Items.length} rekap beda dengan BNBA
+                    </span>
+                    {!showSyncConfirm && (
+                      <button
+                        type="button"
+                        disabled={saving || syncingBatch}
+                        onClick={() => setShowSyncConfirm(true)}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-white bg-amber-700 rounded hover:bg-amber-800 disabled:opacity-50 shrink-0"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>Rapikan Otomatis</span>
+                      </button>
+                    )}
+                  </div>
+                  {showSyncConfirm && (
+                    <div className="space-y-2 pt-1.5 border-t border-amber-200">
+                      <ul className="space-y-1 text-[11px] text-amber-950">
+                        {staleW2Items.slice(0, 6).map((it) => (
+                          <li key={it.key} className="flex justify-between gap-2 tabular-nums">
+                            <span className="truncate">
+                              {it.namaFaskes} (W{it.minggu})
+                            </span>
+                            <span className="font-mono shrink-0">
+                              {it.totalKasusPenyakit} &rarr; {it.caseCount} kss · X:{it.totalKunjungan}
+                            </span>
+                          </li>
+                        ))}
+                        {staleW2Items.length > 6 && (
+                          <li className="text-amber-800">
+                            +{staleW2Items.length - 6} rekap lainnya
+                          </li>
+                        )}
+                      </ul>
+                      <p className="text-[10px] text-amber-800 leading-snug">
+                        Hanya angka penyakit (A–AC) yang disamakan ke pasien BNBA. Total Kunjungan
+                        (X) tetap aman dan tidak terhapus.
+                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={saving || syncingBatch}
+                          onClick={() => void handleSyncAllStaleToBnba()}
+                          className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 text-[11px] font-semibold text-white bg-amber-700 rounded hover:bg-amber-800 disabled:opacity-60"
+                        >
+                          <RefreshCw className={`w-3 h-3 ${syncingBatch ? 'animate-spin' : ''}`} />
+                          <span>{syncingBatch ? 'Merapikan...' : 'Ya, Rapikan Semua'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={syncingBatch}
+                          onClick={() => setShowSyncConfirm(false)}
+                          className="px-2 py-1 text-[11px] font-medium text-amber-900 bg-white border border-amber-300 rounded hover:bg-amber-100"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {filteredItems.length === 0 ? (
@@ -999,8 +1121,18 @@ export function W2ReportView({
                                 Belum disimpan ke W2
                               </span>
                             )}
-                            <span className="text-xs font-mono text-slate-700 tabular-nums shrink-0">
-                              {item.totalKasusPenyakit} kss
+                            <span className="text-xs font-mono text-slate-700 tabular-nums shrink-0 text-right">
+                              <span>{item.totalKasusPenyakit} kss</span>
+                              {item.caseCount === 0 && item.totalKasusPenyakit > 0 && (
+                                <span className="block text-[10px] font-sans font-semibold text-amber-700">
+                                  Arsip W2 · 0 BNBA
+                                </span>
+                              )}
+                              {item.caseCount > 0 && item.hasStaleSavedCounts && (
+                                <span className="block text-[10px] font-sans font-medium text-amber-700">
+                                  BNBA: {item.caseCount}
+                                </span>
+                              )}
                             </span>
                           </div>
                         </button>
@@ -1512,6 +1644,35 @@ export function W2ReportView({
                     </button>
                   </div>
                 </div>
+
+                {(() => {
+                  const bnbaCountInDraft = draftDayRows.reduce((s, r) => s + r.kasusCount, 0);
+                  const isCombinedDraft =
+                    draft.namaFaskes.trim().toLowerCase() === 'seluruh faskes (gabungan)';
+                  if (totalKasusPenyakit === bnbaCountInDraft) return null;
+                  const diff = totalKasusPenyakit - bnbaCountInDraft;
+                  return (
+                    <div className="rounded-md border border-amber-300 bg-amber-50 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-amber-900">
+                      <span className="leading-relaxed">
+                        <strong>Selisih data W2 vs BNBA:</strong> Rekap ini tertulis{' '}
+                        <strong className="font-mono">{totalKasusPenyakit} kasus</strong>, sedangkan
+                        data pasien (BNBA) yang ada di minggu ini berjumlah{' '}
+                        <strong className="font-mono">{bnbaCountInDraft} pasien</strong>
+                        {diff > 0
+                          ? ` (+${diff} dari arsip W2 tanpa baris pasien BNBA).`
+                          : ` (ada ${Math.abs(diff)} pasien BNBA belum terhitung di rekap ini).`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleAutoCountFromCases(isCombinedDraft ? 'all' : 'draft_faskes')}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-amber-700 rounded hover:bg-amber-800 shrink-0 whitespace-nowrap"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>Samakan ke Data BNBA ({bnbaCountInDraft})</span>
+                      </button>
+                    </div>
+                  );
+                })()}
 
                 {/* Rincian Kunjungan (X) & Kasus per Tanggal (Minggu–Sabtu) */}
                 <div className="border border-slate-200 rounded-md overflow-hidden">

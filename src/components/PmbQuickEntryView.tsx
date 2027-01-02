@@ -216,6 +216,19 @@ export function PmbQuickEntryView({
     () => new Set(facilities.map((f) => f.namaPmb.trim().toLowerCase()).filter(Boolean)),
     [facilities],
   );
+  const pmbPicByName = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const c of profile?.faskesContacts || []) {
+      const k = (c.namaFaskes || '').trim().toLowerCase();
+      if (k && (c.namaKontak || '').trim()) map[k] = c.namaKontak.trim();
+    }
+    for (const f of facilities) {
+      const k = (f.namaPmb || '').trim().toLowerCase();
+      if (k && (f.namaBidan || '').trim()) map[k] = f.namaBidan.trim();
+    }
+    return map;
+  }, [facilities, profile?.faskesContacts]);
+  const activeFaskesFilter = namaFaskes.trim();
   const monthPmbTemplateCases = useMemo(
     () =>
       filterCasesForSkdrTemplate({
@@ -223,9 +236,10 @@ export function PmbQuickEntryView({
         year: selectedYear,
         monthIndex0: selectedMonth,
         onlyPmb: true,
+        faskesFilter: activeFaskesFilter || '__all__',
         registeredPmbNames: registeredPmbNameSet,
       }),
-    [cases, selectedYear, selectedMonth, registeredPmbNameSet],
+    [cases, selectedYear, selectedMonth, activeFaskesFilter, registeredPmbNameSet],
   );
   const savedMonthDailyMap = useMemo(() => {
     const out: Record<string, number> = {};
@@ -1163,9 +1177,12 @@ export function PmbQuickEntryView({
               <button
                 type="button"
                 onClick={() => {
+                  const monthLabel = `${MONTH_NAMES_ID[selectedMonth]} ${selectedYear}`;
                   if (monthPmbTemplateCases.length === 0) {
                     onNotify(
-                      `Belum ada data PMB tersimpan untuk ${MONTH_NAMES_ID[selectedMonth]} ${selectedYear}.`,
+                      activeFaskesFilter
+                        ? `Belum ada data tersimpan untuk ${activeFaskesFilter} di ${monthLabel}.`
+                        : `Belum ada data PMB tersimpan untuk ${monthLabel}.`,
                       'info',
                     );
                     return;
@@ -1176,19 +1193,31 @@ export function PmbQuickEntryView({
                     monthIndex0: selectedMonth,
                     unitPelapor: profile?.unitPelapor,
                     onlyPmb: true,
+                    faskesLabel: activeFaskesFilter || '__all__',
                     useAutoCleanDesa: true,
+                    pmbPicByName,
                   });
+                  const pic = activeFaskesFilter
+                    ? pmbPicByName[activeFaskesFilter.toLowerCase()]
+                    : '';
                   onNotify(
-                    `File "${res.fileName}" berhasil diunduh (${res.rowCount} pasien PMB, siap di-upload ke SKDR Kemenkes).`,
+                    `File "${res.fileName}" berhasil diunduh (${res.rowCount} pasien${
+                      activeFaskesFilter ? ` · ${activeFaskesFilter}` : ' · Semua PMB'
+                    }${pic ? ` · PJ: ${pic}` : ''}).`,
                     'ok',
                   );
                 }}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#0f4c5c] bg-[#eef5f7] border border-[#0f4c5c]/30 rounded-md hover:bg-[#dcecef] whitespace-nowrap"
-                title="Download Excel format upload SKDR Kemenkes berisi seluruh pasien PMB di bulan & tahun yang dipilih"
+                title={
+                  activeFaskesFilter
+                    ? `Download Excel format upload SKDR Kemenkes khusus ${activeFaskesFilter} di ${MONTH_NAMES_ID[selectedMonth]} ${selectedYear}`
+                    : `Download Excel format upload SKDR Kemenkes berisi SEMUA PMB di ${MONTH_NAMES_ID[selectedMonth]} ${selectedYear}`
+                }
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>
-                  Excel SKDR ({MONTH_NAMES_ID[selectedMonth].slice(0, 3)} {selectedYear} ·{' '}
+                  {activeFaskesFilter ? 'Excel PMB Ini' : 'Excel Semua PMB'} (
+                  {MONTH_NAMES_ID[selectedMonth].slice(0, 3)} {selectedYear} ·{' '}
                   {monthPmbTemplateCases.length})
                 </span>
               </button>

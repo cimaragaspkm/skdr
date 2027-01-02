@@ -263,17 +263,30 @@ export function suggestCanonicalDesa(raw: string): string | null {
   const key = normalizeVillageKey(raw);
   if (!key) return null;
 
-  const exact = OFFICIAL_KEY_MAP.get(key);
+  // Jangan pernah ubah label "Luar Wilayah ..." menjadi desa dalam wilayah Cimaragas
+  if (/\bluar\s*wilayah\b/i.test(String(raw || '')) || key.includes('luarwilayah')) {
+    return null;
+  }
+
+  // Buang klausa kecamatan ("Kec. Cimaragas" / "Kecamatan Cimaragas") sebelum pencocokan desa
+  // agar nama kecamatan tidak salah dianggap sebagai nama Desa Cimaragas
+  const withoutKec = String(raw || '')
+    .replace(/,?\s*\bkec(?:amatan)?\.?\s+[a-zA-Z\s]+$/i, '')
+    .trim();
+  const matchKey = normalizeVillageKey(withoutKec);
+  if (!matchKey) return null;
+
+  const exact = OFFICIAL_KEY_MAP.get(matchKey);
   if (exact) return exact;
 
   const aliasHit = VERIFIED_ALIAS_TO_DESA.find(
-    (entry) => entry.aliasKey && entry.aliasKey === key,
+    (entry) => entry.aliasKey && entry.aliasKey === matchKey,
   );
   if (aliasHit) return aliasHit.desa;
 
-  // Cek apakah nama resmi ada sebagai substring (mis. "Bojong Malang, Kec. Cimaragas")
+  // Cek apakah nama resmi ada sebagai substring (mis. "Bojong Malang, Kec. Cimaragas" -> "bojongmalang")
   for (const [officialKey, officialName] of OFFICIAL_KEY_MAP.entries()) {
-    if (key.includes(officialKey)) {
+    if (matchKey.includes(officialKey)) {
       return officialName;
     }
   }
@@ -282,7 +295,7 @@ export function suggestCanonicalDesa(raw: string): string | null {
   let bestName: string | null = null;
   let bestDist = Infinity;
   for (const [officialKey, officialName] of OFFICIAL_KEY_MAP.entries()) {
-    const dist = levenshtein(key, officialKey);
+    const dist = levenshtein(matchKey, officialKey);
     const maxAllowed = officialKey.length >= 8 ? 2 : 1;
     if (dist <= maxAllowed && dist < bestDist) {
       bestDist = dist;
