@@ -24,6 +24,7 @@ import {
   buildMonthlyIsoDate,
   expandClinicalShorthand,
   getDaysInMonth,
+  groupMonthDaysByEpiWeek,
   isKnownNonSkdrShorthand,
   makeEmptyBatchRow,
   MONTH_NAMES_ID,
@@ -49,8 +50,9 @@ interface PmbMonthlyGridProps {
   onChangeYear: (year: number) => void;
   defaultPenyakit: string;
   onChangeDefaultPenyakit: (val: string) => void;
-  totalKunjunganInput: string;
-  onChangeTotalKunjungan: (val: string) => void;
+  dailyVisitsInput: Record<string, string>;
+  savedMonthDailyMap: Record<string, number>;
+  onChangeDailyVisitsInput: (next: Record<string, string>) => void;
   onSaveMonthlyTotalOnly: () => Promise<void>;
   onSaveAll: () => Promise<void>;
   customDusunMap: CustomDusunMapping[];
@@ -120,8 +122,9 @@ export function PmbMonthlyGrid({
   onChangeYear,
   defaultPenyakit,
   onChangeDefaultPenyakit,
-  totalKunjunganInput,
-  onChangeTotalKunjungan,
+  dailyVisitsInput,
+  savedMonthDailyMap,
+  onChangeDailyVisitsInput,
   onSaveMonthlyTotalOnly,
   onSaveAll,
   customDusunMap,
@@ -157,22 +160,57 @@ export function PmbMonthlyGrid({
     }, 30);
   }, [focusRowId, rows.length]);
 
-  // Hitung Total Kunjungan tersimpan di W2 untuk PMB & bulan yang dipilih
-  const savedMonthlyTotalW2 = useMemo(() => {
-    const targetFaskes = namaFaskes.trim().toLowerCase();
-    if (!targetFaskes) return 0;
-    let sum = 0;
-    for (const r of w2Reports) {
-      if ((r.namaFaskes || '').trim().toLowerCase() !== targetFaskes) continue;
-      const dailyEntries = Object.entries(r.dailyVisits || {}).filter(([iso]) =>
-        iso.startsWith(monthPrefix),
-      );
-      if (dailyEntries.length > 0) {
-        sum += dailyEntries.reduce((acc, [, v]) => acc + Math.max(0, Number(v) || 0), 0);
+  const weekGroups = useMemo(
+    () => groupMonthDaysByEpiWeek(selectedYear, selectedMonth),
+    [selectedYear, selectedMonth],
+  );
+
+  // Hitung Total Kunjungan tersimpan di W2 & live draft per minggu
+  const savedMonthlyTotalW2 = useMemo(
+    () =>
+      Object.entries(savedMonthDailyMap)
+        .filter(([iso]) => iso.startsWith(monthPrefix))
+        .reduce((acc, [, v]) => acc + Math.max(0, Number(v) || 0), 0),
+    [savedMonthDailyMap, monthPrefix],
+  );
+
+  const dailyTotalsByWeek = useMemo(() => {
+    let grandTotal = 0;
+    let filledDays = 0;
+    let hasChanges = false;
+    const perWeek: Array<{ weekKey: string; minggu: number; subtotal: number; savedSubtotal: number }> = [];
+    for (const g of weekGroups) {
+      let subtotal = 0;
+      let savedSubtotal = 0;
+      for (const d of g.days) {
+        const raw = dailyVisitsInput[d.iso];
+        const num = raw !== undefined && raw !== '' ? Math.max(0, Math.round(Number(raw) || 0)) : 0;
+        const savedNum = Math.max(0, Math.round(Number(savedMonthDailyMap[d.iso]) || 0));
+        if (num > 0) filledDays += 1;
+        if (num !== savedNum) hasChanges = true;
+        subtotal += num;
+        savedSubtotal += savedNum;
+      }
+      grandTotal += subtotal;
+      perWeek.push({ weekKey: g.weekKey, minggu: g.minggu, subtotal, savedSubtotal });
+    }
+    return { grandTotal, filledDays, hasChanges, perWeek };
+  }, [weekGroups, dailyVisitsInput, savedMonthDailyMap]);
+
+  function handleDailyCountChange(iso: string, raw: string) {
+    const clean = raw.replace(/\D/g, '').slice(0, 4);
+    onChangeDailyVisitsInput({ ...dailyVisitsInput, [iso]: clean });
+  }
+
+  function handleClearMonthVisits() {
+    const cleared: Record<string, string> = {};
+    for (const g of weekGroups) {
+      for (const d of g.days) {
+        cleared[d.iso] = '';
       }
     }
-    return sum;
-  }, [w2Reports, namaFaskes, monthPrefix]);
+    onChangeDailyVisitsInput(cleared);
+  }
 
   // Ringkasan sebaran minggu epi pada baris yang siap disimpan
   const readySummary = useMemo(() => {
@@ -461,48 +499,171 @@ export function PmbMonthlyGrid({
           </div>
         </div>
 
-        {/* Muncul otomatis setelah PMB & Bulan dipilih */}
-        <div className="rounded-lg bg-[#eef5f7] border border-[#b7d3da] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-[#0f4c5c]">
-                Total Kunjungan Bulan {monthLabel} {selectedYear}
-                {namaFaskes ? ` · ${namaFaskes}` : ''}
-              </span>
-              {savedMonthlyTotalW2 > 0 && (
-                <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]">
-                  Tersimpan di W2: {savedMonthlyTotalW2}
+        {/* Total Kunjungan Per Tanggal (Otomatis Dikelompokkan & Dijumlah per Minggu W1–W53) */}
+        <div className="rounded-lg bg-[#eef5f7]/70 border border-[#b7d3da] p-3.5 sm:p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-[#0f4c5c]">
+                  Total Kunjungan per Tanggal — {monthLabel} {selectedYear}
+                  {namaFaskes ? ` · ${namaFaskes}` : ''}
                 </span>
-              )}
+                {savedMonthlyTotalW2 > 0 && (
+                  <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]">
+                    Tersimpan di W2: {savedMonthlyTotalW2}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Isi jumlah kunjungan hanya di tanggal yang ada pasien (mis. Tgl 1 diisi{' '}
+                <strong>10</strong>); tanggal kosong dianggap <strong>0</strong>. Sistem otomatis
+                menjumlahkan dan memasukkannya ke minggu epidemiologi (<strong>W1–W53</strong>)
+                masing-masing.
+              </p>
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              Isi angka total baris dari foto buku kunjungan (mis. <strong>37</strong>) lalu klik{' '}
-              <strong>Simpan Total Kunjungan</strong>. Kasus non-SKDR seperti{' '}
-              <strong>HT, DM, RA, gastritis, dermatitis, asma, H. 34 mg</strong> cukup dihitung di
-              angka ini.
-            </p>
+            <div className="inline-flex items-center gap-2 shrink-0">
+              <div className="px-3 py-1.5 rounded-md bg-white border border-[#b7d3da] text-right">
+                <div className="text-[10px] font-medium text-slate-500 uppercase tracking-wide">
+                  Total Bulan
+                </div>
+                <div className="text-base font-mono font-bold text-[#0f4c5c] leading-tight">
+                  {dailyTotalsByWeek.grandTotal}
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <input
-              type="number"
-              min={0}
-              max={5000}
-              value={totalKunjunganInput}
-              onChange={(e) => onChangeTotalKunjungan(e.target.value)}
-              placeholder="Mis: 37"
-              aria-label={`Total kunjungan bulan ${monthLabel} ${selectedYear}`}
-              className="w-28 px-3 py-2 text-sm font-mono font-bold text-center bg-white border border-[#0f4c5c]/40 rounded-md focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
-            />
-            <button
-              type="button"
-              disabled={saving || !namaFaskes.trim() || !totalKunjunganInput.trim()}
-              onClick={() => void onSaveMonthlyTotalOnly()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] disabled:opacity-50"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>Simpan Total Kunjungan</span>
-            </button>
+          <div className="space-y-2">
+            {weekGroups.map((g, gIdx) => {
+              const wkStat = dailyTotalsByWeek.perWeek[gIdx];
+              const wkSum = wkStat?.subtotal || 0;
+              return (
+                <div
+                  key={g.weekKey}
+                  className="bg-white border border-slate-200 rounded-md p-2.5 flex flex-col lg:flex-row lg:items-center gap-2.5"
+                >
+                  <div className="lg:w-32 shrink-0 flex lg:flex-col items-center lg:items-start justify-between gap-1">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#0f4c5c]">
+                      <span>W{g.minggu}</span>
+                      <span className="text-[10px] font-sans font-normal text-slate-500">
+                        ({g.rangeLabel})
+                      </span>
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 text-[11px] font-mono font-semibold rounded border ${
+                        wkSum > 0
+                          ? 'bg-[#eef5f7] text-[#0f4c5c] border-[#b7d3da]'
+                          : 'bg-slate-50 text-slate-400 border-slate-200'
+                      }`}
+                    >
+                      Total: {wkSum}
+                    </span>
+                  </div>
+
+                  <div className="flex-1 grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+                    {g.days.map((d) => {
+                      const val = dailyVisitsInput[d.iso] ?? '';
+                      const hasVal = val !== '' && Number(val) > 0;
+                      const savedVal = savedMonthDailyMap[d.iso] || 0;
+                      const isModified =
+                        (val === '' ? 0 : Math.round(Number(val) || 0)) !== savedVal;
+
+                      return (
+                        <label
+                          key={d.iso}
+                          className={`flex flex-col rounded border px-1.5 py-1 transition-colors cursor-text ${
+                            isModified
+                              ? 'bg-[#fffbeb] border-[#f59e0b]/70'
+                              : hasVal
+                                ? 'bg-[#f0fdfa] border-[#0f4c5c]/50'
+                                : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-[10px] leading-none mb-1">
+                            <span
+                              className={
+                                d.isSunday ? 'font-semibold text-[#b91c1c]' : 'text-slate-500'
+                              }
+                            >
+                              {d.dayShort}
+                            </span>
+                            <span className="font-mono font-bold text-slate-800">{d.day}</span>
+                          </div>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            data-visit-day={d.day}
+                            value={val}
+                            onChange={(e) => handleDailyCountChange(d.iso, e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const nextEl = document.querySelector<HTMLInputElement>(
+                                  `[data-visit-day="${d.day + 1}"]`,
+                                );
+                                if (nextEl) {
+                                  nextEl.focus();
+                                  nextEl.select();
+                                }
+                              }
+                            }}
+                            placeholder="0"
+                            aria-label={`Kunjungan tanggal ${d.day} ${monthLabel} ${selectedYear}`}
+                            className="w-full px-1 py-1 text-xs font-mono font-bold text-center bg-white border border-slate-200 rounded focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+              <span>{dailyTotalsByWeek.filledDays} tanggal terisi:</span>
+              {dailyTotalsByWeek.perWeek.map((w) => (
+                <span
+                  key={w.weekKey}
+                  className={`px-1.5 py-0.5 font-mono rounded border ${
+                    w.subtotal > 0
+                      ? 'bg-white border-[#b7d3da] text-[#0f4c5c] font-semibold'
+                      : 'bg-white/60 border-slate-200 text-slate-400'
+                  }`}
+                >
+                  W{w.minggu}: {w.subtotal}
+                </span>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleClearMonthVisits}
+                disabled={saving || (dailyTotalsByWeek.grandTotal === 0 && !dailyTotalsByWeek.hasChanges)}
+                className="px-3 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-md hover:bg-slate-50 disabled:opacity-40"
+              >
+                Kosongkan
+              </button>
+              <button
+                type="button"
+                disabled={
+                  saving ||
+                  !namaFaskes.trim() ||
+                  (dailyTotalsByWeek.grandTotal === 0 && !dailyTotalsByWeek.hasChanges)
+                }
+                onClick={() => void onSaveMonthlyTotalOnly()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0f4c5c] rounded-md hover:bg-[#0a3642] disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>
+                  {dailyTotalsByWeek.hasChanges
+                    ? 'Simpan Total Kunjungan ke W2'
+                    : 'Simpan Ulang ke W2'}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -857,11 +1018,13 @@ export function PmbMonthlyGrid({
               Siap simpan:{' '}
               <strong className="font-mono text-slate-900">{readySummary.readyCount}</strong> kasus
               SKDR
-              {Number(totalKunjunganInput) > 0 && (
+              {dailyTotalsByWeek.grandTotal > 0 && (
                 <span>
                   {' '}
                   · Total Kunjungan (X):{' '}
-                  <strong className="font-mono text-[#0f4c5c]">{totalKunjunganInput}</strong>
+                  <strong className="font-mono text-[#0f4c5c]">
+                    {dailyTotalsByWeek.grandTotal}
+                  </strong>
                 </span>
               )}
             </div>

@@ -929,20 +929,25 @@ function AppShell() {
   async function handleSavePmbBatch(
     casesToSave: Omit<SkdrCaseRecord, 'ebsStatus'>[],
     label: string,
-    w2Visit?: ErmWeekVisitSummary | null,
+    w2Visit?: ErmWeekVisitSummary | ErmWeekVisitSummary[] | null,
   ): Promise<{ ok: boolean; error?: string }> {
     if (!user) return { ok: false, error: 'Akun belum masuk.' };
+    const visitList = Array.isArray(w2Visit)
+      ? w2Visit
+      : w2Visit
+        ? [w2Visit]
+        : [];
     if (casesToSave.length > 0) {
       const res = await handleSaveMergedCases(
         casesToSave,
         label,
-        w2Visit ? [w2Visit] : undefined,
+        visitList.length > 0 ? visitList : undefined,
         label,
       );
       return { ok: res.ok, error: res.error };
     }
-    if (w2Visit) {
-      const res = await handleSyncErmVisitsOnly([w2Visit], label);
+    if (visitList.length > 0) {
+      const res = await handleSyncErmVisitsOnly(visitList, label);
       return { ok: res.ok, error: res.error };
     }
     return { ok: false, error: 'Tidak ada data untuk disimpan.' };

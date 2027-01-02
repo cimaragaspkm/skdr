@@ -60,6 +60,7 @@ import {
   buildMonthlyIsoDate,
   buildSkdrCasesFromBatchRows,
   buildTemplateRowsFromPmbReport,
+  buildWeeklyVisitSummariesFromDailyMap,
   countPmbReportTargetCases,
   formatSbmStyleAddress,
   getDaysInMonth,
@@ -116,7 +117,7 @@ interface PmbQuickEntryViewProps {
   onSaveBatch: (
     casesToSave: Omit<SkdrCaseRecord, 'ebsStatus'>[],
     label: string,
-    w2Visit?: ErmWeekVisitSummary | null,
+    w2Visit?: ErmWeekVisitSummary | ErmWeekVisitSummary[] | null,
   ) => Promise<{ ok: boolean; error?: string }>;
   onCreateEbsFromSavedBatch: (casesToOpen: SkdrCaseRecord[]) => void;
   onAcceptPmbReport: (report: PmbReportDoc) => Promise<void>;
@@ -170,7 +171,31 @@ export function PmbQuickEntryView({
   const [defaultPenyakit, setDefaultPenyakit] = useState('ISPA');
   const [defaultDesa, setDefaultDesa] = useState('');
   const [totalKunjunganInput, setTotalKunjunganInput] = useState('');
+  const [dailyVisitsInput, setDailyVisitsInput] = useState<Record<string, string>>({});
   const [faskesHistory, setFaskesHistory] = useState<string[]>([]);
+
+  const monthPrefix = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-`;
+  const savedMonthDailyMap = useMemo(() => {
+    const out: Record<string, number> = {};
+    const targetFaskes = namaFaskes.trim().toLowerCase();
+    if (!targetFaskes) return out;
+    for (const r of w2Reports) {
+      if ((r.namaFaskes || '').trim().toLowerCase() !== targetFaskes) continue;
+      for (const [iso, count] of Object.entries(r.dailyVisits || {})) {
+        if (!iso.startsWith(monthPrefix)) continue;
+        out[iso] = Math.max(0, Math.round(Number(count) || 0));
+      }
+    }
+    return out;
+  }, [w2Reports, namaFaskes, monthPrefix]);
+
+  useEffect(() => {
+    const next: Record<string, string> = {};
+    for (const [iso, count] of Object.entries(savedMonthDailyMap)) {
+      if (count > 0) next[iso] = String(count);
+    }
+    setDailyVisitsInput(next);
+  }, [savedMonthDailyMap]);
 
   const [rows, setRows] = useState<BatchEntryRow[]>(() => [
     makeEmptyBatchRow(new Date().toISOString().slice(0, 10), '', 'ISPA'),
@@ -557,29 +582,29 @@ export function PmbQuickEntryView({
       onNotify('Pilih atau isi dulu Nama Faskes / PMB.', 'err');
       return;
     }
-    const totalVisitNum = Math.max(0, Math.round(Number(totalKunjunganInput) || 0));
-    if (totalVisitNum <= 0) {
-      onNotify('Isi angka Total Kunjungan lebih dari 0 terlebih dahulu.', 'err');
+    const weeklySummaries = buildWeeklyVisitSummariesFromDailyMap(
+      faskes,
+      dailyVisitsInput,
+      savedMonthDailyMap,
+    );
+    if (weeklySummaries.length === 0) {
+      onNotify('Isi minimal 1 tanggal kunjungan terlebih dahulu.', 'err');
       return;
     }
-    const lastDay = getDaysInMonth(selectedYear, selectedMonth);
-    const anchorIso = buildMonthlyIsoDate(selectedYear, selectedMonth, lastDay);
-    const w2Visit = buildErmVisitSummaryForFaskes(
-      faskes,
-      isoDateToDmy(anchorIso),
-      totalVisitNum,
-    );
-    if (!w2Visit) return;
     rememberFaskes(faskes);
     const monthName = MONTH_NAMES_ID[selectedMonth] || '';
+    const grandTotal = weeklySummaries.reduce((acc, w) => acc + w.totalKunjungan, 0);
+    const breakdown = weeklySummaries
+      .map((w) => `W${w.week.minggu} (${w.totalKunjungan})`)
+      .join(', ');
     const res = await onSaveBatch(
       [],
       `Total Kunjungan ${faskes} (${monthName} ${selectedYear})`,
-      w2Visit,
+      weeklySummaries,
     );
     if (res.ok) {
       onNotify(
-        `Total Kunjungan ${monthName} ${selectedYear} (${totalVisitNum}) untuk ${faskes} berhasil disimpan ke W2.`,
+        `Total Kunjungan ${monthName} ${selectedYear} (${grandTotal}) tersimpan ke ${weeklySummaries.length} minggu: ${breakdown}.`,
         'ok',
       );
     }
@@ -618,16 +643,22 @@ export function PmbQuickEntryView({
       sourceLabel: `Input Cepat ${faskes}`,
     });
 
-    const totalVisitNum = Math.max(0, Math.round(Number(totalKunjunganInput) || 0));
-    const w2Visit = buildErmVisitSummaryForFaskes(
-      faskes,
-      isoDateToDmy(effectiveDefaultIso),
-      totalVisitNum,
-    );
+    const w2VisitsToSave: ErmWeekVisitSummary[] =
+      entryMode === 'monthly'
+        ? buildWeeklyVisitSummariesFromDailyMap(faskes, dailyVisitsInput, savedMonthDailyMap)
+        : (() => {
+            const totalVisitNum = Math.max(0, Math.round(Number(totalKunjunganInput) || 0));
+            const single = buildErmVisitSummaryForFaskes(
+              faskes,
+              isoDateToDmy(effectiveDefaultIso),
+              totalVisitNum,
+            );
+            return single ? [single] : [];
+          })();
 
-    if (casesToSave.length === 0 && !w2Visit) {
+    if (casesToSave.length === 0 && w2VisitsToSave.length === 0) {
       onNotify(
-        'Isi minimal 1 pasien lengkap (Nama + Penyakit + centang SKDR) atau Total Kunjungan (X).',
+        'Isi minimal 1 pasien lengkap (Nama + Penyakit + centang SKDR) atau Total Kunjungan per tanggal.',
         'err',
       );
       return;
@@ -637,7 +668,7 @@ export function PmbQuickEntryView({
     const res = await onSaveBatch(
       casesToSave,
       activePmbSource ? `PMB ${activePmbSource.tiketKode}` : `Input Cepat ${faskes}`,
-      w2Visit,
+      w2VisitsToSave.length > 0 ? w2VisitsToSave : null,
     );
     if (res.ok) {
       if (activePmbSource) {
@@ -1037,8 +1068,9 @@ export function PmbQuickEntryView({
               onChangeYear={setSelectedYear}
               defaultPenyakit={defaultPenyakit}
               onChangeDefaultPenyakit={setDefaultPenyakit}
-              totalKunjunganInput={totalKunjunganInput}
-              onChangeTotalKunjungan={setTotalKunjunganInput}
+              dailyVisitsInput={dailyVisitsInput}
+              savedMonthDailyMap={savedMonthDailyMap}
+              onChangeDailyVisitsInput={setDailyVisitsInput}
               onSaveMonthlyTotalOnly={handleSaveMonthlyTotalOnly}
               onSaveAll={handleSaveAll}
               customDusunMap={customDusunMap}

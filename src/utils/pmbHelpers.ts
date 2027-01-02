@@ -488,3 +488,143 @@ export function isKnownNonSkdrShorthand(raw: string): boolean {
   );
 }
 
+const SHORT_DAY_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+export interface MonthDayCell {
+  day: number;
+  iso: string; // YYYY-MM-DD
+  dmy: string; // DD-MM-YYYY
+  dayShort: string; // Min..Sab
+  isSunday: boolean;
+}
+
+export interface MonthWeekGroup {
+  weekKey: string; // e.g. "2026-W49"
+  tahun: number;
+  minggu: number;
+  rangeLabel: string; // e.g. "1–5 Des"
+  days: MonthDayCell[];
+}
+
+export function groupMonthDaysByEpiWeek(
+  year: number,
+  monthIndex0: number,
+): MonthWeekGroup[] {
+  const maxDay = getDaysInMonth(year, monthIndex0);
+  const shortMonth = (MONTH_NAMES_ID[monthIndex0] || '').slice(0, 3);
+  const groups: MonthWeekGroup[] = [];
+  const map = new Map<string, MonthWeekGroup>();
+
+  for (let day = 1; day <= maxDay; day += 1) {
+    const iso = buildMonthlyIsoDate(year, monthIndex0, day);
+    const dmy = isoDateToDmy(iso);
+    const epi = getEpiWeekFromDmy(dmy);
+    if (!epi) continue;
+    const dow = new Date(year, monthIndex0, day).getDay();
+    const cell: MonthDayCell = {
+      day,
+      iso,
+      dmy,
+      dayShort: SHORT_DAY_ID[dow] || '',
+      isSunday: dow === 0,
+    };
+    let group = map.get(epi.key);
+    if (!group) {
+      group = {
+        weekKey: epi.key,
+        tahun: epi.tahun,
+        minggu: epi.minggu,
+        rangeLabel: '',
+        days: [],
+      };
+      map.set(epi.key, group);
+      groups.push(group);
+    }
+    group.days.push(cell);
+  }
+
+  for (const g of groups) {
+    const first = g.days[0]?.day;
+    const last = g.days[g.days.length - 1]?.day;
+    g.rangeLabel = first === last ? `${first} ${shortMonth}` : `${first}–${last} ${shortMonth}`;
+  }
+
+  return groups;
+}
+
+/**
+ * Mengubah peta kunjungan harian (YYYY-MM-DD -> jumlah/teks) menjadi array ErmWeekVisitSummary
+ * yang dikelompokkan otomatis ke masing-masing Minggu Epidemiologi (W1–W53).
+ * Hanya minggu yang memiliki minimal 1 tanggal terisi (>0) atau berubah dari data tersimpan yang dikirim.
+ */
+export function buildWeeklyVisitSummariesFromDailyMap(
+  namaFaskes: string,
+  dailyInputMap: Record<string, string | number>,
+  savedDailyMap: Record<string, number> = {},
+): ErmWeekVisitSummary[] {
+  const faskes = namaFaskes.trim() || 'PMB / Bidan Desa';
+  const allDates = new Set<string>([
+    ...Object.keys(dailyInputMap),
+    ...Object.keys(savedDailyMap),
+  ]);
+
+  const byWeek = new Map<
+    string,
+    {
+      week: ReturnType<typeof getEpiWeekSunSat>;
+      dailyCounts: Array<{ dateDmy: string; count: number }>;
+      hasPositive: boolean;
+      hasChanged: boolean;
+      sum: number;
+    }
+  >();
+
+  const sortedDates = Array.from(allDates).sort((a, b) => a.localeCompare(b));
+  for (const iso of sortedDates) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) continue;
+    const dmy = isoDateToDmy(iso);
+    const epi = getEpiWeekFromDmy(dmy);
+    if (!epi) continue;
+
+    const rawVal = dailyInputMap[iso];
+    const count =
+      rawVal === undefined || rawVal === ''
+        ? 0
+        : Math.max(0, Math.round(Number(rawVal) || 0));
+    const prev = Math.max(0, Math.round(Number(savedDailyMap[iso]) || 0));
+    const changed = count !== prev;
+
+    // Abaikan tanggal 0 yang memang tidak pernah tersimpan
+    if (count === 0 && !changed) continue;
+
+    let entry = byWeek.get(epi.key);
+    if (!entry) {
+      entry = {
+        week: epi,
+        dailyCounts: [],
+        hasPositive: false,
+        hasChanged: false,
+        sum: 0,
+      };
+      byWeek.set(epi.key, entry);
+    }
+    entry.dailyCounts.push({ dateDmy: dmy, count });
+    if (count > 0) entry.hasPositive = true;
+    if (changed) entry.hasChanged = true;
+    entry.sum += count;
+  }
+
+  return Array.from(byWeek.values())
+    .filter((entry) => entry.hasPositive || entry.hasChanged)
+    .sort((a, b) => a.week.startIso.localeCompare(b.week.startIso))
+    .map((entry) => ({
+      week: entry.week,
+      namaFaskes: faskes,
+      totalKunjungan: entry.sum,
+      rawRows: entry.sum,
+      duplicateDropped: 0,
+      dailyCounts: entry.dailyCounts,
+    }));
+}
+
+
