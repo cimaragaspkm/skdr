@@ -777,14 +777,361 @@ export function buildSkdrConsoleScript(
 })();`;
 }
 
+// --- Script Panel "Ganti Minggu Otomatis" (dijalankan di world MAIN pada tabel SKDR) ---
+const SKDR_WEEK_SYNC_RUNNER_FN = String.raw`function runSkdrWeekSyncPanel(initialConfig) {
+  var cfg = initialConfig || {};
+  var oldPanel = document.getElementById('skdr-panel-ui');
+  if (oldPanel) oldPanel.remove();
+  var oldBox = document.getElementById('skdr-live-box');
+  if (oldBox) oldBox.remove();
+
+  var stopFlag = false;
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function getWeek1StartUtc(year) {
+    var jan1 = new Date(Date.UTC(year, 0, 1));
+    var jan1Day = jan1.getUTCDay(); // 0 = Minggu, 6 = Sabtu
+    var firstSundayOffset = jan1Day <= 3 ? -jan1Day : (7 - jan1Day);
+    return new Date(Date.UTC(year, 0, 1 + firstSundayOffset));
+  }
+
+  // Hitung Minggu Epidemiologi standar SKDR (Minggu - Sabtu) dari Tgl Periksa
+  function getMingguEpi(tglPeriksaStr) {
+    if (!tglPeriksaStr) return null;
+    var clean = String(tglPeriksaStr).replace(/\s+/g, '');
+    var y = 0, mo = 0, d = 0;
+    var iso = clean.match(/(\d{4})-(\d{2})-(\d{2})/);
+    var dmy = clean.match(/(\d{2})-(\d{2})-(\d{4})/);
+    if (iso) {
+      y = Number(iso[1]);
+      mo = Number(iso[2]);
+      d = Number(iso[3]);
+    } else if (dmy) {
+      d = Number(dmy[1]);
+      mo = Number(dmy[2]);
+      y = Number(dmy[3]);
+    } else {
+      return null;
+    }
+
+    // Pemetaan pasti kalender SKDR Desember 2026 & 1-2 Jan 2027
+    if (y === 2026 && mo === 12) {
+      if (d >= 6 && d <= 12) return '49';
+      if (d >= 13 && d <= 19) return '50';
+      if (d >= 20 && d <= 26) return '51';
+      if (d >= 27 && d <= 31) return '52';
+    }
+    if (y === 2027 && mo === 1 && (d === 1 || d === 2)) return '52';
+
+    var target = new Date(Date.UTC(y, mo - 1, d));
+    var week1Start = getWeek1StartUtc(y);
+    var diffDays = Math.floor((target - week1Start) / 86400000);
+    if (diffDays < 0) {
+      var prevStart = getWeek1StartUtc(y - 1);
+      var prevDiff = Math.floor((target - prevStart) / 86400000);
+      return String(Math.floor(prevDiff / 7) + 1);
+    }
+    return String(Math.floor(diffDays / 7) + 1);
+  }
+
+  // Deteksi indeks kolom otomatis dari header tabel (fallback ke indeks baku SKDR: 1, 3, 7, 23)
+  function detectColIndexes() {
+    var idx = { id: 1, minggu: 3, tglPeriksa: 7, tglUpload: 23 };
+    var ths = Array.from(document.querySelectorAll('table thead th'));
+    if (ths.length === 0) return idx;
+    var foundUpload = false;
+    var foundPeriksa = false;
+    var foundMinggu = false;
+    var foundId = false;
+    for (var i = 0; i < ths.length; i++) {
+      var h = (ths[i].textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (!foundId && (h === 'id' || h === 'no id' || h === 'id skdr')) {
+        idx.id = i;
+        foundId = true;
+      } else if (!foundMinggu && h.indexOf('minggu') !== -1) {
+        idx.minggu = i;
+        foundMinggu = true;
+      } else if (!foundPeriksa && h.indexOf('periksa') !== -1) {
+        idx.tglPeriksa = i;
+        foundPeriksa = true;
+      } else if (!foundUpload && (h.indexOf('upload') !== -1 || h.indexOf('unggah') !== -1)) {
+        idx.tglUpload = i;
+        foundUpload = true;
+      }
+    }
+    return idx;
+  }
+
+  var savedUpload = (cfg.uploadDate || localStorage.getItem('skdr_cfg_upload') || '').trim();
+  var savedNama = cfg.namaPetugas !== undefined && cfg.namaPetugas !== null && String(cfg.namaPetugas).trim() !== ''
+    ? String(cfg.namaPetugas).trim()
+    : (localStorage.getItem('skdr_cfg_nama') || '');
+  var savedTelp = cfg.telpPetugas !== undefined && cfg.telpPetugas !== null && String(cfg.telpPetugas).trim() !== ''
+    ? String(cfg.telpPetugas).trim()
+    : (localStorage.getItem('skdr_cfg_telp') || '');
+
+  var panel = document.createElement('div');
+  panel.id = 'skdr-panel-ui';
+  panel.style.cssText = 'position:fixed; bottom:20px; right:20px; z-index:999999; background:#0f172a; color:#f8fafc; padding:14px 16px; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,0.5); font-family:system-ui,-apple-system,sans-serif; font-size:12px; width:330px; border:1px solid #334155;';
+
+  panel.innerHTML =
+    '<div style="font-weight:bold; font-size:14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">' +
+      '<span>Autopilot Ganti Minggu SKDR</span>' +
+      '<button id="btn-skdr-close" type="button" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:14px;">&#x2715;</button>' +
+    '</div>' +
+    '<div style="margin-bottom:6px;">' +
+      '<label style="display:block; color:#cbd5e1; margin-bottom:2px; font-weight:600;">Filter Tgl Upload (Wajib, YYYY-MM-DD):</label>' +
+      '<input id="inp-skdr-upload" type="text" placeholder="Contoh: 2026-12-29" value="' + escHtml(savedUpload) + '" style="width:100%; box-sizing:border-box; padding:6px 8px; border-radius:5px; border:1px solid #475569; background:#1e293b; color:#fff; font-size:12px; font-family:monospace;" />' +
+    '</div>' +
+    '<div style="margin-bottom:6px;">' +
+      '<label style="display:block; color:#94a3b8; margin-bottom:2px;">Nama Petugas (opsional, kosong = tetap):</label>' +
+      '<input id="inp-skdr-nama" type="text" value="' + escHtml(savedNama) + '" placeholder="Mis: Demmy - Klinik Assyifa" style="width:100%; box-sizing:border-box; padding:5px 8px; border-radius:5px; border:1px solid #475569; background:#1e293b; color:#fff; font-size:12px;" />' +
+    '</div>' +
+    '<div style="margin-bottom:10px;">' +
+      '<label style="display:block; color:#94a3b8; margin-bottom:2px;">Telp Petugas (opsional, kosong = tetap):</label>' +
+      '<input id="inp-skdr-telp" type="text" value="' + escHtml(savedTelp) + '" placeholder="Mis: 6282316972554" style="width:100%; box-sizing:border-box; padding:5px 8px; border-radius:5px; border:1px solid #475569; background:#1e293b; color:#fff; font-size:12px;" />' +
+    '</div>' +
+    '<div id="skdr-status" style="font-size:12px; color:#cbd5e1; margin-bottom:8px; background:#1e293b; padding:7px 8px; border-radius:6px; line-height:1.4;">Memuat data...</div>' +
+    '<div style="display:flex; gap:5px; margin-bottom:8px;">' +
+      '<button id="btn-skdr-test" type="button" style="flex:1; background:#0284c7; color:#fff; border:none; padding:7px 6px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:11px;">Test 1</button>' +
+      '<button id="btn-skdr-mismatch" type="button" style="flex:1; background:#d97706; color:#fff; border:none; padding:7px 6px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:11px;">Yang Beda</button>' +
+      '<button id="btn-skdr-start" type="button" style="flex:1; background:#059669; color:#fff; border:none; padding:7px 6px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:11px;">Semua</button>' +
+      '<button id="btn-skdr-stop" type="button" style="background:#dc2626; color:#fff; border:none; padding:7px 8px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:11px;">Stop</button>' +
+    '</div>' +
+    '<div id="skdr-log" style="font-size:11px; color:#cbd5e1; max-height:95px; overflow-y:auto; background:#1e293b; padding:6px 8px; border-radius:6px; line-height:1.45;">Hanya data dengan <b>Tgl Upload</b> di atas yang diproses. Minggu dihitung dari <b>Tgl Periksa</b>.</div>';
+  document.body.appendChild(panel);
+
+  var inpUpload = document.getElementById('inp-skdr-upload');
+  var inpNamaCfg = document.getElementById('inp-skdr-nama');
+  var inpTelpCfg = document.getElementById('inp-skdr-telp');
+  var statusEl = document.getElementById('skdr-status');
+  var logEl = document.getElementById('skdr-log');
+
+  function isValidIsoDate(val) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(val || '').trim());
+  }
+
+  function getTargets() {
+    var targetUpload = inpUpload.value.trim();
+    // Pengaman wajib: jangan pernah memproses semua baris bila Tgl Upload belum diisi valid
+    if (!isValidIsoDate(targetUpload)) return [];
+
+    var col = detectColIndexes();
+    var rows = Array.from(document.querySelectorAll('table tbody tr'));
+    var targets = [];
+
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var cells = row.querySelectorAll('td');
+      var minNeed = Math.max(col.id, col.minggu, col.tglPeriksa, col.tglUpload) + 1;
+      if (cells.length < minNeed) continue;
+
+      var tglUpload = (cells[col.tglUpload] ? cells[col.tglUpload].textContent : '').replace(/\s+/g, '');
+      if (!tglUpload || tglUpload.indexOf(targetUpload) === -1) continue;
+
+      var id = (cells[col.id] ? cells[col.id].textContent : '').trim();
+      var mingguRaw = (cells[col.minggu] ? cells[col.minggu].textContent : '').trim();
+      var mingguSekarang = mingguRaw.replace(/[^\d]/g, '') || mingguRaw;
+      var tglPeriksa = (cells[col.tglPeriksa] ? cells[col.tglPeriksa].textContent : '').trim();
+      var editBtn = row.querySelector('a[href*="/edit/"]');
+      var mingguTarget = getMingguEpi(tglPeriksa);
+
+      if (id && editBtn && mingguTarget) {
+        targets.push({
+          id: id,
+          url: editBtn.href,
+          tglPeriksa: tglPeriksa.replace(/\s+/g, ''),
+          mingguSekarang: mingguSekarang,
+          mingguTarget: mingguTarget
+        });
+      }
+    }
+    return targets;
+  }
+
+  function updateSummary() {
+    var upVal = inpUpload.value.trim();
+    localStorage.setItem('skdr_cfg_upload', upVal);
+    localStorage.setItem('skdr_cfg_nama', inpNamaCfg.value.trim());
+    localStorage.setItem('skdr_cfg_telp', inpTelpCfg.value.trim());
+
+    if (!isValidIsoDate(upVal)) {
+      statusEl.innerHTML = '<span style="color:#fcd34d;">Isi <b>Filter Tgl Upload</b> (YYYY-MM-DD) dulu agar aman.</span>';
+      return;
+    }
+
+    var all = getTargets();
+    var diff = all.filter(function (d) { return d.mingguSekarang !== d.mingguTarget; });
+    statusEl.innerHTML =
+      'Tgl Upload <b>' + escHtml(upVal) + '</b><br>' +
+      'Terdeteksi: <b style="color:#38bdf8;">' + all.length + '</b> data &nbsp;|&nbsp; Beda Minggu: <b style="color:#facc15;">' + diff.length + '</b>';
+  }
+
+  inpUpload.addEventListener('input', updateSummary);
+  inpNamaCfg.addEventListener('input', updateSummary);
+  inpTelpCfg.addEventListener('input', updateSummary);
+  updateSummary();
+
+  function addLog(msg) {
+    console.log('[SKDR-GantiMinggu]', msg);
+    logEl.innerHTML = msg + '<br>' + logEl.innerHTML;
+  }
+
+  function findTextInput(doc, labelText) {
+    var els = Array.from(doc.querySelectorAll('label, td, th, div'));
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      var txt = (el.textContent || '').replace(/\*/g, '').replace(/:/g, '').trim();
+      if (txt.toLowerCase() === labelText.toLowerCase()) {
+        var container = el.closest('tr, .form-group, .row');
+        if (container) {
+          var inp = container.querySelector('input[type="text"], input:not([type="hidden"]):not([readonly]):not([disabled])');
+          if (inp) return inp;
+        }
+      }
+    }
+    return null;
+  }
+
+  async function runBatch(list) {
+    var targetUpload = inpUpload.value.trim();
+    if (!isValidIsoDate(targetUpload)) {
+      addLog('&#9888;&#65039; Isi Filter Tgl Upload format YYYY-MM-DD terlebih dahulu.');
+      return;
+    }
+    var NAMA_PETUGAS = inpNamaCfg.value.trim();
+    var TELP_PETUGAS = inpTelpCfg.value.trim();
+    stopFlag = false;
+
+    if (list.length === 0) {
+      addLog('&#9888;&#65039; Tidak ada data dengan Tgl Upload ' + escHtml(targetUpload) + '.');
+      return;
+    }
+
+    var box = document.getElementById('skdr-live-box');
+    if (box) box.remove();
+    box = document.createElement('div');
+    box.id = 'skdr-live-box';
+    box.style.cssText = 'position:fixed; top:15px; left:15px; width:72%; height:75%; z-index:999998; background:#fff; border:3px solid #0f4c5c; border-radius:10px; box-shadow:0 10px 40px rgba(0,0,0,0.5); display:flex; flex-direction:column; overflow:hidden;';
+    box.innerHTML = '<div style="background:#0f4c5c; color:#fff; padding:6px 12px; font-family:system-ui,-apple-system,sans-serif; font-size:12px; font-weight:bold;">Live Preview Ganti Minggu SKDR (Tgl Upload: ' + escHtml(targetUpload) + ')</div>';
+    var iframe = document.createElement('iframe');
+    iframe.style.cssText = 'flex:1; width:100%; border:none;';
+    box.appendChild(iframe);
+    document.body.appendChild(box);
+
+    var waitForLoad = function () {
+      return new Promise(function (res) {
+        var timer = setTimeout(res, 6000);
+        iframe.onload = function () {
+          clearTimeout(timer);
+          setTimeout(res, 1000);
+        };
+      });
+    };
+
+    for (var i = 0; i < list.length; i++) {
+      if (stopFlag) {
+        addLog('&#9209; Dihentikan.');
+        break;
+      }
+      var t = list[i];
+      statusEl.innerHTML = 'Memproses: <b style="color:#facc15;">' + (i + 1) + ' / ' + list.length + '</b> (ID ' + escHtml(t.id) + ')';
+      addLog('[' + (i + 1) + '/' + list.length + '] ID ' + escHtml(t.id) + ' (' + escHtml(t.tglPeriksa) + ' &rarr; M' + escHtml(t.mingguTarget) + ')');
+
+      iframe.src = t.url;
+      await waitForLoad();
+
+      try {
+        var doc = iframe.contentDocument || iframe.contentWindow.document;
+        var inpNama = findTextInput(doc, 'Nama Petugas');
+        var inpTelp = findTextInput(doc, 'Telp Petugas');
+        var selMinggu = doc.getElementById('l_minggu') || doc.querySelector('select[name="l_minggu"]');
+
+        if (inpNama && NAMA_PETUGAS !== '') {
+          inpNama.value = NAMA_PETUGAS;
+          inpNama.dispatchEvent(new Event('input', { bubbles: true }));
+          inpNama.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        if (inpTelp && TELP_PETUGAS !== '') {
+          inpTelp.value = TELP_PETUGAS;
+          inpTelp.dispatchEvent(new Event('input', { bubbles: true }));
+          inpTelp.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        if (selMinggu) {
+          selMinggu.value = t.mingguTarget;
+          selMinggu.dispatchEvent(new Event('input', { bubbles: true }));
+          selMinggu.dispatchEvent(new Event('change', { bubbles: true }));
+          if (doc.defaultView && doc.defaultView.jQuery) {
+            doc.defaultView.jQuery(selMinggu).val(t.mingguTarget).trigger('change');
+          }
+          addLog('&#8627; ID ' + escHtml(t.id) + ': #l_minggu &rarr; ' + escHtml(selMinggu.value));
+        }
+
+        await new Promise(function (r) { setTimeout(r, 800); });
+
+        var btns = Array.from(doc.querySelectorAll('button, a, input[type="submit"]'));
+        var btnSave = btns.find(function (b) {
+          return (b.textContent || b.value || '').trim().toLowerCase().indexOf('simpan dan keluar') !== -1;
+        }) || btns.find(function (b) {
+          return (b.textContent || b.value || '').trim().toLowerCase() === 'simpan';
+        });
+
+        if (btnSave) {
+          btnSave.click();
+          await waitForLoad();
+          addLog('&#9989; ID ' + escHtml(t.id) + ' tersimpan!');
+        } else {
+          addLog('&#9888;&#65039; ID ' + escHtml(t.id) + ': Tombol Simpan tidak ketemu.');
+        }
+      } catch (err) {
+        addLog('&#10060; Error ID ' + escHtml(t.id) + ': ' + escHtml(err && err.message ? err.message : String(err)));
+      }
+    }
+
+    if (!stopFlag) {
+      statusEl.innerHTML = '<b style="color:#34d399;">Selesai (' + list.length + ' data)! Tekan F5 untuk cek.</b>';
+      addLog('&#127881; Selesai! Tekan F5 untuk cek hasil.');
+    }
+    setTimeout(function () { if (box && box.parentNode) box.remove(); }, 2000);
+  }
+
+  document.getElementById('btn-skdr-close').onclick = function () {
+    stopFlag = true;
+    panel.remove();
+    var b = document.getElementById('skdr-live-box');
+    if (b) b.remove();
+  };
+  document.getElementById('btn-skdr-test').onclick = function () {
+    var all = getTargets();
+    var diff = all.filter(function (d) { return d.mingguSekarang !== d.mingguTarget; });
+    runBatch(diff.length ? diff.slice(0, 1) : all.slice(0, 1));
+  };
+  document.getElementById('btn-skdr-mismatch').onclick = function () {
+    runBatch(getTargets().filter(function (d) { return d.mingguSekarang !== d.mingguTarget; }));
+  };
+  document.getElementById('btn-skdr-start').onclick = function () {
+    runBatch(getTargets());
+  };
+  document.getElementById('btn-skdr-stop').onclick = function () {
+    stopFlag = true;
+  };
+}`;
+
 export function buildChromeExtensionFiles(): { name: string; content: string }[] {
   const manifest = JSON.stringify(
     {
       manifest_version: 3,
       name: 'Auto-Isi EBS SKDR (Puskesmas)',
-      version: '1.1.0',
+      version: '1.2.0',
       description:
-        'Semi auto-isi formulir EBS di skdr.kemkes.go.id/form-ebs-new/add dan pembersih status "Belum diupdate" (Edit -> Simpan Dan Keluar). Tidak menyimpan kata sandi.',
+        'Semi auto-isi formulir EBS, pembersih status "Belum diupdate", dan ganti minggu otomatis berdasarkan Tgl Upload & Tgl Periksa di skdr.kemkes.go.id. Tidak menyimpan kata sandi.',
       permissions: ['activeTab', 'scripting', 'storage'],
       host_permissions: ['https://skdr.kemkes.go.id/*'],
       content_scripts: [
@@ -1175,12 +1522,13 @@ export function buildChromeExtensionFiles(): { name: string; content: string }[]
 </head>
 <body>
   <div class="header">
-    <div class="title">Auto-Isi EBS SKDR <span class="ver">v1.1</span></div>
-    <div class="sub">Isi form baru &amp; bersihkan status &ldquo;Belum diupdate&rdquo;</div>
+    <div class="title">Auto-Isi EBS SKDR <span class="ver">v1.2</span></div>
+    <div class="sub">Isi form EBS, hapus &ldquo;Belum diupdate&rdquo;, &amp; ganti minggu otomatis</div>
   </div>
   <div class="tabs">
-    <button id="tab-fill" type="button" class="tab active">Auto-Isi Form Baru</button>
-    <button id="tab-batch" type="button" class="tab">Hapus &ldquo;Belum diupdate&rdquo;</button>
+    <button id="tab-fill" type="button" class="tab active">Form Baru</button>
+    <button id="tab-batch" type="button" class="tab">Belum diupdate</button>
+    <button id="tab-week" type="button" class="tab">Ganti Minggu</button>
   </div>
 
   <!-- PANEL 1: AUTO-ISI FORM BARU -->
@@ -1230,6 +1578,28 @@ export function buildChromeExtensionFiles(): { name: string; content: string }[]
     </div>
   </div>
 
+  <!-- PANEL 3: GANTI MINGGU OTOMATIS -->
+  <div id="panel-week" class="body hidden">
+    <div id="week-page-check" class="notice">Memeriksa halaman tabel SKDR...</div>
+    <div class="field">
+      <label for="week-upload-date">Filter Tgl Upload (Wajib):</label>
+      <input id="week-upload-date" type="date" />
+    </div>
+    <div class="field">
+      <label for="week-nama-petugas">Nama Petugas (opsional, kosong = tidak diubah):</label>
+      <input id="week-nama-petugas" type="text" placeholder="Mis: Demmy - Klinik Assyifa" />
+    </div>
+    <div class="field">
+      <label for="week-telp-petugas">Telp Petugas (opsional, kosong = tidak diubah):</label>
+      <input id="week-telp-petugas" type="text" placeholder="Mis: 6282316972554" />
+    </div>
+    <button id="btn-week-open" type="button" class="btn primary">Buka Panel Ganti Minggu</button>
+    <div id="week-status" class="status hidden"></div>
+    <div class="foot">
+      Hanya memproses data yang memiliki <strong>Tgl Upload</strong> sesuai tanggal di atas. Nilai minggu (<code>#l_minggu</code>) otomatis dihitung dari <strong>Tgl Periksa</strong> (standar Minggu&ndash;Sabtu SKDR).
+    </div>
+  </div>
+
   <script src="popup.js"></script>
 </body>
 </html>
@@ -1237,7 +1607,7 @@ export function buildChromeExtensionFiles(): { name: string; content: string }[]
 
   const popupCss = `* { box-sizing: border-box; }
 body {
-  width: 370px;
+  width: 390px;
   margin: 0;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background: #f8fafc;
@@ -1315,6 +1685,17 @@ body {
   border-color: #0f4c5c;
 }
 label { font-size: 11px; font-weight: 600; color: #334155; }
+.field { display: flex; flex-direction: column; gap: 3px; }
+input[type="text"], input[type="date"] {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 12px;
+  background: #fff;
+  color: #0f172a;
+}
+input[type="text"]:focus, input[type="date"]:focus { outline: 2px solid #0f4c5c; border-color: #0f4c5c; }
 textarea {
   width: 100%;
   height: 110px;
@@ -1376,7 +1757,9 @@ textarea:focus { outline: 2px solid #0f4c5c; border-color: #0f4c5c; }
 `;
 
   const popupJs = `var runnerFn = ${SKDR_AUTOFILL_RUNNER_FN};
+var weekSyncFn = ${SKDR_WEEK_SYNC_RUNNER_FN};
 var STORAGE_KEY = 'ebsBatchUpdate';
+var WEEK_CFG_KEY = 'skdrWeekSyncCfg';
 var selectedLimit = 10;
 
 function showStatus(msg, kind, elId) {
@@ -1392,16 +1775,24 @@ async function getActiveTab() {
 
 function setActiveTabUI(mode) {
   var isFill = mode === 'fill';
+  var isBatch = mode === 'batch';
+  var isWeek = mode === 'week';
   document.getElementById('tab-fill').classList.toggle('active', isFill);
-  document.getElementById('tab-batch').classList.toggle('active', !isFill);
+  document.getElementById('tab-batch').classList.toggle('active', isBatch);
+  document.getElementById('tab-week').classList.toggle('active', isWeek);
   document.getElementById('panel-fill').classList.toggle('hidden', !isFill);
-  document.getElementById('panel-batch').classList.toggle('hidden', isFill);
+  document.getElementById('panel-batch').classList.toggle('hidden', !isBatch);
+  document.getElementById('panel-week').classList.toggle('hidden', !isWeek);
 }
 
 document.getElementById('tab-fill').addEventListener('click', function () { setActiveTabUI('fill'); });
 document.getElementById('tab-batch').addEventListener('click', function () {
   setActiveTabUI('batch');
   scanPending();
+});
+document.getElementById('tab-week').addEventListener('click', function () {
+  setActiveTabUI('week');
+  checkWeekTab();
 });
 
 var limitBtns = document.querySelectorAll('.limit-btn');
@@ -1488,7 +1879,73 @@ function refreshBatchStateFromStorage() {
   });
 }
 
+async function checkWeekTab() {
+  var checkEl = document.getElementById('week-page-check');
+  var tab = await getActiveTab();
+  var url = (tab && tab.url) || '';
+  if (url.indexOf('https://skdr.kemkes.go.id/') === 0) {
+    checkEl.textContent = 'Siap! Pastikan tabel data SKDR sudah tampil di halaman ini.';
+    checkEl.className = 'notice';
+  } else {
+    checkEl.textContent = 'Buka dulu halaman tabel data di https://skdr.kemkes.go.id.';
+    checkEl.className = 'notice warn';
+  }
+}
+
+function loadWeekCfg() {
+  chrome.storage.local.get([WEEK_CFG_KEY], function (res) {
+    var cfg = (res && res[WEEK_CFG_KEY]) || {};
+    var upEl = document.getElementById('week-upload-date');
+    var nmEl = document.getElementById('week-nama-petugas');
+    var tpEl = document.getElementById('week-telp-petugas');
+    if (cfg.uploadDate) upEl.value = cfg.uploadDate;
+    if (cfg.namaPetugas) nmEl.value = cfg.namaPetugas;
+    if (cfg.telpPetugas) tpEl.value = cfg.telpPetugas;
+  });
+}
+
+function saveWeekCfg() {
+  var cfg = {
+    uploadDate: document.getElementById('week-upload-date').value.trim(),
+    namaPetugas: document.getElementById('week-nama-petugas').value.trim(),
+    telpPetugas: document.getElementById('week-telp-petugas').value.trim()
+  };
+  var obj = {};
+  obj[WEEK_CFG_KEY] = cfg;
+  chrome.storage.local.set(obj);
+  return cfg;
+}
+
+document.getElementById('week-upload-date').addEventListener('change', saveWeekCfg);
+document.getElementById('week-nama-petugas').addEventListener('input', saveWeekCfg);
+document.getElementById('week-telp-petugas').addEventListener('input', saveWeekCfg);
+
+document.getElementById('btn-week-open').addEventListener('click', async function () {
+  var cfg = saveWeekCfg();
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(cfg.uploadDate)) {
+    showStatus('Pilih dulu Filter Tgl Upload (YYYY-MM-DD) agar hanya data tanggal tersebut yang diubah.', 'err', 'week-status');
+    return;
+  }
+  var tab = await getActiveTab();
+  if (!tab || !tab.id || ((tab.url || '').indexOf('https://skdr.kemkes.go.id/') !== 0)) {
+    showStatus('Buka halaman tabel data di https://skdr.kemkes.go.id terlebih dahulu.', 'err', 'week-status');
+    return;
+  }
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: 'MAIN',
+      func: weekSyncFn,
+      args: [cfg]
+    });
+    showStatus('Panel Ganti Minggu dibuka di halaman SKDR. Klik "Test 1" dulu untuk memastikan hasilnya sesuai.', 'ok', 'week-status');
+  } catch (err) {
+    showStatus('Gagal membuka panel: ' + (err && err.message ? err.message : String(err)), 'err', 'week-status');
+  }
+});
+
 (async function init() {
+  loadWeekCfg();
   var checkEl = document.getElementById('page-check');
   var tab = await getActiveTab();
   var url = (tab && tab.url) || '';
@@ -1501,8 +1958,13 @@ function refreshBatchStateFromStorage() {
     checkEl.className = 'notice warn';
     setActiveTabUI('batch');
     scanPending();
+  } else if (url.indexOf('https://skdr.kemkes.go.id/') === 0) {
+    checkEl.textContent = 'Halaman SKDR terdeteksi. Gunakan tab "Ganti Minggu" bila ingin memperbaiki minggu upload.';
+    checkEl.className = 'notice';
+    setActiveTabUI('week');
+    checkWeekTab();
   } else {
-    checkEl.textContent = 'Buka https://skdr.kemkes.go.id/form-ebs-new/add (atau daftar EBS).';
+    checkEl.textContent = 'Buka https://skdr.kemkes.go.id/form-ebs-new/add (atau tabel SKDR).';
     checkEl.className = 'notice warn';
   }
   refreshBatchStateFromStorage();
@@ -1632,13 +2094,15 @@ document.getElementById('btn-fill').addEventListener('click', async function () 
 });
 `;
 
-  const readme = `PANDUAN EKSTENSI CHROME "AUTO-ISI EBS SKDR" (v1.1.0)
+  const readme = `PANDUAN EKSTENSI CHROME "AUTO-ISI EBS SKDR" (v1.2.0)
 =====================================================
 
 FITUR:
 1. Auto-Isi Form Baru (/form-ebs-new/add) — AMAN, tidak pernah klik Simpan otomatis.
 2. Hapus Status "Belum diupdate" (/form-ebs-new) — otomatis klik Edit -> Simpan Dan Keluar
    satu per satu dengan tombol Hentikan & skip otomatis bila ada validasi yang gagal.
+3. Ganti Minggu Otomatis (halaman tabel SKDR) — hanya memproses baris dengan Tgl Upload
+   yang ditentukan, lalu menghitung nilai #l_minggu otomatis dari Tgl Periksa (Minggu-Sabtu).
 
 KEAMANAN:
 - TIDAK menyimpan kata sandi / akun SKDR Anda.
@@ -1650,16 +2114,17 @@ CARA PASANG (BARU):
 3. Klik "Load unpacked" / "Muat yang belum dibongkar", pilih folder hasil ekstrak.
 4. Klik ikon puzzle -> Pin "Auto-Isi EBS SKDR".
 
-CARA UPDATE DARI v1.0:
-1. Ekstrak file ZIP v1.1 ini ke folder lama (pilih Replace / Timpa semua file).
+CARA UPDATE DARI v1.0 / v1.1:
+1. Ekstrak file ZIP v1.2 ini ke folder lama (pilih Replace / Timpa semua file).
 2. Buka chrome://extensions -> klik tombol Reload (panah melingkar) pada "Auto-Isi EBS SKDR".
-3. Refresh tab skdr.kemkes.go.id/form-ebs-new Anda.
+3. Refresh tab skdr.kemkes.go.id Anda.
 
-CARA PAKAI HAPUS "BELUM DIUPDATE":
-1. Buka https://skdr.kemkes.go.id/form-ebs-new (pastikan tabel sudah tampil).
-2. Klik ikon ekstensi "Auto-Isi EBS SKDR" -> tab "Hapus Belum diupdate".
-3. Pilih batas maksimal baris (5 / 10 / 20 / Semua) lalu klik "Mulai Edit -> Simpan & Keluar".
-4. Tunggu hingga selesai atau klik tombol merah "Hentikan" kapan saja.
+CARA PAKAI GANTI MINGGU OTOMATIS:
+1. Buka halaman tabel data SKDR di https://skdr.kemkes.go.id.
+2. Klik ikon ekstensi "Auto-Isi EBS SKDR" -> tab "Ganti Minggu".
+3. WAJIB isi "Filter Tgl Upload" (hanya data yang di-upload pada tanggal tersebut yang diproses).
+4. Isi Nama & Telp Petugas bila ingin sekalian memperbarui (kosong = tidak diubah).
+5. Klik "Buka Panel Ganti Minggu" -> coba tombol "Test 1" dulu -> lalu "Yang Beda" atau "Semua".
 `;
 
   return [

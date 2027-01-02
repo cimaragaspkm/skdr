@@ -163,7 +163,7 @@ export function SkdrAutoFillModal({
             }`}
           >
             <Puzzle className="w-3.5 h-3.5" />
-            <span>Ekstensi Chrome (v1.1)</span>
+            <span>Ekstensi Chrome (v1.2)</span>
           </button>
           <button
             type="button"
@@ -251,8 +251,9 @@ export function SkdrAutoFillModal({
                       Pasang Sekali Saja
                     </div>
                     <p className="text-xs text-slate-600 mt-1">
-                      Ekstensi Chrome siap pakai (berisi <code>manifest.json</code>, popup, &amp;
-                      panduan).
+                      Ekstensi Chrome v1.2 (Auto-Isi, hapus &ldquo;Belum diupdate&rdquo;, &amp;{' '}
+                      <strong>Ganti Minggu Otomatis</strong> berdasarkan Tgl Upload &amp; Tgl
+                      Periksa).
                     </p>
                   </div>
                   <button
@@ -261,7 +262,7 @@ export function SkdrAutoFillModal({
                     className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 text-xs font-semibold text-[#0f4c5c] bg-white border border-[#0f4c5c]/40 rounded-lg hover:bg-[#eef5f7] transition-colors"
                   >
                     <Download className="w-4 h-4" />
-                    <span>Download Ekstensi v1.1 (.zip)</span>
+                    <span>Download Ekstensi v1.2 (.zip)</span>
                   </button>
                 </div>
               </div>
@@ -593,15 +594,15 @@ export function SkdrAutoFillModal({
               <div className="rounded-lg border border-[#0f4c5c]/25 bg-[#eef5f7] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-1 max-w-lg">
                   <div className="text-xs font-bold uppercase tracking-wide text-[#0f4c5c]">
-                    Otomatis Klik Edit &rarr; Simpan Dan Keluar (Ekstensi v1.1)
+                    Otomatis Klik Edit &rarr; Simpan Dan Keluar (Ekstensi v1.2)
                   </div>
                   <p className="text-xs text-slate-700 leading-relaxed">
                     Khusus di halaman daftar{' '}
                     <span className="font-mono">skdr.kemkes.go.id/form-ebs-new</span> untuk
                     menghilangkan tulisan <strong>&ldquo;Belum diupdate&rdquo;</strong> satu per satu
-                    secara otomatis. Fitur ini ada di dalam <strong>Ekstensi Chrome v1.1</strong>{' '}
-                    karena prosesnya berpindah halaman dari Daftar &rarr; Edit &rarr; kembali ke
-                    Daftar (script Console F12 akan terhenti saat halaman reload).
+                    secara otomatis. Fitur ini ada di dalam <strong>Ekstensi Chrome v1.2</strong>{' '}
+                    (sekarang juga sudah dilengkapi tab <strong>Ganti Minggu</strong> khusus filter
+                    Tgl Upload &amp; hitung minggu otomatis dari Tgl Periksa).
                   </p>
                 </div>
                 <button
@@ -610,17 +611,17 @@ export function SkdrAutoFillModal({
                   className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#0f4c5c] rounded-lg hover:bg-[#0a3642] transition-colors shrink-0"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Download Ekstensi v1.1 (.zip)</span>
+                  <span>Download Ekstensi v1.2 (.zip)</span>
                 </button>
               </div>
 
               <div className="rounded-lg border border-slate-200 p-4 space-y-2.5">
                 <h3 className="text-xs font-bold uppercase tracking-wide text-slate-800">
-                  Cara Update dari v1.0 (Bila Sudah Pernah Pasang)
+                  Cara Update dari v1.0 / v1.1 (Bila Sudah Pernah Pasang)
                 </h3>
                 <ol className="text-xs text-slate-700 space-y-1.5 list-decimal pl-5 leading-relaxed">
                   <li>
-                    Ekstrak file ZIP v1.1 di atas ke folder ekstensi lama Anda (pilih{' '}
+                    Ekstrak file ZIP v1.2 di atas ke folder ekstensi lama Anda (pilih{' '}
                     <strong>Replace / Timpa semua file</strong>).
                   </li>
                   <li>
