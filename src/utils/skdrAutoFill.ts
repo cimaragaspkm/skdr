@@ -1071,6 +1071,9 @@ const SKDR_WEEK_SYNC_RUNNER_FN = String.raw`function runSkdrWeekSyncPanel(initia
       });
     };
 
+    var updatedCount = 0;
+    var skippedCount = 0;
+
     for (var i = 0; i < list.length; i++) {
       if (stopFlag) {
         addLog('&#9209; Dihentikan.');
@@ -1089,24 +1092,44 @@ const SKDR_WEEK_SYNC_RUNNER_FN = String.raw`function runSkdrWeekSyncPanel(initia
         var inpTelp = findTextInput(doc, 'Telp Petugas');
         var selMinggu = doc.getElementById('l_minggu') || doc.querySelector('select[name="l_minggu"]');
 
-        if (inpNama && NAMA_PETUGAS !== '') {
+        var curMingguRaw = selMinggu ? String(selMinggu.value || '').trim() : '';
+        var curMingguNum = curMingguRaw.replace(/[^\d]/g, '') || curMingguRaw;
+        var targetMingguNum = String(t.mingguTarget || '').replace(/[^\d]/g, '') || String(t.mingguTarget || '');
+
+        var mingguNeedsChange = selMinggu ? (curMingguNum !== targetMingguNum) : false;
+        var namaNeedsChange = Boolean(inpNama && NAMA_PETUGAS !== '' && String(inpNama.value || '').trim() !== NAMA_PETUGAS);
+        var telpNeedsChange = Boolean(inpTelp && TELP_PETUGAS !== '' && String(inpTelp.value || '').trim() !== TELP_PETUGAS);
+
+        if (!selMinggu && !namaNeedsChange && !telpNeedsChange) {
+          addLog('&#9888;&#65039; ID ' + escHtml(t.id) + ': Kolom #l_minggu tidak ketemu, dilewati.');
+          skippedCount += 1;
+          continue;
+        }
+
+        if (selMinggu && !mingguNeedsChange && !namaNeedsChange && !telpNeedsChange) {
+          skippedCount += 1;
+          addLog('&#9197; ID ' + escHtml(t.id) + ' dilewati (sudah M' + escHtml(curMingguNum) + ' &amp; sesuai).');
+          continue;
+        }
+
+        if (namaNeedsChange) {
           inpNama.value = NAMA_PETUGAS;
           inpNama.dispatchEvent(new Event('input', { bubbles: true }));
           inpNama.dispatchEvent(new Event('change', { bubbles: true }));
         }
-        if (inpTelp && TELP_PETUGAS !== '') {
+        if (telpNeedsChange) {
           inpTelp.value = TELP_PETUGAS;
           inpTelp.dispatchEvent(new Event('input', { bubbles: true }));
           inpTelp.dispatchEvent(new Event('change', { bubbles: true }));
         }
-        if (selMinggu) {
+        if (selMinggu && mingguNeedsChange) {
           selMinggu.value = t.mingguTarget;
           selMinggu.dispatchEvent(new Event('input', { bubbles: true }));
           selMinggu.dispatchEvent(new Event('change', { bubbles: true }));
           if (doc.defaultView && doc.defaultView.jQuery) {
             doc.defaultView.jQuery(selMinggu).val(t.mingguTarget).trigger('change');
           }
-          addLog('&#8627; ID ' + escHtml(t.id) + ': #l_minggu &rarr; ' + escHtml(selMinggu.value));
+          addLog('&#8627; ID ' + escHtml(t.id) + ': #l_minggu M' + escHtml(curMingguNum || '-') + ' &rarr; M' + escHtml(selMinggu.value));
         }
 
         await new Promise(function (r) { setTimeout(r, 800); });
@@ -1121,6 +1144,7 @@ const SKDR_WEEK_SYNC_RUNNER_FN = String.raw`function runSkdrWeekSyncPanel(initia
         if (btnSave) {
           btnSave.click();
           await waitForLoad();
+          updatedCount += 1;
           addLog('&#9989; ID ' + escHtml(t.id) + ' tersimpan!');
         } else {
           addLog('&#9888;&#65039; ID ' + escHtml(t.id) + ': Tombol Simpan tidak ketemu.');
@@ -1131,8 +1155,8 @@ const SKDR_WEEK_SYNC_RUNNER_FN = String.raw`function runSkdrWeekSyncPanel(initia
     }
 
     if (!stopFlag) {
-      statusEl.innerHTML = '<b style="color:#34d399;">Selesai (' + list.length + ' data)! Tekan F5 untuk cek.</b>';
-      addLog('&#127881; Selesai! Tekan F5 untuk cek hasil.');
+      statusEl.innerHTML = '<b style="color:#34d399;">Selesai!</b> Diubah: <b>' + updatedCount + '</b> &nbsp;|&nbsp; Dilewati: <b>' + skippedCount + '</b>. Tekan F5 untuk cek.';
+      addLog('&#127881; Selesai! Diubah: ' + updatedCount + ', Dilewati (sudah sesuai): ' + skippedCount + '.');
     }
     setTimeout(function () { if (box && box.parentNode) box.remove(); }, 2000);
   }
@@ -1164,7 +1188,7 @@ export function buildChromeExtensionFiles(): { name: string; content: string }[]
     {
       manifest_version: 3,
       name: 'Auto-Isi EBS SKDR (Puskesmas)',
-      version: '1.2.1',
+      version: '1.2.2',
       description:
         'Semi auto-isi formulir EBS, pembersih status "Belum diupdate", dan ganti minggu otomatis berdasarkan Tgl Upload & Tgl Periksa di skdr.kemkes.go.id. Tidak menyimpan kata sandi.',
       permissions: ['activeTab', 'scripting', 'storage'],
@@ -1557,7 +1581,7 @@ export function buildChromeExtensionFiles(): { name: string; content: string }[]
 </head>
 <body>
   <div class="header">
-    <div class="title">Auto-Isi EBS SKDR <span class="ver">v1.2.1</span></div>
+    <div class="title">Auto-Isi EBS SKDR <span class="ver">v1.2.2</span></div>
     <div class="sub">Isi form EBS, hapus &ldquo;Belum diupdate&rdquo;, &amp; ganti minggu otomatis</div>
   </div>
   <div class="tabs">
@@ -2129,7 +2153,7 @@ document.getElementById('btn-fill').addEventListener('click', async function () 
 });
 `;
 
-  const readme = `PANDUAN EKSTENSI CHROME "AUTO-ISI EBS SKDR" (v1.2.1)
+  const readme = `PANDUAN EKSTENSI CHROME "AUTO-ISI EBS SKDR" (v1.2.2)
 =====================================================
 
 FITUR:
